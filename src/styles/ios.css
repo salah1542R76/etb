@@ -361,6 +361,11 @@ select option { background: var(--color-paper); color: var(--color-ink); }
   .shell:not([data-step='3d']) .scene-tools, .icon--sound, .icon--theme, .icon.icon--login { display: none; }
   /* Visite : les outils de la vue prennent la place du nom, et annuler ne sert à rien ici. Tout tient sur une ligne. */
   .shell[data-step='3d'] :is(.top > .bar:first-child, .icon--undo, .icon--redo) { display: none; }
+  /* 320 px, en visite : les cinq outils plus le solde débordent. On garde la pièce seule ; le solde reste dans l'aria-label et dans le panneau. */
+  @media (max-width: 22.49rem) {
+    .shell[data-step='3d'] .icon.icon--credits { justify-content: center; min-width: 36px; padding: 0; }
+    .shell[data-step='3d'] .icon--credits span { display: none; }
+  }
 
   h1 { font-size: var(--text-xl); }
   .step { gap: var(--space-md); padding: 0 var(--space-md) var(--space-md); }
