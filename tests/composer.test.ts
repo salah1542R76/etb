@@ -207,6 +207,16 @@ describe('ce qu’on clique est ce qu’on obtient', () => {
     }
   })
 
+  test('une petite alimentation garde la carte graphique gardée, quitte à changer le processeur', () => {
+    const p = prefs({ budget: 1600, stores: ['amazon'] })
+    const base = customise(p, { cpu: 'cpu-9800x3d', gpu: 'gpu-9070', board: 'board-b650-eagle', ram: 'ram-vengeance-16-d5' })
+    expect(base.parts.gpu.id).toBe('gpu-9070')
+    const next = swap(base, p, 'psu-cx550', {}, ['gpu'])
+    expect(next.parts.psu.id).toBe('psu-cx550')
+    expect(next.parts.gpu.id).toBe('gpu-9070')
+    expect(issues(next.parts)).toEqual([])
+  })
+
   test('un choix survit à un changement de budget', () => {
     const custom = pin(compose(p), p, 'cpu-9800x3d')
     expect(customise(prefs({ budget: 2200 }), custom).parts.cpu.id).toBe('cpu-9800x3d')

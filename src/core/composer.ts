@@ -1,4 +1,4 @@
-import { issues, neededWatts, weakVrm } from './compat'
+import { issues, neededWatts, weakVrm, type Issue } from './compat'
 import {
   DEFAULT_PREFS,
   KINDS,
@@ -398,7 +398,9 @@ function repair(parts: BuildParts, fixed: Set<Kind>, prefs: Prefs, choice: Store
     return list
   }
   const free = REPAIR_ORDER.filter((k) => !fixed.has(k))
-  const involved = new Set<Kind>([...issues(parts).flatMap((i) => i.kinds), 'cooler'])
+  // La puissance demandée dépend aussi du processeur, même si l’alerte ne cite que carte graphique et alimentation.
+  const deps = (i: Issue): Kind[] => (i.code === 'watts' ? [...i.kinds, 'cpu'] : i.kinds)
+  const involved = new Set<Kind>([...issues(parts).flatMap(deps), 'cooler'])
   for (let size = 1; size <= 4; size++) {
     let best: { parts: BuildParts; cost: number } | undefined
     for (const combo of subsets(free, size)) {
@@ -406,7 +408,7 @@ function repair(parts: BuildParts, fixed: Set<Kind>, prefs: Prefs, choice: Store
       const walk = (index: number, acc: BuildParts, cost: number) => {
         // Un conflit entre pièces déjà arrêtées ne se réparera plus : inutile d'essayer la suite.
         const open = combo.slice(index)
-        if (issues(acc).some((i) => !i.kinds.some((k) => open.includes(k)))) return
+        if (issues(acc).some((i) => !deps(i).some((k) => open.includes(k)))) return
         if (index === combo.length) {
           if (sound(acc, prefs, choice)) best = { parts: acc, cost }
           return

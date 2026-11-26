@@ -218,7 +218,7 @@ const BOARDS: Board[] = [
   board('board-jgy-b550', 'Jginyue', 'B550M', 'AM4', 'DDR4', 'mATX', false, 1, { ali: 62 }, { why: 'Le choix AliExpress pour processeur AM4.' }),
   board('board-a620', 'MSI', 'Pro A620AM-B Evo', 'AM5', 'DDR5', 'mATX', false, 1, { neuf: 79.99 }, { why: 'La porte d’entrée de la plateforme AM5.' }),
   // 134,95 € chez LDLC, relevé non daté.
-  board('board-b650m-wifi', 'Gigabyte', 'B650M Gaming WiFi6E', 'AM5', 'DDR5', 'mATX', true, 2, { neufEstime: 135 }, { why: 'Compacte avec le wifi, au prix d’une carte sans.' }),
+  board('board-b650m-wifi', 'Gigabyte', 'B650M Gaming WiFi6E', 'AM5', 'DDR5', 'mATX', true, 2, { neufEstime: 135 }, { why: 'Compacte, avec le wifi et de quoi tenir un Ryzen 7.' }),
   board('board-b650-eagle', 'Gigabyte', 'B650 Eagle', 'AM5', 'DDR5', 'ATX', false, 2, { neuf: 104.12 }, { why: 'Grand format, plus de place pour évoluer.' }),
   board('board-b650-eagle-ax', 'Gigabyte', 'B650 Eagle AX', 'AM5', 'DDR5', 'ATX', true, 2, { neuf: 134.99 }, { why: 'Grand format, wifi intégré, sans superflu.' }),
   board('board-b840m-prime', 'Asus', 'Prime B840M-A WiFi', 'AM5', 'DDR5', 'mATX', true, 2, { neuf: 152.96 }, { look: 'blanc', why: 'Compacte, wifi, radiateurs clairs.' }),
