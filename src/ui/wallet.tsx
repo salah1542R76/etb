@@ -78,7 +78,7 @@ function Account() {
   return step === 'email' ? (
     <form className="restore" onSubmit={send}>
       <label htmlFor="login-email">Se connecter pour retrouver tes crédits sur tous tes appareils</label>
-      <input id="login-email" name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} />
+      <input id="login-email" name="email" type="email" placeholder="toi@exemple.fr" autoComplete="email" inputMode="email" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} />
       <Button type="submit" kind="primary" disabled={busy || address.trim() === ''}>
         Recevoir un code par e-mail
       </Button>

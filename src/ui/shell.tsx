@@ -15,6 +15,7 @@ import { Purchase } from './purchase'
 import { SetupStep } from './setupstep'
 import { CreditsButton, CreditsPanel } from './wallet'
 import { soundscape } from './soundscape'
+import { PORTRAIT_PHONE, nearest, nextStop, sheetStops } from './sheet'
 import { SimDriver } from '../scene/simhost'
 
 /** La 3D pèse lourd : le reste s'affiche sans l'attendre. */
@@ -23,7 +24,6 @@ const Stage = lazy(() => import('../scene/stage'))
 if (import.meta.env.DEV) Object.assign(window, { etabli: useWorkspace, distant: useRemote, confort: useComfort })
 
 const NAMES: Record<Step, string> = { besoin: 'Besoin', pc: 'PC', setup: 'Setup', '3d': 'Visite', achat: 'Achat' }
-const NARROW = '(max-width: 48rem)'
 
 /** Ce que Stripe a mis dans l'adresse en ramenant la personne sur le site. Lu avant que l'adresse soit réécrite. */
 const BACK = new URLSearchParams(window.location.search)
@@ -121,7 +121,7 @@ export function Shell() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16181d' : '#eef0f4')
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute('content', dark ? '#16181d' : '#eef0f4')
     useWorkspace.getState().setView({ night: dark })
   }, [dark])
 
@@ -157,10 +157,10 @@ export function Shell() {
         </div>
         <SceneTools />
         <div className="bar glass">
-          <button type="button" className="icon" aria-label="Annuler" title="Annuler" aria-disabled={!canUndo} data-sound="close" onClick={() => canUndo && undo()}>
+          <button type="button" className="icon icon--undo" aria-label="Annuler" title="Annuler" aria-disabled={!canUndo} data-sound="close" onClick={() => canUndo && undo()}>
             <Glyph name="undo" />
           </button>
-          <button type="button" className="icon" aria-label="Rétablir" title="Rétablir" aria-disabled={!canRedo} data-sound="open" onClick={() => canRedo && redo()}>
+          <button type="button" className="icon icon--redo" aria-label="Rétablir" title="Rétablir" aria-disabled={!canRedo} data-sound="open" onClick={() => canRedo && redo()}>
             <Glyph name="redo" />
           </button>
           <CreditsButton />
@@ -224,7 +224,7 @@ export function Shell() {
 function Panel({ fit, name, children }: { fit: boolean; name: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null)
   const [height, setHeight] = useState<number>()
-  const start = useRef<{ y: number; h: number } | undefined>(undefined)
+  const start = useRef<{ y: number; h: number; stops: number[] } | undefined>(undefined)
   const setInsets = useWorkspace((s) => s.setInsets)
 
   // La scène se décale pour rester visible à côté du panneau.
@@ -232,7 +232,7 @@ function Panel({ fit, name, children }: { fit: boolean; name: string; children: 
     const measure = () => {
       const box = ref.current?.getBoundingClientRect()
       if (!box) return
-      const narrow = window.matchMedia(NARROW).matches
+      const narrow = window.matchMedia(PORTRAIT_PHONE).matches
       setInsets(narrow ? { left: 0, bottom: Math.min(window.innerHeight * 0.62, window.innerHeight - box.top) } : { left: box.right + 16, bottom: 0 })
     }
     measure()
@@ -245,25 +245,21 @@ function Panel({ fit, name, children }: { fit: boolean; name: string; children: 
     }
   }, [setInsets, fit])
 
-  useEffect(() => setHeight(undefined), [fit])
+  // Chaque étape repart de sa hauteur par défaut, celle du CSS.
+  useEffect(() => setHeight(undefined), [name])
 
+  const now = () => ref.current!.getBoundingClientRect().height
+  const stops = () => sheetStops(window.innerHeight, parseFloat(getComputedStyle(ref.current!).maxHeight) || window.innerHeight, fit)
   const move = (e: PointerEvent) => {
     if (!start.current) return
-    setHeight(Math.min(window.innerHeight * 0.9, Math.max(128, start.current.h + start.current.y - e.clientY)))
-  }
-  const cycle = () => {
-    const stops = [0.2, 0.56, 0.9]
-    const now = ref.current!.getBoundingClientRect().height / window.innerHeight
-    const at = stops.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a))
-    return { stops, at }
+    const { y, h, stops: s } = start.current
+    setHeight(Math.min(s[s.length - 1]!, Math.max(s[0]!, h + y - e.clientY)))
   }
   const end = (e: PointerEvent) => {
     if (!start.current) return
-    const moved = Math.abs(start.current.y - e.clientY)
-    const { stops, at } = cycle()
+    const { y, stops: s } = start.current
     start.current = undefined
-    if (moved < 6) setHeight(stops[(stops.indexOf(at) + 1) % stops.length]! * window.innerHeight)
-    else setHeight(at * window.innerHeight)
+    setHeight(Math.abs(y - e.clientY) < 6 ? nextStop(s, now()) : nearest(s, now()))
     play('tick')
   }
 
@@ -275,7 +271,7 @@ function Panel({ fit, name, children }: { fit: boolean; name: string; children: 
         aria-label="Agrandir ou réduire le panneau"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
-          start.current = { y: e.clientY, h: ref.current!.getBoundingClientRect().height }
+          start.current = { y: e.clientY, h: now(), stops: stops() }
         }}
         onPointerMove={move}
         onPointerUp={end}
@@ -283,8 +279,7 @@ function Panel({ fit, name, children }: { fit: boolean; name: string; children: 
         onKeyDown={(e) => {
           if (e.key !== 'Enter' && e.key !== ' ') return
           e.preventDefault()
-          const { stops, at } = cycle()
-          setHeight(stops[(stops.indexOf(at) + 1) % stops.length]! * window.innerHeight)
+          setHeight(nextStop(stops(), now()))
         }}
       />
       {children}
