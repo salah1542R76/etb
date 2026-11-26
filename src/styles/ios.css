@@ -402,11 +402,18 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 /* Téléphone debout : onglets collés en bas, tiroir posé juste au-dessus, rien ne passe sous l'un ou l'autre. Même requête que PORTRAIT_PHONE (sheet.ts). */
 @media (max-width: 35.49rem), (max-width: 48rem) and (orientation: portrait), (max-width: 48rem) and (min-height: 30.01rem) {
   .shell { --dock-h: calc(48px + var(--space-3xs) + max(var(--space-3xs), env(safe-area-inset-bottom))); }
-  /* Hauteur par défaut : 42 % de l'écran, 34 % en visite (les arrêts de sheet.ts partent de là). */
-  .panel, .panel--fit { top: auto; left: 0; right: 0; bottom: var(--dock-h); width: 100%; height: var(--sheet, 42dvh); max-height: calc(100dvh - var(--dock-h) - var(--top-h) - var(--space-xs)); border-radius: var(--radius-card) var(--radius-card) 0 0; }
-  .panel--fit { height: var(--sheet, 34dvh); }
-  .panel__scroll, .panel--fit .panel__scroll { height: calc(100% - 24px); max-height: none; }
-  .grab { display: grid; place-items: center; width: 100%; height: 24px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+  /* Tiroir toujours à sa taille pleine, glissé vers le bas par transform : suivre le doigt ne relance pas la mise en page.
+   * --sheet (posé par shell.tsx) = partie visible ; par défaut 42 % de l'écran, 34 % en visite (les arrêts de sheet.ts partent de là). */
+  .panel, .panel--fit {
+    --sheet-rest: 42dvh; top: auto; left: 0; right: 0; bottom: var(--dock-h); width: 100%;
+    height: calc(100dvh - var(--dock-h) - var(--top-h) - var(--space-xs)); max-height: calc(100dvh - var(--dock-h) - var(--top-h) - var(--space-xs)); border-radius: var(--radius-card) var(--radius-card) 0 0;
+    transform: translateY(calc(100% - var(--sheet, var(--sheet-rest)))); transition: transform var(--dur-long) var(--ease-out); will-change: transform; overscroll-behavior: contain;
+  }
+  .panel--fit { --sheet-rest: 34dvh; }
+  /* La liste s'arrête au bord visible : le bouton du bas reste à l'écran à chaque arrêt. */
+  .panel__scroll, .panel--fit .panel__scroll { height: calc(var(--sheet, var(--sheet-rest)) - 24px); max-height: none; }
+  .grab { display: grid; place-items: center; width: 100%; height: 24px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .grab:active { cursor: grabbing; }
   .grab::before { content: ''; width: 36px; height: 5px; border-radius: var(--radius-pill); background: var(--press); }
   .dock { left: 0; right: 0; bottom: 0; transform: none; grid-auto-columns: 1fr; padding: var(--space-3xs) var(--space-3xs) max(var(--space-3xs), env(safe-area-inset-bottom)); border-radius: 0; }
   .dock button { align-content: start; gap: var(--space-2xs); height: 48px; padding-top: 6px; }
@@ -420,13 +427,14 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 @media (max-width: 35.49rem) and (pointer: coarse), (max-width: 48rem) and (orientation: portrait) and (pointer: coarse), (max-width: 48rem) and (min-height: 30.01rem) and (pointer: coarse) {
   .shell:has(:is(textarea, input:not([type='range'], [type='checkbox'], [type='radio'])):focus) { --dock-h: 0px; }
   .shell:has(:is(textarea, input:not([type='range'], [type='checkbox'], [type='radio'])):focus) .dock { display: none; }
-  .shell:has(:is(textarea, input:not([type='range'], [type='checkbox'], [type='radio'])):focus) .panel { height: 100%; }
+  .shell:has(:is(textarea, input:not([type='range'], [type='checkbox'], [type='radio'])):focus) .panel { height: 100%; transform: none; }
+  .shell:has(:is(textarea, input:not([type='range'], [type='checkbox'], [type='radio'])):focus) .panel__scroll { height: calc(100% - 24px); }
 }
 /* iOS avant 15.4 : pas de dvh. Une valeur de repli dans var() ne rattrape pas une unité inconnue. */
 @supports not (height: 1dvh) {
   @media (max-width: 35.49rem), (max-width: 48rem) and (orientation: portrait), (max-width: 48rem) and (min-height: 30.01rem) {
-    .panel, .panel--fit { height: var(--sheet, 42vh); max-height: calc(100vh - var(--dock-h) - var(--top-h) - var(--space-xs)); }
-    .panel--fit { height: var(--sheet, 34vh); }
+    .panel, .panel--fit { --sheet-rest: 42vh; height: calc(100vh - var(--dock-h) - var(--top-h) - var(--space-xs)); max-height: calc(100vh - var(--dock-h) - var(--top-h) - var(--space-xs)); }
+    .panel--fit { --sheet-rest: 34vh; }
   }
 }
 

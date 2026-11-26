@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { euros } from '../core/money'
 import { STEPS, type Step } from '../core/share'
 import { useComfort, type RoomStyle, type Theme } from '../state/comfort'
@@ -15,7 +15,7 @@ import { Purchase } from './purchase'
 import { SetupStep } from './setupstep'
 import { CreditsButton, CreditsPanel } from './wallet'
 import { soundscape } from './soundscape'
-import { PORTRAIT_PHONE, nearest, nextStop, sheetStops } from './sheet'
+import { PORTRAIT_PHONE, follow, settle, sheetStops, sheetTakes } from './sheet'
 import { SimDriver } from '../scene/simhost'
 
 /** La 3D pèse lourd : le reste s'affiche sans l'attendre. */
@@ -223,63 +223,159 @@ export function Shell() {
 /** Panneau flottant sur ordinateur, tiroir qu'on tire sur téléphone. */
 function Panel({ fit, name, children }: { fit: boolean; name: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null)
-  const [height, setHeight] = useState<number>()
-  const start = useRef<{ y: number; h: number; stops: number[] } | undefined>(undefined)
+  // Arrêts en px, seulement sur téléphone debout ; ailleurs le panneau ne bouge pas.
+  const [stops, setStops] = useState<number[]>()
+  const [at, setAt] = useState(1)
+  const index = stops ? Math.min(at, stops.length - 1) : 0
+  const shown = stops?.[index]
+  const live = useRef({ stops, index })
+  live.current = { stops, index }
+  const dropped = useRef(0)
   const setInsets = useWorkspace((s) => s.setInsets)
 
-  // La scène se décale pour rester visible à côté du panneau.
+  // Rotation, barre d'adresse qui se replie : les arrêts suivent la hauteur de l'écran.
   useEffect(() => {
+    const read = () => {
+      const next = window.matchMedia(PORTRAIT_PHONE).matches ? sheetStops(window.innerHeight, ref.current!.offsetHeight, fit) : undefined
+      setStops((now) => (String(now) === String(next) ? now : next))
+    }
+    read()
+    window.addEventListener('resize', read)
+    return () => window.removeEventListener('resize', read)
+  }, [fit])
+
+  // Chaque étape repart du milieu.
+  useEffect(() => setAt(1), [name])
+
+  // La scène se décale pour rester visible à côté du panneau. Sur téléphone, d'après l'arrêt visé et pas le doigt : la caméra bouge une fois par lâcher.
+  useEffect(() => {
+    const panel = ref.current!
     const measure = () => {
-      const box = ref.current?.getBoundingClientRect()
-      if (!box) return
-      const narrow = window.matchMedia(PORTRAIT_PHONE).matches
-      setInsets(narrow ? { left: 0, bottom: Math.min(window.innerHeight * 0.62, window.innerHeight - box.top) } : { left: box.right + 16, bottom: 0 })
+      if (shown === undefined) return setInsets({ left: panel.getBoundingClientRect().right + 16, bottom: 0 })
+      const top = panel.offsetTop + panel.offsetHeight - shown
+      setInsets({ left: 0, bottom: Math.min(window.innerHeight * 0.62, window.innerHeight - top) })
     }
     measure()
     const watch = new ResizeObserver(measure)
-    watch.observe(ref.current!)
+    watch.observe(panel)
     window.addEventListener('resize', measure)
     return () => {
       watch.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [setInsets, fit])
+  }, [setInsets, shown])
 
-  // Chaque étape repart de sa hauteur par défaut, celle du CSS.
-  useEffect(() => setHeight(undefined), [name])
-
-  const now = () => ref.current!.getBoundingClientRect().height
-  const stops = () => sheetStops(window.innerHeight, parseFloat(getComputedStyle(ref.current!).maxHeight) || window.innerHeight, fit)
-  const move = (e: PointerEvent) => {
-    if (!start.current) return
-    const { y, h, stops: s } = start.current
-    setHeight(Math.min(s[s.length - 1]!, Math.max(s[0]!, h + y - e.clientY)))
-  }
-  const end = (e: PointerEvent) => {
-    if (!start.current) return
-    const { y, stops: s } = start.current
-    start.current = undefined
-    setHeight(Math.abs(y - e.clientY) < 6 ? nextStop(s, now()) : nearest(s, now()))
+  const go = (i: number) => {
+    setAt(i)
     play('tick')
   }
 
+  // Le doigt déplace le tiroir par transform (pas de mise en page à chaque image) ; la hauteur utile ne change qu'au lâcher.
+  useEffect(() => {
+    const panel = ref.current!
+    let drag: { x: number; y: number; h: number; now: number; own: boolean | undefined; grab: boolean; trail: [number, number][] } | undefined
+    const begin = (x: number, y: number, target: Element) => {
+      const { stops, index } = live.current
+      drag = undefined
+      if (!stops || target.closest('input, textarea, select, [contenteditable]')) return
+      drag = { x, y, h: stops[index]!, now: stops[index]!, own: undefined, grab: !!target.closest('.grab'), trail: [[y, performance.now()]] }
+    }
+    // Vrai tant que le tiroir tient le geste : l'appelant bloque alors le défilement natif.
+    const move = (x: number, y: number, target: Element, cancelable = true) => {
+      const stops = live.current.stops
+      if (!drag || !stops || drag.own === false) return false
+      if (drag.own === undefined) {
+        const dx = x - drag.x
+        const dy = y - drag.y
+        if (Math.abs(dx) + Math.abs(dy) < 4) return false
+        let atTop = true
+        for (let el: Element | null = target; el && el !== panel; el = el.parentElement) if (el.scrollTop > 0) atTop = false
+        // Déjà parti en défilement natif (plus annulable) : on laisse la liste.
+        drag.own = cancelable && (drag.grab || sheetTakes(dx, dy, atTop, live.current.index === stops.length - 1))
+        if (!drag.own) return false
+        panel.style.transition = 'none'
+      }
+      drag.now = follow(stops, drag.h + drag.y - y)
+      panel.style.transform = `translateY(${panel.offsetHeight - drag.now}px)`
+      const t = performance.now()
+      drag.trail = [...drag.trail.filter(([, at]) => t - at < 100), [y, t]]
+      return true
+    }
+    const end = () => {
+      const stops = live.current.stops
+      const was = drag
+      drag = undefined
+      if (!was?.own || !stops) return false
+      const [y0, t0] = was.trail[0]!
+      const [y1, t1] = was.trail[was.trail.length - 1]!
+      // Rendu au CSS : l'animation part d'où est le doigt.
+      panel.style.transition = ''
+      panel.style.transform = ''
+      dropped.current = performance.now()
+      go(settle(stops, was.now, t1 > t0 ? (y0 - y1) / (t1 - t0) : 0))
+      return true
+    }
+
+    const touchStart = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (e.touches.length === 1 && t) begin(t.clientX, t.clientY, e.target as Element)
+      else drag = undefined
+    }
+    const touchMove = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (t && move(t.clientX, t.clientY, e.target as Element, e.cancelable) && e.cancelable) e.preventDefault()
+    }
+    // Après un glissé, pas de clic sur ce qui était sous le doigt.
+    const touchEnd = (e: TouchEvent) => {
+      if (end() && e.cancelable) e.preventDefault()
+    }
+    // Souris et stylet : seulement par la poignée, le contenu reste sélectionnable.
+    const pointerDown = (e: globalThis.PointerEvent) => {
+      const target = e.target as Element
+      if (e.pointerType === 'touch' || !target.closest('.grab')) return
+      begin(e.clientX, e.clientY, target)
+      target.setPointerCapture(e.pointerId)
+    }
+    const pointerMove = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== 'touch') move(e.clientX, e.clientY, e.target as Element)
+    }
+    const pointerUp = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== 'touch') end()
+    }
+
+    const on: [string, EventListener, AddEventListenerOptions][] = [
+      ['touchstart', touchStart as EventListener, { passive: true }],
+      ['touchmove', touchMove as EventListener, { passive: false }],
+      ['touchend', touchEnd as EventListener, { passive: false }],
+      ['touchcancel', end, { passive: true }],
+      ['pointerdown', pointerDown as EventListener, {}],
+      ['pointermove', pointerMove as EventListener, {}],
+      ['pointerup', pointerUp as EventListener, {}],
+      ['pointercancel', pointerUp as EventListener, {}],
+    ]
+    for (const [type, fn, opts] of on) panel.addEventListener(type, fn, opts)
+    return () => {
+      for (const [type, fn] of on) panel.removeEventListener(type, fn)
+    }
+  }, [])
+
+  const last = stops ? stops.length - 1 : 0
+  const state = index === 0 ? 'replié' : index === last ? 'ouvert en grand' : 'à moitié ouvert'
   return (
-    <section ref={ref} className={`panel glass${fit ? ' panel--fit' : ''}`} style={height ? ({ '--sheet': `${height}px` } as CSSProperties) : undefined} aria-label={name}>
+    <section ref={ref} className={`panel glass${fit ? ' panel--fit' : ''}`} style={shown ? ({ '--sheet': `${shown}px` } as CSSProperties) : undefined} aria-label={name}>
       <button
         type="button"
         className="grab"
-        aria-label="Agrandir ou réduire le panneau"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          start.current = { y: e.clientY, h: now(), stops: stops() }
-        }}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
+        aria-label={`Panneau ${state}. Touche pour changer de taille, ou flèches haut et bas.`}
+        aria-expanded={index === last}
+        aria-keyshortcuts="ArrowUp ArrowDown Home End"
+        // Un glissé à la souris finit par un clic : on ne le compte pas comme une touche.
+        onClick={() => performance.now() - dropped.current > 400 && go((index + 1) % (last + 1))}
         onKeyDown={(e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return
+          const to = ({ ArrowUp: index + 1, ArrowDown: index - 1, Home: 0, End: last } as Record<string, number>)[e.key]
+          if (to === undefined) return
           e.preventDefault()
-          setHeight(nextStop(stops(), now()))
+          go(Math.max(0, Math.min(last, to)))
         }}
       />
       {children}
