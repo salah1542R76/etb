@@ -111,6 +111,7 @@ export function CreditsPanel() {
   const previous = useWallet((s) => s.previous)
   const email = useWallet((s) => s.email)
   const admin = useWallet((s) => s.admin)
+  const withdraw = useWallet((s) => s.withdraw)
   const [entry, setEntry] = useState('')
   const [pending, setPending] = useState<{ code: string; credits: number }>()
   const [copied, setCopied] = useState('')
@@ -187,9 +188,11 @@ export function CreditsPanel() {
       <p className="note" role="status">
         {note}
       </p>
-      <p className="note">
-        <a href="/retractation.html">Renoncer au contrat ici</a>
-      </p>
+      {withdraw && (
+        <p className="note">
+          <a href="/retractation.html">Renoncer au contrat ici</a>
+        </p>
+      )}
       {/* Connecté, le jeton de l'appareil est une session : le montrer comme « code » permettrait d'ouvrir le compte ailleurs. */}
       {!email && (
       <details className="more">

@@ -18,3 +18,6 @@ RESEND_API_KEY=
 MAIL_FROM=
 # E-mails admin (crédits illimités pour tester), séparés par des virgules.
 ADMIN_EMAILS=
+
+# Adresse de contact PUBLIQUE : ouvre « Renoncer au contrat ». Obligatoire avec une cle reelle.
+CONTACT_EMAIL=

@@ -44,7 +44,7 @@ describe('les crédits de test ne passent jamais en réel', () => {
     try {
       await openLedger(join(dir, 'ledger.json')).grant(WALLET, 1000, 'cs_test_1')
       const credits = async (key: string) => {
-        const payments = paymentsFromEnv({ STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://ex.fr', DATA_DIR: dir }, () => {})!
+        const payments = paymentsFromEnv({ STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://ex.fr', RESEND_API_KEY: 're_x', CONTACT_EMAIL: 'c@ex.fr', DATA_DIR: dir }, () => {})!
         const app = createApi({ client: undefined, guard: createGuard({ perIp: 5, windowMs: 1000, daily: 50 }), payments })
         return ((await (await app.request('/api/wallet', { headers: { 'x-wallet': TOKEN } })).json()) as { credits: number }).credits
       }

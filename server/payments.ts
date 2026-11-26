@@ -106,11 +106,11 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
 
   const describe = (token: string | undefined) => {
     const who = identify(token)
-    return { payments: gateway.mode, ...ledger.view(who.wallet), ...(who.email ? { email: who.email } : {}), ...(who.admin ? { admin: true } : {}), ...(mailer ? { login: true } : {}) }
+    return { payments: gateway.mode, ...ledger.view(who.wallet), ...(who.email ? { email: who.email } : {}), ...(who.admin ? { admin: true } : {}), ...(mailer ? { login: true } : {}), ...(mailer && contact ? { withdraw: true } : {}) }
   }
 
   if (mailer) routes.route('/', createAuth({ ledger, mailer, guard: mailGuard ?? createGuard({ perIp: 5, windowMs: 3600_000, daily: 90 }), tokenOf, describe, now }))
-  if (mailer && contact) routes.route('/', createWithdrawal({ mailer, contact, guard: withdrawGuard ?? createGuard({ perIp: 3, windowMs: 3600_000, daily: 20 }), now }))
+  if (mailer && contact) routes.route('/', createWithdrawal({ mailer, contact, guard: withdrawGuard ?? createGuard({ perIp: 3, windowMs: 3600_000, daily: 15 }), now }))
 
   const base = (c: Context) => {
     if (publicUrl) return publicUrl.replace(/\/+$/, '')

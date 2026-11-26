@@ -27,7 +27,7 @@
   <p><a href="/">Retour à Établi</a></p>
   <h1>Renoncer au contrat</h1>
   <p>Tu as 14 jours après un achat de crédits pour te rétracter, sans donner de raison. Remplis ces trois champs, puis confirme. Un accusé de réception part à ton adresse e-mail.</p>
-  <noscript><p><strong>Ce formulaire a besoin de JavaScript. Active-le, ou envoie ta rétractation à l'adresse de contact du site.</strong></p></noscript>
+  <noscript><p><strong>Ce formulaire a besoin de JavaScript. Active-le, ou envoie ta rétractation à l'adresse de contact indiquée dans les mentions légales.</strong></p></noscript>
   <form id="form">
     <label for="name">Ton nom et ton prénom</label>
     <input id="name" name="name" autocomplete="name" required minlength="2" maxlength="100">
@@ -53,13 +53,14 @@
       .then(function (response) {
         return response.json().then(function (data) {
           if (!response.ok || !data.received) throw new Error(data.error)
-          form.hidden = true
+          button.hidden = true
+          Array.prototype.forEach.call(form.querySelectorAll('input, textarea'), function (field) { field.readOnly = true })
           say('Ta rétractation est reçue, le ' + data.at + '. ' + (data.receiptSent ? 'L’accusé de réception part à ton adresse. Regarde aussi dans les spams.' : 'L’accusé de réception n’a pas pu partir : fais une capture de cette page et garde-la.'))
         })
       })
       .catch(function (error) {
         button.disabled = false
-        say(error instanceof TypeError || error instanceof SyntaxError || !error.message ? 'Ta demande n’a pas pu partir. Réessaie, ou envoie-la à l’adresse de contact du site.' : error.message)
+        say(error instanceof TypeError || error instanceof SyntaxError || !error.message ? 'Ta demande n’a pas pu partir. Réessaie, ou envoie-la à l’adresse de contact indiquée dans les mentions légales.' : error.message)
       })
   })
 </script>

@@ -15,6 +15,8 @@ const run = (env: Record<string, string>) => {
   return { payments, warnings }
 }
 
+const SELLER = { RESEND_API_KEY: 're_x', CONTACT_EMAIL: 'contact@etabli.example' }
+
 describe('réglage du paiement par les variables d’environnement', () => {
   test('sans clé Stripe, pas de paiement : le site reste ouvert', () => {
     expect(run({}).payments).toBeUndefined()
@@ -45,8 +47,14 @@ describe('réglage du paiement par les variables d’environnement', () => {
     expect(() => run({ STRIPE_SECRET_KEY: 'sk_live_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_x' })).toThrow(/PUBLIC_URL/)
   })
 
+  test('une clé réelle sans moyen de se rétracter empêche de démarrer', () => {
+    const live = { STRIPE_SECRET_KEY: 'sk_live_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://etabli.example' }
+    expect(() => run({ ...live, RESEND_API_KEY: 're_x' })).toThrow(/CONTACT_EMAIL/)
+    expect(() => run({ ...live, CONTACT_EMAIL: 'contact@etabli.example' })).toThrow(/RESEND_API_KEY/)
+  })
+
   test('une clé réelle sans dossier de données prévient', () => {
-    const { payments, warnings } = run({ STRIPE_SECRET_KEY: 'sk_live_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://etabli.example' })
+    const { payments, warnings } = run({ STRIPE_SECRET_KEY: 'sk_live_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://etabli.example', ...SELLER })
     expect(payments?.mode).toBe('live')
     expect(warnings.some((w) => w.includes('DATA_DIR'))).toBe(true)
   })
@@ -54,7 +62,7 @@ describe('réglage du paiement par les variables d’environnement', () => {
   test('une clé réelle bien réglée ne prévient de rien', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'etabli-env-'))
     dirs.push(dir)
-    const { warnings } = run({ STRIPE_SECRET_KEY: 'sk_live_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://etabli.example', DATA_DIR: dir })
+    const { warnings } = run({ STRIPE_SECRET_KEY: 'sk_live_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_x', PUBLIC_URL: 'https://etabli.example', DATA_DIR: dir, ...SELLER })
     expect(warnings).toEqual([])
   })
 

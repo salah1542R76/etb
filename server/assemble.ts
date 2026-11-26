@@ -47,6 +47,9 @@ export function paymentsFrom(env: Env, openLedger: () => Ledger, warn: (message:
   // En mode réel, un client qui a payé doit toujours être crédité, même s'il ferme l'onglet : le webhook n'est pas facultatif.
   if (live && !webhookSecret) throw new Error('STRIPE_WEBHOOK_SECRET est obligatoire avec une clé réelle (sk_live_…) : sans lui, un client qui ferme la page après avoir payé ne reçoit pas ses crédits. Voir LISEZMOI.md.')
   if (live && !publicUrl) throw new Error('PUBLIC_URL est obligatoire avec une clé réelle : donne l’adresse du site (https://…) pour que Stripe y ramène les clients.')
+  // Vendre en réel sans la fonction « Renoncer au contrat » est interdit (L221-21).
+  if (live && !env.RESEND_API_KEY?.trim()) throw new Error('RESEND_API_KEY est obligatoire avec une clé réelle : l’accusé de réception d’une rétractation part par e-mail.')
+  if (live && !env.CONTACT_EMAIL?.trim()) throw new Error('CONTACT_EMAIL est obligatoire avec une clé réelle : les demandes de rétractation arrivent à cette adresse.')
   if (!webhookSecret) warn('[paiement] STRIPE_WEBHOOK_SECRET manque : un achat n’est crédité que si le client revient sur le site après avoir payé. Crée le webhook (voir LISEZMOI.md).')
 
   return createPayments({
@@ -56,11 +59,11 @@ export function paymentsFrom(env: Env, openLedger: () => Ledger, warn: (message:
     publicUrl,
     mailer: mailerFrom(env),
     admins: (env.ADMIN_EMAILS ?? '').split(','),
-    // L'offre gratuite de Resend envoie 100 e-mails par jour : on garde de la marge.
-    mailGuard: makeGuard('mail', { perIp: number(env.MAIL_PER_VISITOR_HOUR, 5), windowMs: 3600_000, daily: number(env.MAIL_PER_DAY, 90) }),
+    // L'offre gratuite de Resend envoie 100 e-mails par jour : 70 codes, et 15 rétractations de 2 e-mails.
+    mailGuard: makeGuard('mail', { perIp: number(env.MAIL_PER_VISITOR_HOUR, 5), windowMs: 3600_000, daily: number(env.MAIL_PER_DAY, 70) }),
     // Adresse publique : les visiteurs la voient. Jamais d'adresse admin par défaut.
     contact: env.CONTACT_EMAIL?.trim() || undefined,
-    withdrawGuard: makeGuard('withdraw', { perIp: 3, windowMs: 3600_000, daily: 20 }),
+    withdrawGuard: makeGuard('withdraw', { perIp: 3, windowMs: 3600_000, daily: 15 }),
   })
 }
 

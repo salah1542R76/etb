@@ -24,8 +24,9 @@ function setup({ contact = 'vendeur@ex.fr', fail = (_mail: Mail): boolean => fal
     },
   }
   const payments = createPayments({ gateway, ledger: openLedger(), guard: guard(), mailer, contact: contact || undefined, withdrawGuard: guard(daily), now: () => NOW })
-  const post = (body: unknown) => payments.routes.request('/api/withdraw', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  return { sent, post, payments }
+  const post = (body: unknown, type = 'application/json') => payments.routes.request('/api/withdraw', { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body) })
+  const wallet = async () => (await (await payments.routes.request('/api/wallet')).json()) as { withdraw?: boolean }
+  return { sent, post, wallet }
 }
 
 const good = { name: 'Camille Martin', purchase: '1 000 crédits achetés le 25 novembre, 2,99 €', email: 'camille@ex.fr' }
@@ -53,7 +54,7 @@ describe('renoncer au contrat', () => {
     expect(sent).toEqual([])
   })
 
-  it.each(['Clique sur https://piege.example', 'va sur www.piege.example'])('n’envoie pas de lien à une adresse choisie par le visiteur : %s', async (text) => {
+  it.each(['Clique sur https://piege.example', 'va sur www.piege.example', 'vérifie sur etabli-secure.com/connexion', 'écris à voleur@piege.example'])('n’envoie pas de lien à une adresse choisie par le visiteur : %s', async (text) => {
     const { sent, post } = setup()
     expect((await post({ ...good, purchase: text })).status).toBe(400)
     expect((await post({ ...good, name: text })).status).toBe(400)
@@ -79,7 +80,10 @@ describe('renoncer au contrat', () => {
     const res = await post(good)
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ received: true, receiptSent: false })
-    expect(sent.map((m) => m.to)).toEqual(['vendeur@ex.fr'])
+    // Le vendeur apprend qu’il doit encore envoyer l’accusé lui-même.
+    expect(sent.map((m) => m.to)).toEqual(['vendeur@ex.fr', 'vendeur@ex.fr'])
+    expect(sent[1]!.subject).toContain('Accusé non envoyé')
+    expect(sent[1]!.text).toContain(good.email)
   })
 
   it('limite les envois et indique alors à qui écrire', async () => {
@@ -87,8 +91,34 @@ describe('renoncer au contrat', () => {
     expect((await post(good)).status).toBe(200)
     const res = await post(good)
     expect(res.status).toBe(429)
-    expect(((await res.json()) as { error: string }).error).toContain('vendeur@ex.fr')
+    const { error } = (await res.json()) as { error: string }
+    expect(error).toContain('n’a PAS été envoyée')
+    expect(error).toContain('vendeur@ex.fr')
     expect(sent).toHaveLength(2)
+  })
+
+  it('accepte les noms et les montants ordinaires', async () => {
+    const { post } = setup()
+    expect((await post({ ...good, name: 'J.Dupont', purchase: '2000 crédits, 5.00 €, le 25.11.2026' })).status).toBe(200)
+  })
+
+  it('refuse une faute de frappe évidente dans l’adresse de l’accusé et propose la bonne', async () => {
+    const { sent, post } = setup()
+    const res = await post({ ...good, email: 'camille@gamil.com' })
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: string }).error).toContain('camille@gmail.com')
+    expect(sent).toEqual([])
+  })
+
+  it('refuse un envoi qu’une page d’un autre site pourrait déclencher en silence', async () => {
+    const { sent, post } = setup()
+    expect((await post(good, 'text/plain')).status).toBe(415)
+    expect(sent).toEqual([])
+  })
+
+  it('n’annonce la fonction au site que si elle marche', async () => {
+    expect((await setup().wallet()).withdraw).toBe(true)
+    expect((await setup({ contact: '' }).wallet()).withdraw).toBeUndefined()
   })
 
   it('n’existe pas sans adresse de vendeur', async () => {

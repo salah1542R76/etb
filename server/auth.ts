@@ -45,7 +45,7 @@ const VerifyBody = z.object({ email: EMAIL, code: z.string().trim().regex(/^\d{6
 const TYPOS: Record<string, string> = { gamil: 'gmail', gmial: 'gmail', gmai: 'gmail', gmal: 'gmail', gmaill: 'gmail', gnail: 'gmail', hotmial: 'hotmail', hotmai: 'hotmail', outlok: 'outlook', outloo: 'outlook', yaho: 'yahoo', yahooo: 'yahoo', iclould: 'icloud', icoud: 'icloud' }
 
 /** L'adresse qu'on voulait sans doute écrire, ou `undefined` si rien ne cloche. */
-function intended(email: string): string | undefined {
+export function intended(email: string): string | undefined {
   const [user, domain = ''] = email.split('@')
   const [name = '', ...rest] = domain.split('.')
   let end = rest.join('.')

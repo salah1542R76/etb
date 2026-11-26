@@ -22,6 +22,8 @@ export interface Wallet {
   previous: string | undefined
   /** Le serveur sait envoyer des codes de connexion par e-mail. */
   login: boolean
+  /** La fonction « Renoncer au contrat » marche-t-elle sur ce serveur ? */
+  withdraw: boolean
   /** E-mail du compte connecté sur cet appareil. */
   email: string | undefined
   /** Compte de test : tout est débloqué sans dépenser. */
@@ -58,6 +60,7 @@ interface Snapshot {
   pending?: unknown
   rejected?: unknown
   login?: unknown
+  withdraw?: unknown
   email?: unknown
   admin?: unknown
   token?: unknown
@@ -126,7 +129,7 @@ export function createWallet(retryMs = 1500) {
   return create<Wallet>()((set, get) => {
     const adopt = (data: Snapshot) =>
       set({ credits: typeof data.credits === 'number' ? data.credits : get().credits, unlocks: Array.isArray(data.unlocks) ? data.unlocks.filter((u): u is string => typeof u === 'string') : get().unlocks })
-    const account = (data: Snapshot) => set({ login: data.login === true, email: typeof data.email === 'string' ? data.email : undefined, admin: data.admin === true })
+    const account = (data: Snapshot) => set({ login: data.login === true, withdraw: data.withdraw === true, email: typeof data.email === 'string' ? data.email : undefined, admin: data.admin === true })
 
     /** Fait une action qui parle au serveur : une seule à la fois, et la panne se dit en clair. */
     async function working<T>(job: () => Promise<T>, fallback: T): Promise<T> {
@@ -154,6 +157,7 @@ export function createWallet(retryMs = 1500) {
       code: undefined,
       previous: undefined,
       login: false,
+      withdraw: false,
       email: undefined,
       admin: false,
 

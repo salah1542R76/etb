@@ -128,7 +128,7 @@ Essai local : copie `.dev.vars.example` en `.dev.vars`, remplis-le avec des clé
 
 ## Connexion par e-mail et accès admin
 
-Avec `RESEND_API_KEY` (clé de https://resend.com), le site propose « Se connecter » : l'e-mail reçoit un code à 6 chiffres (10 minutes, 5 essais, un code par minute et par adresse, 5 par visiteur et par heure, 90 par jour pour tout le site). Connecté, le portefeuille suit l'e-mail sur tous les appareils ; les crédits de l'appareil le rejoignent à la première connexion, et un paiement lancé avant la connexion qui arrive après y est versé aussi. Sans `RESEND_API_KEY`, rien ne change : chaque appareil garde son portefeuille et son code de récupération.
+Avec `RESEND_API_KEY` (clé de https://resend.com), le site propose « Se connecter » : l'e-mail reçoit un code à 6 chiffres (10 minutes, 5 essais, un code par minute et par adresse, 5 par visiteur et par heure, 70 par jour pour tout le site). Connecté, le portefeuille suit l'e-mail sur tous les appareils ; les crédits de l'appareil le rejoignent à la première connexion, et un paiement lancé avant la connexion qui arrive après y est versé aussi. Sans `RESEND_API_KEY`, rien ne change : chaque appareil garde son portefeuille et son code de récupération.
 
 - `MAIL_FROM` : l'expéditeur, par exemple `Établi <code@tondomaine.fr>`, une fois le domaine vérifié chez Resend. Sans lui, `onboarding@resend.dev`, qui n'écrit qu'à l'adresse du compte Resend.
 - `ADMIN_EMAILS` : e-mails séparés par des virgules. Connectés, ils voient tout débloqué et le compteur affiche ∞, sans dépenser de crédits. Le serveur le vérifie aussi pour le conseiller Claude.
