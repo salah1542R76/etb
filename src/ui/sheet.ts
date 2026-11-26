@@ -37,6 +37,18 @@ export function settle(stops: number[], h: number, v: number): number {
   return stops.indexOf(nearest(stops, h))
 }
 
+/**
+ * Vitesse au lâcher en px/ms, positive quand le doigt monte, tirée des points [y, temps] du geste.
+ * Seuls les points des 100 dernières ms comptent : un doigt resté immobile avant de lâcher n'envoie plus de mouvement, ce n'est pas un lancer.
+ */
+export function releaseSpeed(trail: [number, number][], now: number): number {
+  const recent = trail.filter(([, at]) => now - at < 100)
+  if (recent.length < 2 || now - recent[recent.length - 1]![1] > 60) return 0
+  const [y0, t0] = recent[0]!
+  const [y1, t1] = recent[recent.length - 1]!
+  return t1 > t0 ? (y0 - y1) / (t1 - t0) : 0
+}
+
 /** Sous le replié, le tiroir résiste au lieu de suivre le doigt ; au-dessus du plein, il s'arrête net (sinon un vide s'ouvre sous lui). */
 export const follow = (stops: number[], h: number) => {
   const low = stops[0]!

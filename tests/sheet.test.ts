@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { FLICK, PEEK, follow, nearest, settle, sheetStops, sheetTakes } from '../src/ui/sheet'
+import { FLICK, PEEK, follow, nearest, releaseSpeed, settle, sheetStops, sheetTakes } from '../src/ui/sheet'
 
 describe('tiroir sur téléphone', () => {
   test('le plein suit la hauteur maxi du CSS', () => {
@@ -71,5 +71,16 @@ describe('glissé commencé dans le contenu', () => {
   test('horizontal : jamais le tiroir (carrousel, curseur)', () => {
     expect(sheetTakes(10, 4, true, false)).toBe(false)
     expect(sheetTakes(-6, -6, true, false)).toBe(false)
+  })
+
+  test('vitesse au lâcher : un doigt immobile avant de lâcher ne lance pas', () => {
+    // 288 px vers le bas en 50 ms : lancer si on lâche aussitôt.
+    const trail: [number, number][] = [[100, 1000], [244, 1025], [388, 1050]]
+    expect(releaseSpeed(trail, 1052)).toBeLessThan(-FLICK)
+    // Même geste, puis 500 ms immobile : plus aucun point récent.
+    expect(releaseSpeed(trail, 1550)).toBe(0)
+    // Dernier point trop vieux même si d'autres sont dans la fenêtre.
+    expect(releaseSpeed(trail, 1115)).toBe(0)
+    expect(releaseSpeed([[100, 1000]], 1001)).toBe(0)
   })
 })

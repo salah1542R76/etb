@@ -15,7 +15,7 @@ import { Purchase } from './purchase'
 import { SetupStep } from './setupstep'
 import { CreditsButton, CreditsPanel } from './wallet'
 import { soundscape } from './soundscape'
-import { PORTRAIT_PHONE, follow, settle, sheetStops, sheetTakes } from './sheet'
+import { PORTRAIT_PHONE, follow, releaseSpeed, settle, sheetStops, sheetTakes } from './sheet'
 import { SimDriver } from '../scene/simhost'
 
 /** La 3D pèse lourd : le reste s'affiche sans l'attendre. */
@@ -306,20 +306,19 @@ function Panel({ fit, name, children }: { fit: boolean; name: string; children: 
       const was = drag
       drag = undefined
       if (!was?.own || !stops) return false
-      const [y0, t0] = was.trail[0]!
-      const [y1, t1] = was.trail[was.trail.length - 1]!
       // Rendu au CSS : l'animation part d'où est le doigt.
       panel.style.transition = ''
       panel.style.transform = ''
       dropped.current = performance.now()
-      go(settle(stops, was.now, t1 > t0 ? (y0 - y1) / (t1 - t0) : 0))
+      go(settle(stops, was.now, releaseSpeed(was.trail, performance.now())))
       return true
     }
 
     const touchStart = (e: TouchEvent) => {
       const t = e.touches[0]
       if (e.touches.length === 1 && t) begin(t.clientX, t.clientY, e.target as Element)
-      else drag = undefined
+      // Deuxième doigt : on pose le tiroir proprement, sinon le transform en ligne reste et le fige.
+      else end()
     }
     const touchMove = (e: TouchEvent) => {
       const t = e.touches[0]
