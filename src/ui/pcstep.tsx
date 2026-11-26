@@ -43,6 +43,9 @@ export function PcStep() {
         )}
       </header>
 
+      {/* En haut : sur téléphone, les résultats restent visibles au-dessus du clavier. */}
+      <PartSearch first="pc" />
+
       {build.missing > 0 && (
         <div className="alert" role="status">
           <p>{own ? 'Tes choix dépassent le budget.' : 'C’est la config la moins chère possible avec ces réglages.'}</p>
@@ -70,8 +73,6 @@ export function PcStep() {
           Revenir à la proposition d’Établi
         </Button>
       )}
-
-      <PartSearch first="pc" />
 
       {prefs.usage !== 'bureau' && <FpsPanel />}
 

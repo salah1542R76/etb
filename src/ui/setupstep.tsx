@@ -31,6 +31,9 @@ export function SetupStep() {
         <Meter total={gear.total} budget={prefs.gearBudget} missing={gear.missing} />
       </header>
 
+      {/* En haut : sur téléphone, les résultats restent visibles au-dessus du clavier. */}
+      <PartSearch first="setup" />
+
       <section className="group">
         <Money label="Budget du setup" value={prefs.gearBudget} min={0} max={4000} onChange={(gearBudget) => setPrefs({ gearBudget })} />
         <details className="more">
@@ -62,8 +65,6 @@ export function SetupStep() {
           ))}
         </ul>
       )}
-
-      <PartSearch first="setup" />
 
       <Assistant label="Changer quelque chose" example="Une souris sans fil à moins de 60 €" />
 

@@ -1,4 +1,4 @@
-import { useDeferredValue, useId, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { GEAR_LESSONS, LESSONS } from '../core/lessons'
 import { euros } from '../core/money'
 import { fit, keySpec, kindLabel, priceOf, search, type Found } from '../core/search'
@@ -17,6 +17,12 @@ export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
   const setPart = useWorkspace((s) => s.setPart)
   const setGear = useWorkspace((s) => s.setGear)
   const typed = query.trim()
+  const field = useRef<HTMLInputElement>(null)
+
+  // Sur téléphone le clavier cache le bas du volet : le champ monte en haut pour laisser voir les premiers résultats.
+  useEffect(() => {
+    if (query.trim() && document.activeElement === field.current) field.current?.scrollIntoView({ block: 'start' })
+  }, [query])
 
   const pick = (item: Found) => {
     if ('category' in item) setGear(item.id)
@@ -30,6 +36,7 @@ export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
         {first === 'pc' ? 'Chercher une pièce' : 'Chercher un article'}
       </label>
       <input
+        ref={field}
         id={id}
         type="search"
         enterKeyHint="search"

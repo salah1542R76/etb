@@ -455,7 +455,7 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .seek { display: grid; gap: var(--space-xs); }
 .seek > label { font-weight: 600; }
 /* 16 px au moins : iOS ne zoome pas sur le champ. */
-.seek input { width: 100%; min-height: 48px; padding: var(--space-xs) var(--space-sm); border: 0; border-radius: var(--radius-card); background: var(--card); color: inherit; font: inherit; font-size: max(16px, 1rem); -webkit-appearance: none; appearance: none; }
+.seek input { width: 100%; min-height: 48px; padding: var(--space-xs) var(--space-sm); border: 0; border-radius: var(--radius-card); background: var(--card); color: inherit; font: inherit; font-size: max(16px, 1rem); -webkit-appearance: none; appearance: none; scroll-margin-top: var(--space-xs); }
 .seek input:focus-visible { outline-offset: -2px; }
 .seek input::placeholder { color: var(--color-muted); }
 .seek__list button { align-items: start; }
@@ -465,4 +465,6 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .seek__fit[data-bad] { color: var(--color-muted); }
 .seek__price { display: grid; justify-items: end; gap: var(--space-3xs); text-align: right; }
 .seek__price .store { font-size: var(--text-sm); color: var(--color-muted); }
+/* Pendant la saisie, le bouton collant du bas laisse la place aux résultats. */
+.step:has(.seek input:focus) .step__foot { display: none; }
 /* ===== Fin recherche de pièces ===== */
