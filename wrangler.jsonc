@@ -2,7 +2,7 @@
   // Le site sur Cloudflare Workers, offre gratuite. Voir GUIDE-HEBERGEMENT-GRATUIT.pdf.
   // Aucun secret ici : les clés Stripe et Anthropic se donnent à part (voir le guide).
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "etabli",
+  "name": "etb",
   "main": "server/cloudflare.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
