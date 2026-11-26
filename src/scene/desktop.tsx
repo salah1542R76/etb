@@ -10,10 +10,13 @@ import { KeyboardModel } from './keyboard'
 import { FLOOR, type SceneLayout } from './layout'
 import { Chair, Desk, SideStand } from './room'
 
-/** Range ce qui est posé sur le bureau pendant que la tour est démontée. */
-function Clearable({ children, inside = false }: { children: ReactNode; inside?: boolean }) {
+/**
+ * Range ce qui est posé sur le bureau pendant que la tour est démontée.
+ * `inside` : aussi quand la tour est ouverte. `parts` : aussi quand on regarde une pièce, qu'il cacherait.
+ */
+function Clearable({ children, inside = false, parts = false }: { children: ReactNode; inside?: boolean; parts?: boolean }) {
   const ref = useRef<Group>(null)
-  const away = useWorkspace((s) => s.exploded || (inside && (s.focus === 'pc' || isPartFocus(s.focus))))
+  const away = useWorkspace((s) => s.exploded || (inside && (s.focus === 'pc' || isPartFocus(s.focus))) || (parts && isPartFocus(s.focus)))
   useFrame((_, dt) => {
     if (!ref.current) return
     const s = ref.current.scale.x + ((away ? 0 : 1) - ref.current.scale.x) * ease(dt, 7)
@@ -61,6 +64,7 @@ export function Desktop({ layout }: { layout: SceneLayout }) {
       {!layout.pc.onDesk && <SideStand layout={layout} />}
 
       <Clearable>
+      <Clearable parts>
       {screen && item.ecran && (
         <Hotspot id="ecran" name="Écran" label={[0, screen.h / 2 + 0.35, 0]} position={[screen.x, screen.y, screen.z]}>
           <Merge id={`monitor.${sig}`}><Monitor gear={item.ecran} plan={screen} stand={!item.bras} /></Merge>
@@ -81,6 +85,7 @@ export function Desktop({ layout }: { layout: SceneLayout }) {
           <Merge id={`cam.${sig}`}><Webcam gear={item.webcam} /></Merge>
         </Hotspot>
       )}
+      </Clearable>
 
       {item.tapis && (
         <Hotspot id="tapis" name="Tapis" label={[large ? -padW / 2 + 0.6 : 0, 0.3, 1.6]} position={[padX, 0.004, 1.62]} lift={0}>

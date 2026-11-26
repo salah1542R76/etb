@@ -144,6 +144,19 @@ export const meshTexture = () => {
   return t
 }
 
+/** Ailettes de radiateur vues de dessus : fines lames serrées, sombres entre elles. */
+export const finTexture = () => {
+  const t = paint('fins', 8, 64, (c, w, h) => {
+    c.fillStyle = '#fff'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#5a5a5a'
+    for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 2)
+  })
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(1, 18)
+  return t
+}
+
 /** Maille de tissu, en relief. */
 export const weaveTexture = () => {
   const t = paint(

@@ -35,7 +35,8 @@ export function Hotspot({
       {...props}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()
-        point(id)
+        // Au doigt, pas de survol : l'étiquette resterait affichée après le toucher.
+        if (e.pointerType !== 'touch') point(id)
       }}
       onPointerOut={() => point(null)}
       onClick={(e: ThreeEvent<MouseEvent>) => {
