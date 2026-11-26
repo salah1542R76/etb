@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Établi : mettre le site en ligne gratuitement, avec Stripe</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  :root { --ink: #1c1f26; --muted: #5b6270; --line: #d9dde5; --accent: #0b5cff; --soft: #f3f5f9; --warn: #fff6e5; --warnline: #f0b44c; --ok: #eaf7ef; --okline: #3aa76d; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.5 "Segoe UI", system-ui, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 24pt; line-height: 1.15; margin: 0 0 4pt; }
+  h2 { font-size: 15pt; margin: 22pt 0 6pt; padding-top: 10pt; border-top: 2px solid var(--ink); break-after: avoid; }
+  h3 { font-size: 12pt; margin: 14pt 0 4pt; break-after: avoid; }
+  p { margin: 5pt 0; }
+  .lead { color: var(--muted); font-size: 12pt; margin-bottom: 12pt; }
+  ul, ol { margin: 5pt 0 5pt 18pt; padding: 0; }
+  li { margin: 2pt 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.5pt; }
+  code { background: var(--soft); padding: 0 3pt; border-radius: 3pt; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 5pt; padding: 7pt 9pt; margin: 6pt 0; white-space: pre-wrap; break-inside: avoid; }
+  .box { border-left: 4px solid var(--accent); background: var(--soft); padding: 7pt 10pt; margin: 8pt 0; break-inside: avoid; }
+  .warn { border-left-color: var(--warnline); background: var(--warn); }
+  .ok { border-left-color: var(--okline); background: var(--ok); }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4pt 7pt; text-align: left; vertical-align: top; font-size: 10pt; }
+  th { background: var(--soft); }
+  .step { font-weight: 700; color: var(--accent); }
+  .small { font-size: 9.5pt; color: var(--muted); }
+  .cover { margin-bottom: 8pt; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>Établi en ligne, gratuitement</h1>
+  <p class="lead">Cloudflare pour héberger, Stripe pour être payé. Pas à pas, de zéro jusqu’au premier euro.</p>
+</div>
+
+<div class="box ok">
+  <strong>En deux phrases.</strong> Le site est hébergé gratuitement chez Cloudflare (pages et crédits des clients compris). Tu crées un compte Cloudflare, tu lances quelques commandes, tu donnes ta clé Stripe à Cloudflare, et le site est public à une adresse en <code>workers.dev</code>.
+</div>
+
+<h2>1. Ce que ça coûte vraiment</h2>
+<table>
+  <tr><th>Poste</th><th>Prix</th><th>Détail</th></tr>
+  <tr><td>Hébergement Cloudflare</td><td>0 €</td><td>Offre gratuite : 100 000 requêtes par jour pour le code, pages et images illimitées, 5 Go de stockage pour les crédits.</td></tr>
+  <tr><td>Adresse du site</td><td>0 €</td><td><code>etabli.TON-SOUS-DOMAINE.workers.dev</code>. Un nom à toi (<code>etabli.fr</code>) coûte environ 10 € par an, c’est facultatif.</td></tr>
+  <tr><td>Stripe</td><td>Une commission par achat</td><td>Environ 1,5 % + 0,25 € pour une carte européenne standard (à vérifier sur stripe.com/fr/pricing). Rien si personne n’achète.</td></tr>
+  <tr><td>Claude, le conseiller</td><td>Au tarif d’Anthropic</td><td>Facultatif. Le site marche sans. Si tu le branches, fixe un plafond de dépense (étape 8).</td></tr>
+</table>
+<p class="small">Quand un quota gratuit Cloudflare est dépassé, les appels échouent jusqu’à minuit (heure UTC). Il n’y a pas de facture surprise.</p>
+
+<h2>2. Pourquoi Cloudflare et pas un autre</h2>
+<p>Le site n’est pas qu’une page : il a un petit serveur qui garde les crédits des clients et parle à Stripe. Il lui faut donc un endroit où écrire <strong>durablement</strong>.</p>
+<ul>
+  <li><strong>Cloudflare Workers</strong> : le stockage durable est inclus dans l’offre gratuite. C’est ce que j’ai branché.</li>
+  <li><strong>Hébergeurs de pages seules</strong> (GitHub Pages, Netlify ou Vercel en mode statique) : pas de stockage durable. Ils afficheraient le site, mais ni paiement ni crédits.</li>
+  <li><strong>Render</strong> : le fichier <code>render.yaml</code> reste dans le projet, mais le disque durable y est payant (environ 7 $ par mois).</li>
+</ul>
+
+<h2>3. Ce qu’il te faut avant de commencer</h2>
+<ol>
+  <li>Un compte <strong>Cloudflare</strong> gratuit : <code>dash.cloudflare.com/sign-up</code>.</li>
+  <li><strong>Node.js</strong> version 22 ou plus, sur ton PC : <code>nodejs.org</code>, bouton « LTS ». Vérifie avec <code>node -v</code>.</li>
+  <li>Ton compte <strong>Stripe</strong> (tu l’as déjà).</li>
+  <li>Le dossier du site, dézippé (l’archive <code>etabli-site-cloudflare.zip</code>).</li>
+</ol>
+
+<h2>4. Les fichiers</h2>
+<p>Tu n’écris rien dans ces fichiers. Voilà à quoi ils servent :</p>
+<table>
+  <tr><th>Fichier</th><th>Rôle</th></tr>
+  <tr><td><code>index.html</code>, <code>src/</code>, <code>public/</code></td><td>Le site que voient les visiteurs.</td></tr>
+  <tr><td><code>wrangler.jsonc</code></td><td>Dit à Cloudflare comment installer le site : où sont les pages, quel code lancer, où garder les crédits. Aucun secret dedans.</td></tr>
+  <tr><td><code>server/cloudflare.ts</code></td><td>Le code qui tourne chez Cloudflare : l’API, Stripe, Claude, et le registre des crédits.</td></tr>
+  <tr><td><code>public/_headers</code></td><td>Réglages de sécurité des pages.</td></tr>
+  <tr><td><code>package.json</code></td><td>La liste des outils et les commandes (<code>npm run deploy</code>).</td></tr>
+  <tr><td><code>.dev.vars.example</code></td><td>Exemple de clés pour essayer le site chez toi. À copier en <code>.dev.vars</code>, jamais à envoyer à personne.</td></tr>
+</table>
+<div class="box warn"><strong>Tes clés ne vont jamais dans un fichier du dossier, ni dans un message.</strong> Elles se donnent directement à Cloudflare avec la commande <code>wrangler secret put</code> (étape 6). Ni moi ni personne n’a à les voir.</div>
+
+<h2>5. Mettre le site en ligne</h2>
+<div class="box warn"><strong>Si PowerShell affiche « l’exécution de scripts est désactivée ».</strong> Écris <code>npm.cmd</code> au lieu de <code>npm</code>, et <code>npx.cmd</code> au lieu de <code>npx</code>, dans toutes les commandes de ce guide. Ça ne change aucun réglage de ton PC.</div>
+<p><span class="step">Étape 1.</span> Ouvre PowerShell dans le dossier du site (clic droit dans le dossier, « Ouvrir dans le terminal »). Puis, une commande à la fois :</p>
+<pre>npm install</pre>
+<p>Installe les outils (une à deux minutes).</p>
+<pre>npx wrangler login</pre>
+<p>Ouvre ton navigateur : connecte-toi à Cloudflare et autorise l’accès.</p>
+<pre>npm run deploy</pre>
+<p>Construit le site et l’envoie chez Cloudflare. À la première fois, Cloudflare peut te demander de choisir le nom de ton espace <code>workers.dev</code> : prends ton pseudo. À la fin, il affiche l’adresse du site :</p>
+<pre>https://etabli.TON-SOUS-DOMAINE.workers.dev</pre>
+<div class="box ok"><strong>Le site est déjà public.</strong> Toute personne qui connaît cette adresse peut l’ouvrir. Sans clés, il marche en mode gratuit : tout est ouvert, sans paiement ni conseiller.</div>
+
+<h2>6. Brancher Stripe (d’abord en mode test)</h2>
+<p>Le mode test de Stripe permet de payer avec une fausse carte, sans argent réel. On y teste tout avant de passer en réel. Les noms des menus de Stripe changent parfois : si un nom diffère, cherche le mot « clés API » ou « webhooks ».</p>
+
+<h3>6.1 La clé secrète de test</h3>
+<ol>
+  <li>Dans Stripe, active le <strong>mode test</strong> (interrupteur en haut de la page, ou « Bac à sable »).</li>
+  <li>Va dans <strong>Développeurs</strong>, puis <strong>Clés API</strong>. Copie la <strong>clé secrète</strong> : elle commence par <code>sk_test_</code>. Ne prends pas la clé « publiable » <code>pk_</code> : le site la refuse.</li>
+  <li>Dans PowerShell :</li>
+</ol>
+<pre>npx wrangler secret put STRIPE_SECRET_KEY</pre>
+<p>Colle la clé quand il la demande, puis Entrée. Elle ne s’affiche pas, c’est normal.</p>
+
+<h3>6.2 L’adresse du site</h3>
+<pre>npx wrangler secret put PUBLIC_URL</pre>
+<p>Colle l’adresse du site, <strong>sans barre à la fin</strong> : <code>https://etabli.TON-SOUS-DOMAINE.workers.dev</code></p>
+
+<h3>6.3 Le webhook (obligatoire en réel)</h3>
+<p>C’est ce qui crédite le client même s’il ferme l’onglet juste après avoir payé.</p>
+<ol>
+  <li>Stripe, <strong>Développeurs</strong>, <strong>Webhooks</strong>, <strong>Ajouter un point de terminaison</strong>.</li>
+  <li>Adresse : <code>https://etabli.TON-SOUS-DOMAINE.workers.dev/api/stripe/webhook</code></li>
+  <li>Événements à cocher, les quatre :
+    <ul>
+      <li><code>checkout.session.completed</code></li>
+      <li><code>checkout.session.async_payment_succeeded</code></li>
+      <li><code>charge.refunded</code></li>
+      <li><code>charge.dispute.created</code></li>
+    </ul>
+  </li>
+  <li>Stripe affiche un « secret de signature » qui commence par <code>whsec_</code>. Donne-le à Cloudflare :</li>
+</ol>
+<pre>npx wrangler secret put STRIPE_WEBHOOK_SECRET</pre>
+
+<h3>6.4 Un mot de passe pour sauvegarder les crédits</h3>
+<p>Génère un mot de passe long (24 caractères ou plus), propre à ce site :</p>
+<pre>[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')</pre>
+<pre>npx wrangler secret put ADMIN_TOKEN</pre>
+<p>Colle le mot de passe. Garde-le dans ton gestionnaire de mots de passe : il sert à l’étape 9.</p>
+
+<h3>6.5 Claude (facultatif)</h3>
+<pre>npx wrangler secret put ANTHROPIC_API_KEY</pre>
+<p>Ta clé vient de <code>console.anthropic.com</code>. Sans elle, le conseiller est simplement absent.</p>
+
+<h3>6.6 Essayer un achat</h3>
+<ol>
+  <li>Ouvre le site, clique sur le bouton des crédits, choisis le paquet à 2,99 €.</li>
+  <li>Sur la page Stripe, paye avec la carte de test <code>4242 4242 4242 4242</code>, une date future, un code à trois chiffres au hasard.</li>
+  <li>Tu reviens sur le site : <strong>1 000 crédits</strong> doivent apparaître. Débloque une section pour voir le cadenas disparaître.</li>
+  <li>Dans Stripe (mode test), rembourse ce paiement : les crédits doivent être repris.</li>
+</ol>
+<p>Les clés se prennent en compte tout de suite, sans relancer <code>npm run deploy</code>. Pour vérifier : ouvre <code>/api/status</code> sur ton site, tu dois lire <code>"payments":"test"</code>.</p>
+
+<h3>6.7 Connexion par e-mail, et ton accès admin</h3>
+<p>Avec la connexion, un client retrouve ses crédits sur son téléphone et sur son PC. Il donne son e-mail, reçoit un code à 6 chiffres, le tape : c’est tout, pas de mot de passe. Les crédits achetés avant de se connecter rejoignent son compte. Toi, tu te connectes avec ton e-mail admin, et tout se débloque sans dépenser de crédits.</p>
+<p>Les e-mails partent par <strong>Resend</strong>, gratuit jusqu’à environ 100 e-mails par jour (à vérifier sur <code>resend.com/pricing</code>).</p>
+<ol>
+  <li>Crée un compte gratuit sur <code>resend.com</code>, <strong>avec ton adresse admin</strong>.</li>
+  <li>Dans Resend, <strong>API Keys</strong>, <strong>Create API Key</strong>, droit « Sending access ». Copie la clé, qui commence par <code>re_</code>.</li>
+  <li>Dans PowerShell, dans le dossier du site :
+    <pre>npx.cmd wrangler secret put RESEND_API_KEY</pre>
+    Colle la clé <code>re_…</code>.</li>
+  <li>Ton accès admin :
+    <pre>npx.cmd wrangler secret put ADMIN_EMAILS</pre>
+    Tape ton e-mail. Pour plusieurs admins, sépare-les par des virgules.</li>
+  <li>Mets en ligne la nouvelle version du site : <code>npm.cmd run deploy</code>.</li>
+  <li>Sur le site, clique sur <strong>Se connecter</strong> en haut, donne ton e-mail, tape le code reçu. Le compteur de crédits affiche <strong>∞</strong>.</li>
+</ol>
+<div class="box warn"><strong>Sans nom de domaine, Resend n’écrit qu’à l’adresse de ton compte Resend.</strong> C’est suffisant pour toi (admin), pas pour tes clients : leurs codes seraient refusés et ils verraient « L’e-mail n’a pas pu partir ». Pour ouvrir la connexion à tout le monde :
+  <ol>
+    <li>Achète un nom de domaine (environ 10 € par an), de préférence chez Cloudflare, c’est plus simple.</li>
+    <li>Resend, <strong>Domains</strong>, <strong>Add domain</strong>, puis ajoute les enregistrements DNS qu’il affiche (dans Cloudflare, <strong>DNS</strong>, si ton domaine y est). Attends que Resend le marque « Verified ».</li>
+    <li>Donne l’expéditeur au site :
+      <pre>npx.cmd wrangler secret put MAIL_FROM</pre>
+      Tape par exemple <code>Établi &lt;code@tondomaine.fr&gt;</code>.</li>
+  </ol>
+</div>
+<p class="small">Protections : un code dure 10 minutes et accepte 5 essais ; un nouveau code par adresse au plus toutes les minutes ; 5 codes par visiteur et par heure, 90 par jour pour tout le site (réglables avec <code>MAIL_PER_VISITOR_HOUR</code> et <code>MAIL_PER_DAY</code>). Les paquets que tu as créés dans Stripe ne servent pas : le site envoie lui-même le bon prix à Stripe à chaque achat (2,99 €, 5 €, 7 €, 10 €).</p>
+
+<h2>7. Passer en réel</h2>
+<ol>
+  <li>Dans Stripe, <strong>active ton compte</strong> : identité, activité, compte bancaire pour recevoir l’argent. C’est Stripe qui te le demande, je ne peux pas le faire à ta place.</li>
+  <li>Désactive le mode test. Récupère la clé <strong>réelle</strong> <code>sk_live_</code> et remets-la : <code>npx wrangler secret put STRIPE_SECRET_KEY</code>.</li>
+  <li>Crée un <strong>nouveau webhook en mode réel</strong> (mêmes quatre événements, même adresse). Il a son propre <code>whsec_</code> : <code>npx wrangler secret put STRIPE_WEBHOOK_SECRET</code>.</li>
+  <li>Fais un vrai achat à 2,99 € avec ta carte, vérifie les crédits, puis rembourse-toi dans Stripe.</li>
+</ol>
+<div class="box warn">Avec une clé réelle, le site refuse de démarrer si <code>STRIPE_WEBHOOK_SECRET</code> ou <code>PUBLIC_URL</code> manquent. C’est voulu : sans le webhook, un client pourrait payer sans recevoir ses crédits.</div>
+
+<h2>8. Avant d’en parler autour de toi</h2>
+<ul>
+  <li><strong>Plafond Claude.</strong> Sur <code>console.anthropic.com</code>, fixe une limite de dépense mensuelle. Le site limite déjà à 200 conseils par jour et 25 par visiteur et par heure.</li>
+  <li><strong>Conditions de vente et mentions légales.</strong> Elles sont obligatoires pour vendre en France et je ne peux pas les rédiger à ta place. Elles doivent être sur le site.</li>
+  <li><strong>Ton statut</strong> pour encaisser (micro-entreprise ou autre) : à régler de ton côté.</li>
+  <li><strong>Reçus.</strong> Dans les réglages de Stripe, active l’envoi des reçus par e-mail.</li>
+</ul>
+
+<h2>9. Sauvegarder les crédits</h2>
+<p>Les crédits des clients sont de l’argent : fais une copie de temps en temps, par exemple une fois par semaine au début. Dans PowerShell, remplace les deux valeurs :</p>
+<pre>Invoke-WebRequest -Headers @{ Authorization = 'Bearer TON_ADMIN_TOKEN' } https://etabli.TON-SOUS-DOMAINE.workers.dev/api/admin/ledger -OutFile ledger-sauvegarde.json</pre>
+<p>Le fichier obtenu contient les portefeuilles, les achats et les déblocages. Garde-le hors du dossier du site, jamais dans un dépôt public.</p>
+
+<h2>10. Un nom de domaine à toi (facultatif)</h2>
+<ol>
+  <li>Achète le nom où tu veux, puis ajoute-le à Cloudflare (<strong>Ajouter un site</strong>) et remplace les « serveurs de noms » chez ton registrar par ceux que Cloudflare donne.</li>
+  <li>Cloudflare, <strong>Workers et Pages</strong>, <code>etabli</code>, <strong>Paramètres</strong>, <strong>Domaines et routes</strong>, <strong>Ajouter</strong>, <strong>Domaine personnalisé</strong>.</li>
+  <li>Mets la nouvelle adresse dans <code>PUBLIC_URL</code> (<code>npx wrangler secret put PUBLIC_URL</code>) et crée le webhook Stripe pour la nouvelle adresse.</li>
+</ol>
+
+<h2>11. Mettre à jour le site plus tard</h2>
+<p>Après chaque changement dans le dossier : <code>npm run deploy</code>. Les crédits ne sont pas touchés. Ne supprime et ne renomme jamais la classe <code>Etabli</code> dans <code>server/cloudflare.ts</code> ni la ligne <code>migrations</code> de <code>wrangler.jsonc</code> : ce serait effacer le stockage des clients.</p>
+
+<h2>12. Ce que j’ai testé, et ce que je n’ai pas pu tester</h2>
+<table>
+  <tr><th>Vérifié</th><th>Non vérifié</th></tr>
+  <tr><td>
+    <ul>
+      <li>Les 540 tests automatiques passent, le site se construit sans erreur. Deux relecteurs indépendants ont lu le code Cloudflare puis la connexion par e-mail, et leurs défauts ont été corrigés.</li>
+      <li>Sur une copie locale de l’environnement Cloudflare : la page s’affiche, le paiement répond en mode test, un achat signé (simulé) crédite 1 000 crédits, le même achat rejoué ne crédite pas deux fois, un déblocage retire 500 crédits, et tout survit à un redémarrage.</li>
+      <li>La copie de sauvegarde est refusée sans le mot de passe, et reste accessible même quand le site est arrêté par une erreur de réglage (il répond alors « arrêté » au lieu de travailler avec un registre vide).</li>
+      <li>Le plafond de demandes du jour est gardé d’un redémarrage à l’autre.</li>
+    </ul>
+  </td><td>
+    <ul>
+      <li>Aucun déploiement réel sur ton compte Cloudflare : je n’ai pas accès à tes comptes.</li>
+      <li>Aucun vrai échange avec Stripe : je n’ai pas de clé. Le webhook a été testé avec une signature fabriquée, pas par Stripe.</li>
+      <li>Le plafond <em>par visiteur et par heure</em> est approximatif : Cloudflare endort le site quand personne ne vient, et ce compteur-là repart de zéro au réveil. Le plafond <em>du jour</em>, qui protège ta facture Claude, est conservé.</li>
+      <li>Le registre est réécrit en entier à chaque achat ou déblocage, et son journal garde les 5 000 derniers mouvements. C’est largement suffisant pour démarrer (plusieurs milliers d’achats). Si tu en vois beaucoup plus, le site écrit un avertissement dans les journaux Cloudflare quand le registre approche de la limite du stockage : il faudra alors faire évoluer le code, ne l’ignore pas.</li>
+      <li>L’offre gratuite limite le temps de calcul par requête. Si un jour des appels du conseiller échouent avec « Worker exceeded resource limits », l’offre payante de Cloudflare (environ 5 $ par mois) lève cette limite.</li>
+    </ul>
+  </td></tr>
+</table>
+<p><strong>À savoir sur le cadenas.</strong> Il masque les pièces dans l’interface et dans les réponses du conseiller. Quelqu’un de très débrouillard pourrait encore deviner le matériel d’une config à partir du rendu 3D ou en recomposant une config lui-même. C’est un frein, pas un coffre-fort.</p>
+
+<h2>13. Si ça ne marche pas</h2>
+<table>
+  <tr><th>Symptôme</th><th>Cause probable et remède</th></tr>
+  <tr><td>Le site s’ouvre mais pas de bouton de crédits</td><td><code>STRIPE_SECRET_KEY</code> absente ou mal collée. Ouvre <code>/api/status</code> : tu dois lire <code>"payments":"test"</code> ou <code>"live"</code>.</td></tr>
+  <tr><td>Toutes les adresses <code>/api/</code> répondent « Le site est arrêté… » (erreur 503)</td><td>Un réglage est faux ou le registre est illisible : le site refuse volontairement de travailler. Clé réelle sans <code>STRIPE_WEBHOOK_SECRET</code> ou sans <code>PUBLIC_URL</code> ? Regarde le message exact dans Cloudflare, Workers, <code>etabli</code>, Journaux. Corrige le secret : le site reprend à la requête suivante. Ta copie de sauvegarde (étape 9) marche toujours dans cet état.</td></tr>
+  <tr><td>J’ai payé mais je n’ai pas les crédits</td><td>Le webhook n’est pas bien créé. Dans Stripe, Webhooks, regarde si les envois sont en échec (rouge) et corrige l’adresse ou le <code>whsec_</code>.</td></tr>
+  <tr><td><code>npx wrangler login</code> n’ouvre rien</td><td>Copie l’adresse affichée dans ton navigateur.</td></tr>
+  <tr><td>« Trop de demandes »</td><td>Les limites par visiteur ou par jour protègent ta facture. Change-les avec <code>AI_CALLS_PER_DAY</code> ou <code>PAY_CALLS_PER_DAY</code>, donnés comme une clé (<code>wrangler secret put</code>).</td></tr>
+</table>
+
+<p class="small" style="margin-top:16pt">Les tarifs et limites de Cloudflare et de Stripe sont ceux que j’ai lus dans leur documentation le jour où ce guide a été écrit. Ils peuvent changer : vérifie les pages de prix avant de t’engager.</p>
+
+</body>
+</html>

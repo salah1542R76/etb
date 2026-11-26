@@ -1,0 +1,176 @@
+import { splitTotal } from '../core/budget'
+import { STORES, type Prefs, type Store } from '../core/model'
+import { PRESETS } from '../core/presets'
+import { STORE_INFO } from '../core/stores'
+import { useWorkspace } from '../state/workspace'
+import { Assistant } from './assistant'
+import { Button, Choice, Money, Toggle } from './controls'
+
+export function Needs() {
+  const prefs = useWorkspace((s) => s.prefs)
+  const setPrefs = useWorkspace((s) => s.setPrefs)
+  const setStep = useWorkspace((s) => s.setStep)
+  const applyPreset = useWorkspace((s) => s.applyPreset)
+  const set =
+    <K extends keyof Prefs>(key: K) =>
+    (value: Prefs[K]) =>
+      setPrefs({ [key]: value } as Partial<Prefs>)
+
+  const toggleStore = (store: Store, on: boolean) => {
+    const next = STORES.filter((s) => (s === store ? on : prefs.stores.includes(s)))
+    if (next.length) setPrefs({ stores: next })
+  }
+  const games = prefs.usage === 'jeux' || prefs.usage === 'stream' || prefs.usage === 'esport'
+
+  return (
+    <div className="step">
+      <header className="step__head">
+        <h1 tabIndex={-1}>Quel PC te faut-il ?</h1>
+        <p>Un budget, des goûts, des magasins. Établi choisit des pièces qui vont ensemble.</p>
+      </header>
+
+      <ul className="presets" aria-label="Configurations prêtes">
+        {PRESETS.map((p) => (
+          <li key={p.id}>
+            <button type="button" data-sound="win" onClick={() => applyPreset(p.prefs)}>
+              {p.label}
+              <small>{p.hint}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <section className="group">
+        <Money label="Budget du PC" value={prefs.budget} min={300} max={5000} onChange={set('budget')} big />
+        <Money label="Budget du reste (écran, bureau, chaise…)" value={prefs.gearBudget} min={0} max={4000} onChange={set('gearBudget')} />
+        <Money label="Ou un budget total, réparti pour toi" value={prefs.budget + prefs.gearBudget} min={400} max={8000} step={100} onChange={(total) => setPrefs(splitTotal(total, prefs.usage, prefs.resolution))} />
+        <p className="note">Le PC prend la plus grande part ; plus le budget monte, plus l’écran, le bureau et la chaise en reçoivent.</p>
+      </section>
+
+      <Assistant label="Dis-le avec tes mots" example="Un PC blanc, Nvidia, 1500 €, pour jouer" />
+
+      <section className="group">
+        <Choice
+          label="Tu vas surtout"
+          value={prefs.usage}
+          onChange={set('usage')}
+          options={[
+            { value: 'jeux', label: 'Jouer' },
+            { value: 'esport', label: 'Esport' },
+            { value: 'stream', label: 'Streamer' },
+            { value: 'creation', label: 'Créer' },
+            { value: 'rendu3d', label: 'Rendu 3D' },
+            { value: 'bureau', label: 'Travailler' },
+            { value: 'ia', label: 'Faire de l’IA' },
+          ]}
+        />
+        {games && (
+          <Choice
+            label="Netteté visée"
+            value={prefs.resolution}
+            onChange={set('resolution')}
+            options={[
+              { value: '1080p', label: '1080p', hint: 'net' },
+              { value: '1440p', label: '1440p', hint: 'très net' },
+              { value: '4k', label: '4K', hint: 'ultra net' },
+            ]}
+          />
+        )}
+      </section>
+
+      <section className="group">
+        <Choice
+          label="Couleur"
+          value={prefs.color}
+          onChange={set('color')}
+          options={[
+            { value: 'indifferent', label: 'Peu importe' },
+            { value: 'noir', label: 'Noir' },
+            { value: 'blanc', label: 'Blanc' },
+          ]}
+        />
+        <Choice
+          label="Carte graphique"
+          value={prefs.gpuBrand}
+          onChange={set('gpuBrand')}
+          options={[
+            { value: 'indifferent', label: 'Peu importe' },
+            { value: 'nvidia', label: 'Nvidia' },
+            { value: 'amd', label: 'AMD' },
+            { value: 'intel', label: 'Intel' },
+          ]}
+        />
+        <fieldset className="field">
+          <legend>En plus</legend>
+          <div className="switches">
+            <Toggle label="Silencieux" checked={prefs.quiet} onChange={set('quiet')} />
+            <Toggle label="Compact" checked={prefs.compact} onChange={set('compact')} />
+            <Toggle label="Wifi" checked={prefs.wifi} onChange={set('wifi')} />
+          </div>
+        </fieldset>
+      </section>
+
+      <details className="group more">
+        <summary>Plus de réglages</summary>
+        <Choice
+          label="Processeur"
+          value={prefs.cpuBrand}
+          onChange={set('cpuBrand')}
+          options={[
+            { value: 'indifferent', label: 'Peu importe' },
+            { value: 'amd', label: 'AMD' },
+            { value: 'intel', label: 'Intel' },
+          ]}
+        />
+        <Choice
+          label="Lumières"
+          value={prefs.rgb}
+          onChange={set('rgb')}
+          options={[
+            { value: 'indifferent', label: 'Peu importe' },
+            { value: 'oui', label: 'Oui' },
+            { value: 'non', label: 'Non' },
+          ]}
+        />
+        <Choice
+          label="Mémoire, au moins"
+          value={prefs.minRam}
+          onChange={set('minRam')}
+          options={[
+            { value: 16, label: '16 Go' },
+            { value: 32, label: '32 Go' },
+            { value: 64, label: '64 Go' },
+          ]}
+        />
+        <Choice
+          label="Stockage, au moins"
+          value={prefs.minStorage}
+          onChange={set('minStorage')}
+          options={[
+            { value: 500, label: '500 Go' },
+            { value: 1000, label: '1 To' },
+            { value: 2000, label: '2 To' },
+          ]}
+        />
+      </details>
+
+      <section className="group">
+        <fieldset className="field">
+          <legend>Où acheter</legend>
+          <div className="switches">
+            {STORES.map((store) => (
+              <Toggle key={store} label={STORE_INFO[store].label} hint={STORE_INFO[store].kind} checked={prefs.stores.includes(store)} disabled={prefs.stores.length === 1 && prefs.stores.includes(store)} onChange={(on) => toggleStore(store, on)} />
+            ))}
+          </div>
+          <p className="note">Coche un seul magasin, deux, ou les trois. Il en faut au moins un.</p>
+        </fieldset>
+      </section>
+
+      <div className="step__foot">
+        <Button kind="primary" onClick={() => setStep('pc')}>
+          Voir mon PC
+        </Button>
+      </div>
+    </div>
+  )
+}

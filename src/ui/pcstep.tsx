@@ -1,0 +1,84 @@
+import { colorGaps, unmet } from '../core/composer'
+import { LESSONS, gamingTarget, yearlyPower } from '../core/lessons'
+import { STORES } from '../core/model'
+import { euros } from '../core/money'
+import { STORE_INFO } from '../core/stores'
+import { useReveal } from '../state/access'
+import { useWorkspace } from '../state/workspace'
+import { Assistant } from './assistant'
+import { Button, Meter } from './controls'
+import { FpsPanel } from './fpspanel'
+import { PartRow } from './partrow'
+import { Unlock } from './wallet'
+
+export function PcStep() {
+  const { sees } = useReveal()
+  const build = useWorkspace((s) => s.build)
+  const prefs = useWorkspace((s) => s.prefs)
+  const custom = useWorkspace((s) => s.custom)
+  const choice = useWorkspace((s) => s.choice)
+  const resetParts = useWorkspace((s) => s.resetParts)
+  const setPrefs = useWorkspace((s) => s.setPrefs)
+  const setStep = useWorkspace((s) => s.setStep)
+  const outside = STORES.filter((s) => !prefs.stores.includes(s))
+  const used = build.lines.reduce((n, l) => n + (l.store === 'leboncoin' ? l.price : 0), 0)
+  const missed = unmet(build.parts, prefs)
+  const gaps = colorGaps(build.parts, prefs.color)
+  const own = Object.keys(custom).length > 0 || build.lines.some((l) => choice[l.part.id])
+
+  return (
+    <div className="step">
+      <header className="step__head">
+        <h1 tabIndex={-1}>Ton PC, environ {euros(build.total)}</h1>
+        <p>{prefs.usage === 'jeux' || prefs.usage === 'stream' || prefs.usage === 'esport' ? `${gamingTarget(build.parts)}.` : 'Toutes les pièces sont compatibles entre elles.'}</p>
+        <Meter total={build.total} budget={prefs.budget} missing={build.missing} />
+        <p className="note">Environ {euros(yearlyPower(build.parts))} d’électricité par an, à trois heures par jour et 0,25 € le kWh.</p>
+        {used > 0 && <p className="note">Dont {euros(used)} d’occasion sur Leboncoin, prix estimés. Décoche Leboncoin pour tout acheter neuf.</p>}
+        {missed.length > 0 && <p className="note">Pas possible avec ce budget et ces magasins : {missed.join(', ')}.</p>}
+        {gaps.length > 0 && (
+          <p className="note">
+            Pas en {prefs.color} : {gaps.map((k) => LESSONS[k].title.toLowerCase()).join(', ')}. Cette couleur dépasse ton budget ou n’est pas vendue dans tes magasins.
+          </p>
+        )}
+      </header>
+
+      {build.missing > 0 && (
+        <div className="alert" role="status">
+          <p>{own ? 'Tes choix dépassent le budget.' : 'C’est la config la moins chère possible avec ces réglages.'}</p>
+          <div className="alert__acts">
+            {own && <Button onClick={resetParts}>Revenir à la proposition</Button>}
+            {!own && outside.map((store) => (
+              <Button key={store} onClick={() => setPrefs({ stores: STORES.filter((s) => s === store || prefs.stores.includes(s)) })}>
+                Ajouter {STORE_INFO[store].label}
+              </Button>
+            ))}
+            <Button onClick={() => setPrefs({ budget: Math.ceil(build.total / 50) * 50 })}>Monter le budget à {euros(Math.ceil(build.total / 50) * 50)}</Button>
+          </div>
+        </div>
+      )}
+
+      <Unlock focus={['pc']} title="Débloque ton PC" />
+
+      <ul className="rows">
+        {build.lines.map((line) => (
+          <PartRow key={line.part.kind} line={line} locked={!sees(line.part.kind)} />
+        ))}
+      </ul>
+      {own && build.missing === 0 && (
+        <Button kind="quiet" onClick={resetParts}>
+          Revenir à la proposition d’Établi
+        </Button>
+      )}
+
+      {prefs.usage !== 'bureau' && <FpsPanel />}
+
+      <Assistant label="Changer quelque chose" example="Plus silencieux, et 32 Go de mémoire" />
+
+      <div className="step__foot">
+        <Button kind="primary" onClick={() => setStep('setup')}>
+          Choisir le setup
+        </Button>
+      </div>
+    </div>
+  )
+}

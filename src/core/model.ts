@@ -1,0 +1,225 @@
+/** Vocabulaire commun au navigateur, au serveur et aux tests. */
+
+export const STORES = ['amazon', 'leboncoin', 'aliexpress'] as const
+export type Store = (typeof STORES)[number]
+
+/** `releve` : prix neuf lu le 25/11/2026 chez l'ensemble des marchands français. `estime` : ordre de grandeur. */
+export type Basis = 'releve' | 'estime'
+export interface Offer {
+  price: number
+  basis: Basis
+}
+export type Offers = Partial<Record<Store, Offer>>
+
+export const PRICE_DATE = '25/11/2026'
+
+export type Look = 'noir' | 'blanc' | 'neutre'
+
+export interface Item {
+  id: string
+  brand: string
+  name: string
+  look: Look
+  rgb: boolean
+  offers: Offers
+  /** Ce qu'on tape dans la recherche d'un magasin. */
+  query: string
+  /** Une phrase simple : pourquoi cet article plutôt qu'un autre. */
+  why: string
+}
+
+export const KINDS = ['cpu', 'cooler', 'board', 'ram', 'gpu', 'ssd', 'psu', 'case'] as const
+export type Kind = (typeof KINDS)[number]
+
+export type Socket = 'AM4' | 'AM5' | 'LGA1700' | 'LGA1851'
+export type RamType = 'DDR4' | 'DDR5'
+export type BoardSize = 'ATX' | 'mATX'
+
+export interface Cpu extends Item {
+  kind: 'cpu'
+  vendor: 'amd' | 'intel'
+  socket: Socket
+  watts: number
+  cores: number
+  /** Indices relatifs. Le Ryzen 7 9800X3D vaut 100 en jeu, le Ryzen 9 9900X vaut 100 en calcul. */
+  game: number
+  work: number
+  igpu: boolean
+  boxedCooler: boolean
+}
+
+export interface Gpu extends Item {
+  kind: 'gpu'
+  vendor: 'nvidia' | 'amd' | 'intel' | 'integre'
+  chip: string
+  /** Indice relatif, la RTX 5090 vaut 100. */
+  game: number
+  work: number
+  vram: number
+  watts: number
+  length: number
+  fans: 0 | 2 | 3
+}
+
+export interface Board extends Item {
+  kind: 'board'
+  socket: Socket
+  ram: RamType
+  size: BoardSize
+  wifi: boolean
+  /** 1 entrée de gamme, 4 très haut de gamme. */
+  tier: 1 | 2 | 3 | 4
+}
+
+export interface Ram extends Item {
+  kind: 'ram'
+  type: RamType
+  gb: 16 | 32 | 64
+  mhz: number
+  sticks: 2 | 4
+}
+
+export interface Ssd extends Item {
+  kind: 'ssd'
+  gb: 500 | 1000 | 2000
+  gen: 3 | 4 | 5
+}
+
+export interface Psu extends Item {
+  kind: 'psu'
+  watts: number
+  tier: 1 | 2 | 3
+  modular: boolean
+}
+
+export interface Case extends Item {
+  kind: 'case'
+  fits: BoardSize[]
+  gpuMax: number
+  coolerMax: number
+  radMax: 240 | 280 | 360
+  fans: number
+  style: 'vitre' | 'panoramique' | 'bois' | 'silence'
+}
+
+export interface Cooler extends Item {
+  kind: 'cooler'
+  type: 'fourni' | 'air' | 'aio'
+  height: number
+  rad: 0 | 240 | 280 | 360
+  tdp: number
+  quiet: 0 | 1 | 2 | 3
+  /** Écran sur la pompe. */
+  lcd?: boolean
+  /** Deux tours et deux ventilateurs. */
+  dual?: boolean
+}
+
+export type Part = Cpu | Gpu | Board | Ram | Ssd | Psu | Case | Cooler
+export type PartOf<K extends Kind> = Extract<Part, { kind: K }>
+export type BuildParts = { [K in Kind]: PartOf<K> }
+
+export const CATEGORIES = [
+  'ecran',
+  'clavier',
+  'souris',
+  'tapis',
+  'casque',
+  'micro',
+  'webcam',
+  'enceintes',
+  'bureau',
+  'chaise',
+  'bras',
+  'lampe',
+] as const
+export type Category = (typeof CATEGORIES)[number]
+
+export interface Gear extends Item {
+  category: Category
+  /** Classement maison dans sa catégorie, de 1 à 100. Jamais affiché comme une note. */
+  rank: number
+  /** Caractéristiques courtes montrées à la personne. */
+  facts: string[]
+  shape: GearShape
+}
+
+/** Ce que la scène 3D a besoin de savoir pour dessiner l'objet. */
+export interface GearShape {
+  /** Diagonale de l'écran en pouces. */
+  inches?: number
+  ultrawide?: boolean
+  res?: Resolution
+  curved?: boolean
+  layout?: '60' | '75' | 'tkl' | 'full'
+  wireless?: boolean
+  arm?: boolean
+  standing?: boolean
+  width?: number
+  wood?: boolean
+  mesh?: boolean
+  strip?: boolean
+  bar?: boolean
+  double?: boolean
+  large?: boolean
+}
+
+export type Usage = 'jeux' | 'esport' | 'stream' | 'creation' | 'rendu3d' | 'bureau' | 'ia'
+export type Resolution = '1080p' | '1440p' | '4k'
+export type ColorWish = 'indifferent' | 'noir' | 'blanc'
+export type RgbWish = 'indifferent' | 'oui' | 'non'
+
+export interface Prefs {
+  budget: number
+  gearBudget: number
+  usage: Usage
+  resolution: Resolution
+  gpuBrand: 'indifferent' | 'nvidia' | 'amd' | 'intel'
+  cpuBrand: 'indifferent' | 'amd' | 'intel'
+  color: ColorWish
+  rgb: RgbWish
+  quiet: boolean
+  compact: boolean
+  wifi: boolean
+  minRam: 16 | 32 | 64
+  minStorage: 500 | 1000 | 2000
+  stores: Store[]
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  budget: 1600,
+  gearBudget: 900,
+  usage: 'jeux',
+  resolution: '1440p',
+  gpuBrand: 'indifferent',
+  cpuBrand: 'indifferent',
+  color: 'indifferent',
+  rgb: 'indifferent',
+  quiet: false,
+  compact: false,
+  wifi: false,
+  minRam: 16,
+  minStorage: 1000,
+  stores: [...STORES],
+}
+
+export interface Line<K extends Kind = Kind> {
+  part: PartOf<K>
+  store: Store
+  price: number
+  basis: Basis
+}
+
+export interface Build {
+  parts: BuildParts
+  lines: Line[]
+  total: number
+  /** Ce qu'il manque pour atteindre la config la moins chère, 0 si le budget suffit. */
+  missing: number
+  /** Indice interne de puissance pour l'usage choisi. */
+  power: number
+}
+
+export const isKind = (value: string): value is Kind => (KINDS as readonly string[]).includes(value)
+export const isStore = (value: string): value is Store => (STORES as readonly string[]).includes(value)
+export const isCategory = (value: string): value is Category => (CATEGORIES as readonly string[]).includes(value)

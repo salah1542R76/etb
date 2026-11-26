@@ -1,0 +1,122 @@
+import { useLayoutEffect, useRef } from 'react'
+import * as THREE from 'three'
+import type { Cooler } from '../core/model'
+import { Fan } from './fans'
+import type { TowerPlan } from './layout'
+import { aluminium, brushed, copper, decal, diffuserMaterial, printed, rubber, shell, shellDeep, steel } from './materials'
+import { cylinder, plane, roundedBox, torus, tube } from './shapes'
+import { pumpScreen, textTexture } from './textures'
+
+/** Ailettes empilées, une seule instance pour les quarante lames. */
+function Fins({ count, size, gap, material }: { count: number; size: [number, number]; gap: number; material: THREE.Material }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4()
+    for (let i = 0; i < count; i++) ref.current!.setMatrixAt(i, m.makeTranslation(-i * gap, 0, 0))
+    ref.current!.instanceMatrix.needsUpdate = true
+  }, [count, gap])
+  return <instancedMesh key={count} ref={ref} args={[roundedBox(0.014, size[0], size[1], 0.004, 1), material, count]} castShadow receiveShadow />
+}
+
+/** Refroidissement à air. Origine : le centre du processeur, x négatif vers la vitre. */
+export function AirCooler({ cooler }: { cooler: Cooler }) {
+  const white = cooler.look === 'blanc'
+  if (cooler.type === 'fourni') return <StockCooler />
+  const reach = Math.min(1.5, cooler.height / 100 - 0.05)
+  const count = Math.round((reach - 0.4) / 0.032)
+  const finMaterial = white ? steel(true) : cooler.brand === 'be quiet!' ? steel(false) : brushed
+  const towers = cooler.dual ? [-0.36, 0.4] : [0]
+  const depth = cooler.dual ? 0.46 : 0.52
+  return (
+    <group>
+      <mesh geometry={roundedBox(0.14, 0.42, 0.42, 0.03)} position={[-0.07, 0, 0]} material={copper} castShadow />
+      <mesh geometry={roundedBox(0.06, 0.2, 0.86, 0.02)} position={[-0.16, 0, 0]} material={aluminium} />
+      {towers.map((z) => (
+        <group key={z} position={[0, 0, z]}>
+          <group position={[-0.38, 0, 0]}>
+            <Fins count={count} size={[1.2, depth]} gap={0.032} material={finMaterial} />
+          </group>
+          {/* Capot supérieur */}
+          <mesh geometry={roundedBox(0.05, 1.22, depth + 0.02, 0.03)} position={[-0.4 - count * 0.032, 0, 0]} material={shell(white)} castShadow />
+          {[-0.42, -0.14, 0.14, 0.42].map((y) => (
+            <mesh key={y} geometry={tube([[-0.1, y * 0.32, -z * 0.82], [-0.2, y * 0.7, -z * 0.45], [-0.36, y, 0], [-0.4 - count * 0.032, y, 0]], 0.034, 30)} material={copper} castShadow />
+          ))}
+        </group>
+      ))}
+      <mesh
+        geometry={plane(depth - 0.06, (depth - 0.06) * 0.18)}
+        rotation={[0, -Math.PI / 2, 0]}
+        position={[-0.43 - count * 0.032, 0, towers[0]!]}
+        material={decal(textTexture(cooler.brand, white ? '#6b6e6c' : '#bfc3c4', 512, 90, 60, 'center'), `cool:${cooler.id}`)}
+      />
+      <Fan white={white} rgb={cooler.rgb} position={[-0.42 - reach * 0.36, 0, towers.at(-1)! + depth / 2 + 0.14]} />
+      {cooler.dual && <Fan white={white} rgb={cooler.rgb} position={[-0.42 - reach * 0.36, 0, 0.02]} depth={0.24} />}
+    </group>
+  )
+}
+
+function StockCooler() {
+  return (
+    <group rotation={[0, -Math.PI / 2, 0]}>
+      <mesh geometry={cylinder(0.46, 0.4, 0.3, 48)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.2]} material={brushed} castShadow />
+      {Array.from({ length: 28 }, (_, i) => {
+        const a = (i / 28) * Math.PI * 2
+        return <mesh key={i} geometry={roundedBox(0.02, 0.2, 0.3, 0.005, 1)} position={[Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.2]} rotation={[0, 0, a + Math.PI / 2]} material={brushed} />
+      })}
+      <Fan size={0.98} depth={0.2} white={false} rgb={false} position={[0, 0, 0.46]} />
+    </group>
+  )
+}
+
+/** Refroidissement liquide. Origine : le repère de la tour. `pull` écarte le radiateur en vue éclatée. */
+export function LiquidCooler({ cooler, plan }: { cooler: Cooler; plan: TowerPlan }) {
+  const white = cooler.look === 'blanc'
+  const unit = cooler.rad === 280 ? 1.4 : 1.2
+  const n = cooler.rad === 360 ? 3 : 2
+  const length = Math.min(unit * n + 0.36, plan.D - 0.3)
+  const y = plan.H - 0.3
+  const x = -0.02
+  const [cx, cy, cz] = plan.cpu
+  const fans = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * unit)
+  return (
+    <group>
+      {/* Radiateur et ventilateurs, sous le toit */}
+      <group position={[x, y, 0.05]}>
+        <mesh geometry={roundedBox(unit + 0.04, 0.27, length, 0.04)} material={shell(white)} castShadow />
+        <mesh geometry={roundedBox(unit - 0.2, 0.28, length - 0.36, 0.02)} material={shellDeep(white)} />
+        {fans.map((z) => (
+          <Fan key={z} size={unit} white={white} rgb={cooler.rgb} position={[0, -0.27, z]} rotation={[Math.PI / 2, 0, 0]} />
+        ))}
+      </group>
+      {/* Pompe sur le processeur */}
+      <group position={[cx - 0.1, cy, cz]} rotation={[0, -Math.PI / 2, 0]}>
+        <mesh geometry={cylinder(0.34, 0.36, 0.4, 56)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.22]} material={shell(white)} castShadow />
+        <mesh geometry={torus(0.31, 0.022)} position={[0, 0, 0.43]} material={cooler.rgb ? diffuserMaterial : shellDeep(white)} />
+        <mesh geometry={cylinder(0.285, 0.285, 0.02, 56)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.425]} material={cooler.lcd ? printed(pumpScreen(), 'pump', 0.25) : shellDeep(false)} />
+        {!cooler.lcd && (
+          <mesh geometry={plane(0.4, 0.09)} position={[0, 0, 0.4372]} material={decal(textTexture(cooler.brand, '#d7dadb', 512, 110, 72, 'center'), `pump:${cooler.id}`)} />
+        )}
+        <mesh geometry={roundedBox(0.7, 0.7, 0.06, 0.04)} position={[0, 0, 0.02]} material={steel(white)} />
+      </group>
+      {/* Tuyaux */}
+      {[0, 1].map((i) => (
+        <mesh
+          key={i}
+          geometry={tube(
+            [
+              [cx - 0.3, cy + 0.02 - i * 0.16, cz + 0.36],
+              [cx - 0.46, cy - 0.02 - i * 0.14, cz + 0.85],
+              [cx - 0.86, cy + 0.34 - i * 0.08, cz + 1.4],
+              [x - 0.1 + i * 0.26, y - 0.5, Math.min(length / 2 - 0.02, cz + 1.95)],
+              [x - 0.14 + i * 0.28, y - 0.04, length / 2 - 0.06],
+            ],
+            0.062,
+            56,
+          )}
+          material={white ? shell(true) : rubber}
+          castShadow
+        />
+      ))}
+    </group>
+  )
+}

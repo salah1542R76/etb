@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Établi, compose ton PC et ton setup</title>
+    <meta name="description" content="Donne ton budget et tes goûts : Établi compose un PC compatible, le setup autour, et te le montre en 3D, pièce par pièce." />
+    <meta name="theme-color" content="#f8f4ea" />
+    <script>
+      // Avant le premier rendu, pour ne pas éblouir en mode sombre.
+      try {
+        var c = JSON.parse(localStorage.getItem('etabli.confort') || '{}')
+        var d = c.theme === 'sombre' || (c.theme !== 'clair' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = d ? 'dark' : 'light'
+        var m = document.querySelector('meta[name=theme-color]')
+        if (m) m.setAttribute('content', d ? '#16181d' : '#eef0f4')
+      } catch (e) {}
+    </script>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Établi a besoin de JavaScript pour composer ta config.</noscript>
+    <script type="module" src="/src/entry.tsx"></script>
+  </body>
+</html>

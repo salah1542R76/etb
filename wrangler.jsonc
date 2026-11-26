@@ -1,0 +1,21 @@
+{
+  // Le site sur Cloudflare Workers, offre gratuite. Voir GUIDE-HEBERGEMENT-GRATUIT.pdf.
+  // Aucun secret ici : les clés Stripe et Anthropic se donnent à part (voir le guide).
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "etabli",
+  "main": "server/cloudflare.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    // Seules les adresses /api/ passent par le code ; les pages et les images sont servies tout de suite.
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ETABLI", "class_name": "Etabli" }]
+  },
+  // Les crédits des clients vivent dans le stockage de cet objet : ne jamais supprimer ni renommer cette classe.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Etabli"] }],
+  "observability": { "enabled": true }
+}

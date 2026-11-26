@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: etabli
+    runtime: node
+    # Les credits sont de l'argent : ils sont ecrits sur un disque durable, ce qui demande une offre payante.
+    plan: starter
+    region: frankfurt
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/status
+    disk:
+      name: etabli-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: AI_CALLS_PER_DAY
+        value: "200"
+      - key: AI_CALLS_PER_VISITOR_HOUR
+        value: "25"
+      - key: DATA_DIR
+        value: /var/data
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

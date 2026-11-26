@@ -1,0 +1,20 @@
+# Pour essayer le site chez toi avec Cloudflare (npm run cf:dev).
+# Copie ce fichier en ".dev.vars" et remplis-le. Il n'est jamais envoyé : .gitignore l'écarte.
+# En ligne, ces valeurs se donnent avec : npx wrangler secret put NOM
+
+# Clé secrète Stripe de TEST (sk_test_…). Jamais la clé publiable pk_.
+STRIPE_SECRET_KEY=
+# Secret du webhook (whsec_…), donné par Stripe quand tu crées le webhook.
+STRIPE_WEBHOOK_SECRET=
+# Adresse du site, sans barre à la fin. En local : http://127.0.0.1:8787
+PUBLIC_URL=
+# Mot de passe de 24 caractères ou plus pour copier le registre des crédits.
+ADMIN_TOKEN=
+# Facultatif : le conseiller Claude.
+ANTHROPIC_API_KEY=
+# Connexion par code e-mail (Resend, re_…). Vide : pas de connexion.
+RESEND_API_KEY=
+# Expéditeur des codes, une fois ton domaine vérifié chez Resend. Vide : onboarding@resend.dev (n'écrit qu'à ton adresse Resend).
+MAIL_FROM=
+# E-mails admin (crédits illimités pour tester), séparés par des virgules.
+ADMIN_EMAILS=
