@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { alternatives, bestOffer, colorGaps, compose, customise, pin, swap, unmet } from '../src/core/composer'
 import { issues } from '../src/core/compat'
-import { DEFAULT_PREFS, KINDS, STORES, type Prefs, type Store } from '../src/core/model'
+import { DEFAULT_PREFS, KINDS, STORES, type Prefs, type Resolution, type Store } from '../src/core/model'
 import { PARTS, part } from '../src/core/parts'
 
 const prefs = (over: Partial<Prefs> = {}): Prefs => ({ ...DEFAULT_PREFS, ...over })
@@ -266,5 +266,53 @@ describe('bestOffer', () => {
   test('respecte le choix de magasin de la personne', () => {
     const cpu = part('cpu-7500f', 'cpu')
     expect(bestOffer(cpu, [...STORES], 'amazon')!.store).toBe('amazon')
+  })
+})
+
+describe('bons choix aux budgets courants', () => {
+  const ALL: Store[] = [...STORES]
+  const NEW: Store[] = ['amazon']
+  const gpuAt = (budget: number, resolution: Resolution, stores: Store[]) => compose(prefs({ budget, resolution, stores })).parts.gpu
+
+  test('le 4K prend une carte graphique au moins aussi forte que le 1080p, et plus forte quand le budget le permet', () => {
+    for (const stores of [ALL, NEW])
+      for (const budget of [1300, 1600, 2000, 3000]) {
+        const uhd = gpuAt(budget, '4k', stores)
+        const hd = gpuAt(budget, '1080p', stores)
+        // En 4K, 8 Go de mémoire graphique brident : une carte un peu moins rapide mais à 16 Go y vaut mieux.
+        expect(uhd.game >= hd.game || uhd.vram > hd.vram, `${stores} ${budget} : ${uhd.id} contre ${hd.id}`).toBe(true)
+      }
+    expect(gpuAt(2000, '4k', ALL).game).toBeGreaterThan(gpuAt(2000, '1080p', ALL).game)
+  })
+
+  test('jamais de version de luxe d’une même puce quand la couleur est indifférente', () => {
+    for (const stores of [ALL, NEW])
+      for (const resolution of ['1080p', '1440p', '4k'] as const)
+        for (const budget of [3000, 4000, 10000]) {
+          const { parts } = compose(prefs({ budget, resolution, stores }))
+          expect(parts.gpu.id, `${stores} ${resolution} ${budget}`).not.toBe('gpu-5080-astral')
+        }
+  })
+
+  test('un PC de bureau affiche l’image avec son processeur et reste sous 700 €', () => {
+    for (const stores of [ALL, NEW])
+      for (const budget of [1000, 3000]) {
+        const build = compose(prefs({ budget, usage: 'bureau', stores, minStorage: 500 }))
+        expect(build.parts.gpu.vendor, `${stores} ${budget}`).toBe('integre')
+        expect(build.total, `${stores} ${budget}`).toBeLessThan(700)
+      }
+  })
+
+  test('l’IA prend une carte de 24 Go dès 2000 €, occasion comprise', () => {
+    expect(compose(prefs({ budget: 2000, usage: 'ia', stores: ALL })).parts.gpu.vram).toBeGreaterThanOrEqual(24)
+  })
+
+  test('la création a 32 Go de mémoire dès 1600 €', () => {
+    for (const stores of [ALL, NEW]) expect(compose(prefs({ budget: 1600, usage: 'creation', stores })).parts.ram.gb, `${stores}`).toBeGreaterThanOrEqual(32)
+  })
+
+  test('un refroidissement liquide se prend neuf tant qu’un magasin de neuf est coché', () => {
+    expect(bestOffer(part('cooler-a13-360', 'cooler'), ALL)!.store).not.toBe('leboncoin')
+    expect(bestOffer(part('cooler-purerock3', 'cooler'), ALL)!.store).toBe('leboncoin')
   })
 })

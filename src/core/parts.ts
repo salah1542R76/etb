@@ -67,28 +67,41 @@ const CPUS: Cpu[] = [
   cpu('cpu-5500', 'amd', 'Ryzen 5 5500', 'AM4', [65, 6, 56, 42], { neuf: 99.99, ali: 78 }, { boxedCooler: true, why: 'Six cœurs et un refroidisseur fourni : le bon départ.' }),
   cpu('cpu-5600', 'amd', 'Ryzen 5 5600', 'AM4', [65, 6, 64, 46], { neufEstime: 139, ali: 110, occasion: 100 }, { boxedCooler: true, why: 'Rapide en jeu, avec une mémoire moins chère.' }),
   cpu('cpu-5700x', 'amd', 'Ryzen 7 5700X', 'AM4', [65, 8, 68, 62], { neuf: 175.99, ali: 140 }, { why: 'Huit cœurs sur la plateforme économique.' }),
-  cpu('cpu-8400f', 'amd', 'Ryzen 5 8400F', 'AM5', [65, 6, 64, 52], { neuf: 154, ali: 112 }, { why: 'Le ticket d’entrée de la plateforme récente.' }),
+  // Vendu en boîte avec un Wraith Stealth (guide AMD des Ryzen 8000F).
+  cpu('cpu-8400f', 'amd', 'Ryzen 5 8400F', 'AM5', [65, 6, 64, 52], { neuf: 154, ali: 112 }, { boxedCooler: true, why: 'Le ticket d’entrée de la plateforme récente, refroidisseur fourni.' }),
+  // 8600G : ~163-165 € sur leDénicheur, relevé non daté (été-automne 2026). Puce Radeon 760M, Wraith Stealth en boîte.
+  cpu('cpu-8600g', 'amd', 'Ryzen 5 8600G', 'AM5', [65, 6, 66, 54], { neufEstime: 165 }, { igpu: true, boxedCooler: true, why: 'Affiche l’image sans carte graphique, et joue un peu.' }),
+  // 7600 en boîte : 185,91 € sur Amazon.fr le 14/11/2026 (comparateur-gamer.fr). Wraith Stealth fourni.
+  cpu('cpu-7600', 'amd', 'Ryzen 5 7600', 'AM5', [65, 6, 76, 58], { neuf: 185.91 }, { igpu: true, boxedCooler: true, why: 'Six cœurs rapides et un refroidisseur dans la boîte.' }),
   cpu('cpu-7500f', 'amd', 'Ryzen 5 7500F', 'AM5', [65, 6, 74, 56], { neuf: 189.99, ali: 125 }, { why: 'Très bon en jeu, souvent bradé sans boîte.' }),
-  cpu('cpu-9600x', 'amd', 'Ryzen 5 9600X', 'AM5', [65, 6, 82, 62], { neuf: 149, ali: 152 }, { igpu: true, why: 'Le meilleur rapport puissance et prix du moment.' }),
-  cpu('cpu-7500x3d', 'amd', 'Ryzen 5 7500X3D', 'AM5', [65, 6, 88, 56], { neuf: 234 }, { why: 'Sa grosse mémoire interne aide beaucoup les jeux.' }),
+  // 169 € chez PCcomponentes le 09/11/2026, prix médian 169 € le 14/11 (comparateur-gamer.fr).
+  cpu('cpu-9600x', 'amd', 'Ryzen 5 9600X', 'AM5', [65, 6, 82, 62], { neuf: 169, ali: 152 }, { igpu: true, why: 'Le meilleur rapport puissance et prix du moment.' }),
+  // Puce graphique Radeon 2 cœurs, selon la fiche produit AMD.
+  cpu('cpu-7500x3d', 'amd', 'Ryzen 5 7500X3D', 'AM5', [65, 6, 88, 56], { neuf: 234 }, { igpu: true, why: 'Sa grosse mémoire interne aide beaucoup les jeux.' }),
   cpu('cpu-9700x', 'amd', 'Ryzen 7 9700X', 'AM5', [65, 8, 85, 82], { neuf: 280.25 }, { igpu: true, why: 'Polyvalent : jeux, stream et montage.' }),
   cpu('cpu-7800x3d', 'amd', 'Ryzen 7 7800X3D', 'AM5', [120, 8, 95, 70], { neuf: 287.5, ali: 270 }, { igpu: true, why: 'Une référence en jeu, sobre et facile à refroidir.' }),
   cpu('cpu-9800x3d', 'amd', 'Ryzen 7 9800X3D', 'AM5', [120, 8, 100, 84], { neuf: 372.88 }, { igpu: true, why: 'Ce qui se fait de mieux pour jouer, ou presque.' }),
   cpu('cpu-9850x3d', 'amd', 'Ryzen 7 9850X3D', 'AM5', [120, 8, 102, 85], { neuf: 394.99 }, { igpu: true, why: 'Le plus rapide en jeu de ce catalogue.' }),
   cpu('cpu-9900x', 'amd', 'Ryzen 9 9900X', 'AM5', [120, 12, 84, 100], { neuf: 345 }, { igpu: true, why: 'Douze cœurs pour le montage et le rendu.' }),
-  cpu('cpu-7600x', 'amd', 'Ryzen 5 7600X', 'AM5', [105, 6, 78, 60], { neuf: 209.99 }, { igpu: true, why: 'Six cœurs très rapides, la génération précédente à prix serré.' }),
   cpu('cpu-7700x', 'amd', 'Ryzen 7 7700X', 'AM5', [105, 8, 80, 76], { neuf: 272.52 }, { igpu: true, why: 'Huit cœurs pour jouer et monter des vidéos.' }),
   cpu('cpu-5800x', 'amd', 'Ryzen 7 5800X', 'AM4', [105, 8, 70, 64], { neuf: 247.83 }, { why: 'Le haut de la plateforme AM4, pour garder sa carte mère.' }),
   cpu('cpu-7900x', 'amd', 'Ryzen 9 7900X', 'AM5', [170, 12, 82, 96], { neuf: 317 }, { igpu: true, why: 'Douze cœurs, très à l’aise en rendu.' }),
   cpu('cpu-9900x3d', 'amd', 'Ryzen 9 9900X3D', 'AM5', [120, 12, 98, 102], { neuf: 479 }, { igpu: true, why: 'Douze cœurs et la grosse mémoire interne des jeux.' }),
   cpu('cpu-9950x', 'amd', 'Ryzen 9 9950X', 'AM5', [170, 16, 86, 128], { neuf: 509 }, { igpu: true, why: 'Seize cœurs : une station de travail.' }),
   cpu('cpu-9950x3d', 'amd', 'Ryzen 9 9950X3D', 'AM5', [170, 16, 101, 130], { neuf: 597.22 }, { igpu: true, why: 'Le haut du panier, en jeu comme au travail.' }),
+  // 5600G : 159,95 € chez LDLC, relevé non daté. Même puce que le 5500, avec sa partie graphique et un Wraith Stealth.
+  cpu('cpu-5600g', 'amd', 'Ryzen 5 5600G', 'AM4', [65, 6, 58, 44], { neufEstime: 160 }, { igpu: true, boxedCooler: true, why: 'Affiche l’image sans carte graphique, sur la plateforme économique.' }),
   cpu('cpu-12100', 'intel', 'Core i3-12100', 'LGA1700', [60, 4, 52, 36], { neufEstime: 119, occasion: 70 }, { igpu: true, boxedCooler: true, why: 'Affiche l’image sans carte graphique : idéal bureautique.' }),
   cpu('cpu-14100f', 'intel', 'Core i3-14100F', 'LGA1700', [58, 4, 58, 40], { neuf: 100 }, { boxedCooler: true, why: 'Petit prix Intel, refroidisseur fourni.' }),
   cpu('cpu-12400f', 'intel', 'Core i5-12400F', 'LGA1700', [65, 6, 62, 50], { neufEstime: 129, ali: 105, occasion: 85 }, { boxedCooler: true, why: 'Une valeur sûre, très répandue en occasion.' }),
   cpu('cpu-14400f', 'intel', 'Core i5-14400F', 'LGA1700', [65, 10, 70, 62], { neuf: 158.9 }, { boxedCooler: true, why: 'Dix cœurs Intel et un refroidisseur fourni.' }),
   cpu('cpu-14600kf', 'intel', 'Core i5-14600KF', 'LGA1700', [125, 14, 80, 84], { neuf: 252.79 }, { why: 'Solide en jeu et en montage, il lui faut un bon refroidisseur.' }),
   cpu('cpu-245k', 'intel', 'Core Ultra 5 245K', 'LGA1851', [125, 14, 76, 86], { neufEstime: 219 }, { igpu: true, why: 'La plateforme Intel récente, sobre et à l’aise en montage.' }),
+  // Arrow Lake Refresh, sorti le 26/03/2026. Prix PcComponentes non datés (241,68 € et 329,99 €).
+  // Jeu : au niveau du 9600X (TechPowerUp, Tom's Hardware). Calcul : +25 % sur le 245K en Cinebench 2024 (Tom's Hardware).
+  cpu('cpu-250kp', 'intel', 'Core Ultra 5 250K Plus', 'LGA1851', [125, 18, 82, 107], { neufEstime: 242 }, { igpu: true, why: 'Dix-huit cœurs pour le prix d’un six cœurs : très fort en montage.' }),
+  // Jeu : 20 % sous le 9800X3D (Hardware Unboxed, 14 jeux). Calcul : à peu près celui du 285K (Dropreference).
+  cpu('cpu-270kp', 'intel', 'Core Ultra 7 270K Plus', 'LGA1851', [125, 24, 83, 124], { neufEstime: 330 }, { igpu: true, why: 'Presque un Core Ultra 9 en calcul, pour bien moins cher.' }),
   cpu('cpu-285k', 'intel', 'Core Ultra 9 285K', 'LGA1851', [160, 24, 85, 126], { neuf: 524.99 }, { igpu: true, why: 'Le plus puissant d’Intel pour la création.' }),
 ]
 
@@ -152,34 +165,36 @@ const GPUS: Gpu[] = [
   gpu('gpu-4070s-w', 'nvidia', 'Gigabyte', 'RTX 4070 Super', 'Aero 12 Go blanche', [48, 52, 12, 220, 300, 3], { occasion: 690 }, { look: 'blanc', query: 'RTX 4070 Super Aero blanche', why: 'Puissante et blanche, en seconde main.' }),
   gpu('gpu-5050', 'nvidia', 'Gigabyte', 'RTX 5050', 'Windforce OC 8 Go', [23, 25, 8, 130, 215, 2], { neuf: 459.97, occasion: 300 }, { why: 'La Nvidia récente la moins chère en neuf.' }),
   gpu('gpu-5050-w', 'nvidia', 'Zotac', 'RTX 5050', 'Twin Edge OC White 8 Go', [23, 25, 8, 130, 225, 2], { neuf: 499.99, occasion: 320 }, { look: 'blanc', query: 'RTX 5050 Twin Edge White', why: 'La plus abordable des cartes blanches neuves.' }),
+  // B570 : 316 à 340 € en France début octobre 2026 (tech-insider.org), 270 € en juillet (gpuprix.com).
+  gpu('gpu-b570', 'intel', 'ASRock', 'Arc B570', 'Challenger OC 10 Go', [26, 23, 10, 150, 250, 2], { neufEstime: 320 }, { why: 'La moins chère des cartes neuves qui jouent bien en 1080p.' }),
   gpu('gpu-b580', 'intel', 'ASRock', 'Arc B580', 'Challenger 12 Go', [29, 26, 12, 190, 250, 2], { neuf: 499.99, occasion: 270 }, { why: '12 Go chez Intel, à l’aise en 1440p léger.' }),
   gpu('gpu-5060-ventus', 'nvidia', 'MSI', 'RTX 5060', 'Ventus 2X OC 8 Go', [32, 33, 8, 145, 235, 2], { neuf: 499.99, occasion: 360 }, { why: 'Le 1080p au maximum, avec les outils Nvidia.' }),
   gpu('gpu-5060-max', 'nvidia', 'Maxsun', 'RTX 5060', 'Terminator W 8 Go blanche', [32, 33, 8, 145, 260, 2], { ali: 475, occasion: 365 }, { look: 'blanc', query: 'Maxsun RTX 5060 Terminator white', why: 'Une RTX 5060 blanche vendue sur AliExpress.' }),
-  gpu('gpu-5060-w', 'nvidia', 'Zotac', 'RTX 5060', 'Twin Edge OC White 8 Go', [32, 33, 8, 145, 230, 2], { neuf: 599.99, occasion: 400 }, { look: 'blanc', query: 'RTX 5060 Twin Edge White', why: 'La RTX 5060 en blanc, avec garantie française.' }),
   gpu('gpu-9060-8', 'amd', 'Sapphire', 'RX 9060 XT', 'Pulse 8 Go', [33, 25, 8, 150, 245, 2], { neuf: 539.99, occasion: 360 }, { why: 'Le 1080p à fond, chez AMD.' }),
   gpu('gpu-9060-16', 'amd', 'Gigabyte', 'RX 9060 XT', 'Gaming OC 16 Go', [35, 27, 16, 160, 285, 3], { neuf: 649.99, occasion: 450 }, { why: '16 Go : la plus tranquille pour les années à venir.' }),
   gpu('gpu-9060-16-w', 'amd', 'XFX', 'RX 9060 XT', 'Swift OC 16 Go White', [35, 27, 16, 160, 290, 3], { neuf: 879.99, occasion: 560 }, { look: 'blanc', query: 'RX 9060 XT Swift White 16 Go', why: 'La version blanche à 16 Go.' }),
   gpu('gpu-5060ti-8', 'nvidia', 'Gigabyte', 'RTX 5060 Ti', 'Eagle OC 8 Go', [36, 38, 8, 180, 215, 2], { neuf: 579, occasion: 420 }, { why: 'Le 1080p à fond, et un peu de 1440p.' }),
   gpu('gpu-5060ti-ice', 'nvidia', 'Gigabyte', 'RTX 5060 Ti', 'Eagle OC Ice 8 Go blanche', [36, 38, 8, 180, 215, 2], { neuf: 599.99, occasion: 435 }, { look: 'blanc', query: 'RTX 5060 Ti Eagle OC Ice', why: 'Le bon plan des PC clairs.' }),
-  gpu('gpu-5060ti-16', 'nvidia', 'Gigabyte', 'RTX 5060 Ti', 'Eagle OC 16 Go', [38, 42, 16, 180, 215, 2], { neuf: 910, occasion: 560 }, { why: '16 Go chez Nvidia, utile pour l’IA.' }),
+  // Relevés Cowcotland du 14/11/2026 (plus bas prix de la puce en France), repris par Pro-Gamer.
+  gpu('gpu-5060ti-16', 'nvidia', 'Gigabyte', 'RTX 5060 Ti', 'Eagle OC 16 Go', [38, 42, 16, 180, 215, 2], { neuf: 799.9, occasion: 560 }, { why: '16 Go chez Nvidia, utile pour l’IA.' }),
   gpu('gpu-5070-pny', 'nvidia', 'PNY', 'RTX 5070', 'ARGB OC 12 Go', [50, 54, 12, 250, 305, 3], { neuf: 919.99, occasion: 690 }, { rgb: true, why: 'Le 1440p à fond, lumières comprises.' }),
   gpu('gpu-5070-aero', 'nvidia', 'Gigabyte', 'RTX 5070', 'Aero OC 12 Go blanche', [50, 54, 12, 250, 330, 3], { neuf: 939.99, occasion: 715 }, { look: 'blanc', query: 'RTX 5070 Aero OC', why: 'La plus belle des RTX 5070, en blanc argenté.' }),
-  gpu('gpu-9070', 'amd', 'Gigabyte', 'RX 9070', 'Gaming OC 16 Go', [53, 38, 16, 220, 288, 3], { neuf: 939.99, occasion: 640 }, { why: '16 Go et une consommation contenue.' }),
+  gpu('gpu-9070', 'amd', 'Gigabyte', 'RX 9070', 'Gaming OC 16 Go', [53, 38, 16, 220, 288, 3], { neuf: 819.9, occasion: 640 }, { why: '16 Go et une consommation contenue.' }),
   gpu('gpu-9070xt', 'amd', 'Asus', 'RX 9070 XT', 'Prime OC 16 Go', [60, 42, 16, 304, 312, 3], { neuf: 932.41, occasion: 720 }, { why: 'La plus grosse puissance de jeu avant les cartes hors de prix.' }),
   gpu('gpu-9070xt-ice', 'amd', 'Gigabyte', 'RX 9070 XT', 'Gaming OC Ice 16 Go blanche', [60, 42, 16, 304, 288, 3], { neuf: 1081.99, occasion: 800 }, { look: 'blanc', rgb: true, query: 'RX 9070 XT Gaming OC Ice', why: 'Très puissante, habillée de blanc.' }),
-  gpu('gpu-5060ti-8-w', 'nvidia', 'Inno3D', 'RTX 5060 Ti', 'Twin X2 OC White 8 Go', [36, 38, 8, 180, 230, 2], { neuf: 629.99 }, { look: 'blanc', query: 'RTX 5060 Ti Twin X2 White', why: 'Compacte et blanche, pour un petit boîtier clair.' }),
   gpu('gpu-5060ti-16-w', 'nvidia', 'MSI', 'RTX 5060 Ti', 'Gaming Trio OC White 16 Go', [38, 42, 16, 180, 303, 3], { neuf: 909.99 }, { look: 'blanc', query: 'RTX 5060 Ti Gaming Trio White', why: '16 Go, trois ventilateurs et une belle robe blanche.' }),
-  gpu('gpu-9060xt-nitro', 'amd', 'Sapphire', 'RX 9060 XT', 'Nitro+ 16 Go', [35, 27, 16, 160, 300, 3], { neuf: 749.99 }, { why: '16 Go, très bien refroidie et silencieuse.' }),
   gpu('gpu-5070-zotac-w', 'nvidia', 'Zotac', 'RTX 5070', 'Twin Edge OC White 12 Go', [50, 54, 12, 250, 231, 2], { neuf: 1029.99 }, { look: 'blanc', query: 'RTX 5070 Twin Edge White', why: 'Une RTX 5070 blanche et courte, qui tient partout.' }),
-  gpu('gpu-5070-asus-w', 'nvidia', 'Asus', 'RTX 5070', 'Prime OC White 12 Go', [50, 54, 12, 250, 304, 3], { neuf: 1099.99 }, { look: 'blanc', query: 'RTX 5070 Prime White', why: 'Sobre, blanche, très bien finie.' }),
   gpu('gpu-9070-xfx-w', 'amd', 'XFX', 'RX 9070', 'Swift White 16 Go', [53, 38, 16, 220, 340, 3], { neuf: 1109.99 }, { look: 'blanc', query: 'RX 9070 Swift White', why: '16 Go en blanc, pour un PC clair et puissant.' }),
-  gpu('gpu-9070xt-pulse', 'amd', 'Sapphire', 'RX 9070 XT', 'Pulse 16 Go', [60, 42, 16, 304, 320, 3], { neuf: 1011.05 }, { why: 'La RX 9070 XT discrète, sans lumières.' }),
   gpu('gpu-9070xt-xfx-w', 'amd', 'XFX', 'RX 9070 XT', 'Swift White 16 Go', [60, 42, 16, 304, 340, 3], { neuf: 1124.98 }, { look: 'blanc', query: 'RX 9070 XT Swift White', why: 'Très puissante, entièrement blanche.' }),
   gpu('gpu-5070ti', 'nvidia', 'MSI', 'RTX 5070 Ti', 'Ventus 3X OC 16 Go', [61, 68, 16, 300, 305, 3], { neuf: 1349.99, occasion: 950 }, { why: '16 Go et tous les outils Nvidia, jusqu’au 4K.' }),
   gpu('gpu-5070ti-aero', 'nvidia', 'Gigabyte', 'RTX 5070 Ti', 'Aero OC 16 Go blanche', [61, 68, 16, 300, 340, 3], { neuf: 1649.99, occasion: 1080 }, { look: 'blanc', query: 'RTX 5070 Ti Aero OC', why: 'Le haut de gamme en blanc.' }),
   gpu('gpu-5080-palit', 'nvidia', 'Palit', 'RTX 5080', 'GamingPro 16 Go', [70, 80, 16, 360, 332, 3], { neuf: 1809.99, occasion: 1350 }, { why: 'Le 4K en réglages élevés.' }),
-  gpu('gpu-5080-astral', 'nvidia', 'Asus', 'RTX 5080', 'Astral White 16 Go', [71, 81, 16, 360, 357, 3], { neuf: 2429.99, occasion: 1700 }, { look: 'blanc', rgb: true, query: 'RTX 5080 Astral White', why: 'Une vitrine blanche et très puissante.' }),
-  gpu('gpu-5090', 'nvidia', 'Gigabyte', 'RTX 5090', 'Gaming OC 32 Go', [100, 120, 32, 575, 342, 3], { neuf: 8499.99, occasion: 4200 }, { rgb: true, why: 'Sans compromis, et hors de prix en ce moment.' }),
+  gpu('gpu-5080-astral', 'nvidia', 'Asus', 'RTX 5080', 'Astral White 16 Go', [70, 80, 16, 360, 357, 3], { neuf: 2429.99, occasion: 1700 }, { look: 'blanc', rgb: true, query: 'RTX 5080 Astral White', why: 'Une vitrine blanche et très puissante.' }),
+  // Occasion seulement : annonces Leboncoin vues entre 740 et 1000 € (3090), 550 et 900 € (7900 XTX), automne 2026.
+  gpu('gpu-3090', 'nvidia', 'Nvidia', 'RTX 3090', 'Founders Edition 24 Go', [45, 46, 24, 350, 313, 2], { occasion: 800 }, { why: '24 Go de mémoire : de quoi faire tourner de gros modèles d’IA.' }),
+  gpu('gpu-7900xtx', 'amd', 'Sapphire', 'RX 7900 XTX', 'Pulse 24 Go', [60, 42, 24, 355, 313, 3], { occasion: 700 }, { why: '24 Go et la puissance d’une RX 9070 XT, en occasion.' }),
+  // 7899,90 € au relevé Cowcotland du 21/11/2026.
+  gpu('gpu-5090', 'nvidia', 'Gigabyte', 'RTX 5090', 'Gaming OC 32 Go', [100, 120, 32, 575, 342, 3], { neuf: 7899.9, occasion: 4200 }, { rgb: true, why: 'Sans compromis, et hors de prix en ce moment.' }),
 ]
 
 const board = (
@@ -202,24 +217,18 @@ const BOARDS: Board[] = [
   board('board-b550-tuf', 'Asus', 'TUF Gaming B550-Plus WiFi II', 'AM4', 'DDR4', 'ATX', true, 3, { neuf: 109.99 }, { why: 'Bien équipée, wifi compris, pour quelques euros de plus.' }),
   board('board-jgy-b550', 'Jginyue', 'B550M', 'AM4', 'DDR4', 'mATX', false, 1, { ali: 62 }, { why: 'Le choix AliExpress pour processeur AM4.' }),
   board('board-a620', 'MSI', 'Pro A620AM-B Evo', 'AM5', 'DDR5', 'mATX', false, 1, { neuf: 79.99 }, { why: 'La porte d’entrée de la plateforme AM5.' }),
-  board('board-b840m', 'MSI', 'Pro B840M-B', 'AM5', 'DDR5', 'mATX', false, 1, { neuf: 84.99 }, { why: 'Récente, compacte, suffisante pour un Ryzen 5 ou 7.' }),
+  // 134,95 € chez LDLC, relevé non daté.
+  board('board-b650m-wifi', 'Gigabyte', 'B650M Gaming WiFi6E', 'AM5', 'DDR5', 'mATX', true, 2, { neufEstime: 135 }, { why: 'Compacte avec le wifi, au prix d’une carte sans.' }),
   board('board-b650-eagle', 'Gigabyte', 'B650 Eagle', 'AM5', 'DDR5', 'ATX', false, 2, { neuf: 104.12 }, { why: 'Grand format, plus de place pour évoluer.' }),
   board('board-b650-eagle-ax', 'Gigabyte', 'B650 Eagle AX', 'AM5', 'DDR5', 'ATX', true, 2, { neuf: 134.99 }, { why: 'Grand format, wifi intégré, sans superflu.' }),
   board('board-b840m-prime', 'Asus', 'Prime B840M-A WiFi', 'AM5', 'DDR5', 'mATX', true, 2, { neuf: 152.96 }, { look: 'blanc', why: 'Compacte, wifi, radiateurs clairs.' }),
   board('board-b850s', 'MSI', 'Pro B850-S WiFi 6E', 'AM5', 'DDR5', 'ATX', true, 2, { neuf: 149.99 }, { look: 'blanc', why: 'Claire, récente, wifi rapide : la base d’un PC blanc.' }),
   board('board-b850-gw', 'Gigabyte', 'B850 Gaming WiFi 6', 'AM5', 'DDR5', 'ATX', true, 3, { neuf: 169.99 }, { why: 'Bonne alimentation du processeur, wifi.' }),
-  board('board-b850-tuf', 'Asus', 'TUF Gaming B850-Plus WiFi', 'AM5', 'DDR5', 'ATX', true, 3, { neuf: 194.98 }, { why: 'Robuste, pensée pour durer.' }),
   board('board-b650a', 'Asus', 'ROG Strix B650-A Gaming WiFi', 'AM5', 'DDR5', 'ATX', true, 3, { neuf: 208.21 }, { look: 'blanc', rgb: true, why: 'Argent et blanc, très complète.' }),
   board('board-b850-edge', 'MSI', 'MPG B850 Edge Ti WiFi', 'AM5', 'DDR5', 'ATX', true, 3, { neuf: 219.99 }, { look: 'blanc', why: 'Toute en blanc argenté, haut de gamme.' }),
   board('board-x870-ice', 'Gigabyte', 'X870 Aorus Elite WiFi 7 Ice', 'AM5', 'DDR5', 'ATX', true, 4, { neuf: 224.9 }, { look: 'blanc', rgb: true, why: 'Le blanc le plus complet, wifi 7.' }),
-  board('board-x870e-tom', 'MSI', 'MAG X870E Tomahawk WiFi', 'AM5', 'DDR5', 'ATX', true, 4, { neuf: 336.63 }, { why: 'Pour les processeurs les plus puissants.' }),
-  board('board-b840m-ds3h', 'Gigabyte', 'B840M DS3H', 'AM5', 'DDR5', 'mATX', false, 1, { neuf: 99.99 }, { why: 'Petite carte AM5, sans superflu.' }),
-  board('board-b850-gp', 'MSI', 'B850 Gaming Plus WiFi', 'AM5', 'DDR5', 'ATX', true, 3, { neuf: 188.51 }, { why: 'Wifi et deux ports pour disques rapides, à prix doux.' }),
-  board('board-x870-eagle', 'Gigabyte', 'X870 Eagle WiFi 7', 'AM5', 'DDR5', 'ATX', true, 3, { neuf: 204.44 }, { why: 'Wifi 7 et ports récents pour durer.' }),
   board('board-x870-tuf', 'Asus', 'TUF Gaming X870-Plus WiFi', 'AM5', 'DDR5', 'ATX', true, 4, { neuf: 217.99 }, { why: 'Solide, bien refroidie, pensée pour les gros processeurs.' }),
   board('board-b850f-rog', 'Asus', 'ROG Strix B850-F Gaming WiFi', 'AM5', 'DDR5', 'ATX', true, 4, { neuf: 289.99 }, { rgb: true, why: 'Très bien équipée et lumineuse.' }),
-  board('board-x870e-rog', 'Asus', 'ROG Strix X870E-E Gaming WiFi', 'AM5', 'DDR5', 'ATX', true, 4, { neuf: 384.99 }, { rgb: true, why: 'Le haut de gamme AM5, pour ne plus y toucher.' }),
-  board('board-b860-pwifi', 'MSI', 'Pro B860-P WiFi', 'LGA1851', 'DDR5', 'ATX', true, 3, { neuf: 167.9 }, { why: 'Wifi et grand format pour un Core Ultra.' }),
   board('board-jgy-b650', 'Jginyue', 'B650M', 'AM5', 'DDR5', 'mATX', false, 1, { ali: 88 }, { why: 'Le choix AliExpress pour processeur AM5.' }),
   board('board-max-b650w', 'Maxsun', 'B650M WiFi Ice', 'AM5', 'DDR5', 'mATX', true, 2, { ali: 119 }, { look: 'blanc', why: 'Blanche et wifi, vendue sur AliExpress.' }),
   board('board-h610-d4', 'MSI', 'Pro H610M-E DDR4', 'LGA1700', 'DDR4', 'mATX', false, 1, { neuf: 62.44 }, { why: 'Simple et peu chère, en DDR4.' }),
@@ -227,7 +236,8 @@ const BOARDS: Board[] = [
   board('board-b760m-d4w', 'Asus', 'Prime B760M-A WiFi DDR4', 'LGA1700', 'DDR4', 'mATX', true, 2, { neuf: 125.69 }, { look: 'blanc', why: 'DDR4, wifi et tons clairs.' }),
   board('board-b760m-d5w', 'MSI', 'B760M Gaming Plus WiFi', 'LGA1700', 'DDR5', 'mATX', true, 3, { neuf: 114.99 }, { why: 'Wifi et DDR5 pour Intel 12e à 14e génération.' }),
   board('board-max-b760', 'Maxsun', 'Terminator B760M D4', 'LGA1700', 'DDR4', 'mATX', false, 2, { ali: 78 }, { look: 'blanc', why: 'Le choix AliExpress pour Intel.' }),
-  board('board-h810', 'MSI', 'Pro H810M-B', 'LGA1851', 'DDR5', 'mATX', false, 1, { neuf: 82.99 }, { why: 'La base pour un Core Ultra.' }),
+  // De 119,99 à 129,91 € selon les marchands, relevés de juillet 2026 (achatmoinscher, comparateur-gamer.fr).
+  board('board-b860m-d3hp', 'Gigabyte', 'B860M D3HP', 'LGA1851', 'DDR5', 'mATX', false, 2, { neufEstime: 125 }, { why: 'La carte Core Ultra la moins chère qui tient un K.' }),
   board('board-b860-prime', 'Asus', 'Prime B860-Plus WiFi', 'LGA1851', 'DDR5', 'ATX', true, 3, { neuf: 163.94 }, { why: 'Grand format et wifi pour Core Ultra.' }),
   board('board-z890s', 'MSI', 'Pro Z890-S WiFi 6E', 'LGA1851', 'DDR5', 'ATX', true, 4, { neuf: 239.99 }, { look: 'blanc', why: 'Claire et taillée pour les gros Core Ultra.' }),
 ]
@@ -262,8 +272,6 @@ const RAMS: Ram[] = [
   ram('ram-kb-16-d5', 'KingBank', 'Heatsink', 'DDR5', 16, 6000, { ali: 238 }, { look: 'blanc', why: 'DDR5 blanche vendue sur AliExpress.' }),
   ram('ram-vengeance-32-d5', 'Corsair', 'Vengeance', 'DDR5', 32, 6000, { neuf: 609, occasion: 440 }, { why: 'La vitesse idéale pour un Ryzen récent.' }),
   ram('ram-fury-32-d5', 'Kingston', 'Fury Beast RGB', 'DDR5', 32, 5600, { neuf: 609, occasion: 445 }, { rgb: true, why: 'Rapide, avec de la lumière.' }),
-  ram('ram-fury-32-d5-w', 'Kingston', 'Fury Beast RGB White', 'DDR5', 32, 6000, { neuf: 799.99 }, { look: 'blanc', rgb: true, why: 'Blanche, lumineuse et rapide.' }),
-  ram('ram-z5-32-d5', 'G.Skill', 'Trident Z5 RGB', 'DDR5', 32, 6000, { neuf: 729 }, { rgb: true, why: 'Une mémoire haut de gamme, belle et rapide.' }),
   ram('ram-z5neo-32-d5', 'G.Skill', 'Trident Z5 Neo RGB', 'DDR5', 32, 6000, { neuf: 654, occasion: 470 }, { rgb: true, why: 'Belle et réglée pour AMD.' }),
   ram('ram-m5-32-w', 'G.Skill', 'Ripjaws M5 Neo RGB White', 'DDR5', 32, 6000, { neuf: 712.95, occasion: 500 }, { look: 'blanc', rgb: true, why: 'Blanche et lumineuse, la plus abordable en blanc.' }),
   ram('ram-kb-32-d5', 'KingBank', 'Heatsink', 'DDR5', 32, 6000, { ali: 520 }, { look: 'blanc', why: '32 Go blancs depuis AliExpress.' }),
@@ -292,6 +300,8 @@ const SSDS: Ssd[] = [
   ssd('ssd-sn3000-2t', 'WD', 'Green SN3000', 2000, 4, { neuf: 280 }, { why: '2 To au meilleur prix, pour y mettre toute sa bibliothèque.' }),
   ssd('ssd-nq780-2t', 'Lexar', 'NQ780', 2000, 4, { neuf: 299.99 }, { why: '2 To rapides, très bon prix.' }),
   ssd('ssd-990pro-1t', 'Samsung', '990 Pro', 1000, 4, { neuf: 217.99 }, { why: 'Le 1 To rapide des monteurs vidéo.' }),
+  // Dès 229,99 € sur leDénicheur (format 2280), relevé non daté.
+  ssd('ssd-p310-2t', 'Crucial', 'P310', 2000, 4, { neufEstime: 230 }, { why: '2 To rapides au prix le plus bas d’une grande marque.' }),
   ssd('ssd-fanxiang-2t', 'Fanxiang', 'S660', 2000, 4, { ali: 238 }, { why: '2 To depuis AliExpress.' }),
 ]
 
@@ -311,13 +321,9 @@ const PSUS: Psu[] = [
   psu('psu-rm750e-w', 'Corsair', 'RM750e White 750 W Gold', 750, 2, true, { neuf: 108.3 }, { look: 'blanc', why: 'Blanche, câbles compris.' }),
   psu('psu-a850gl', 'MSI', 'MAG A850GL 850 W Gold', 850, 2, true, { neuf: 84.99 }, { why: 'Prête pour les cartes graphiques récentes.' }),
   psu('psu-rm850x', 'Corsair', 'RM850x 850 W Gold', 850, 3, true, { neuf: 99.99 }, { why: 'Silencieuse et solide.' }),
-  psu('psu-rm1000x', 'Corsair', 'RM1000x 1000 W Gold', 1000, 3, true, { neuf: 119.99 }, { why: 'Pour les cartes graphiques les plus gourmandes.' }),
-  psu('psu-a750gl', 'MSI', 'MAG A750GL 750 W Gold', 750, 2, true, { neuf: 98.5 }, { why: 'Câbles détachables, marge pour une carte récente.' }),
-  psu('psu-rm850e', 'Corsair', 'RM850e 850 W Gold', 850, 3, true, { neuf: 118 }, { why: 'Silencieuse et prête pour les cartes graphiques récentes.' }),
-  psu('psu-pz2-850', 'be quiet!', 'Power Zone 2 850 W Gold', 850, 3, true, { neuf: 139.95 }, { why: 'Très silencieuse et fiable.' }),
-  psu('psu-pz2-1000', 'be quiet!', 'Power Zone 2 1000 W Gold', 1000, 3, true, { neuf: 159.95 }, { why: 'La marge pour les cartes les plus gourmandes, sans bruit.' }),
-  psu('psu-a1000gl', 'MSI', 'MAG A1000GL 1000 W Gold', 1000, 2, true, { neuf: 169.99 }, { why: 'Mille watts au rayon standard.' }),
-  psu('psu-rm1200e', 'Corsair', 'RM1200e 1200 W Gold', 1200, 3, true, { neuf: 184.49 }, { why: 'La réserve nécessaire à une RTX 5090.' }),
+  // 139,90 € sur Amazon.fr le 19/11/2026 (comparateur-gamer.fr).
+  psu('psu-rm1000x', 'Corsair', 'RM1000x 1000 W Gold', 1000, 3, true, { neuf: 139.9 }, { why: 'Pour les cartes graphiques les plus gourmandes.' }),
+  psu('psu-rm1200e', 'Corsair', 'RM1200e 1200 W Gold', 1200, 3, true, { neuf: 184.49 }, { why: 'Assez pour une RTX 5090 avec un processeur de 170 W.' }),
   psu('psu-tr650', 'Thermalright', 'TG-650 650 W Gold', 650, 2, true, { ali: 62 }, { why: 'La marque sérieuse parmi les alimentations AliExpress.' }),
   psu('psu-tr850w', 'Thermalright', 'TG-850 White 850 W Gold', 850, 2, true, { ali: 88 }, { look: 'blanc', why: 'Blanche, modulaire, sur AliExpress.' }),
   psu('psu-tr1200', 'Thermalright', 'TR-1200 1200 W Gold', 1200, 2, true, { ali: 150 }, { why: 'Grosse puissance depuis AliExpress.' }),
@@ -417,8 +423,9 @@ const COOLERS: Cooler[] = [
   cooler('cooler-phantom120', 'Thermalright', 'Phantom Spirit 120', 'air', [155, 0, 250, 2], { neuf: 59.99 }, { dual: true, why: 'Double tour très efficace, plus fine que la moyenne.' }),
   cooler('cooler-nautilus-240-w', 'Corsair', 'Nautilus 240 RS ARGB blanc', 'aio', [60, 240, 230, 2], { neuf: 64.99 }, { look: 'blanc', rgb: true, why: 'Un petit liquide blanc, simple à monter.' }),
   cooler('cooler-kraken-plus-240-w', 'NZXT', 'Kraken Plus 240 RGB blanc', 'aio', [60, 240, 240, 2], { neuf: 69 }, { look: 'blanc', rgb: true, why: 'Pompe lumineuse, blanc très net.' }),
-  cooler('cooler-silentloop3-360', 'be quiet!', 'Silent Loop 3 360', 'aio', [60, 360, 300, 3], { neuf: 124.99 }, { why: 'Grand radiateur, très silencieux.' }),
   cooler('cooler-kraken-240-w', 'NZXT', 'Kraken Elite 240 RGB blanc', 'aio', [60, 240, 250, 2], { neuf: 99.99 }, { look: 'blanc', rgb: true, lcd: true, why: 'Un petit écran sur la pompe affiche la température.' }),
+  // De 81 à 100 € selon les marchands (Grosbill 89,99 €), relevés non datés.
+  cooler('cooler-lf3pro-360', 'Arctic', 'Liquid Freezer III Pro 360', 'aio', [60, 360, 320, 3], { neufEstime: 90 }, { why: 'Le plus efficace des grands liquides à ce prix, et calme.' }),
   cooler('cooler-titan-360', 'Corsair', 'iCUE Link Titan 360 RX LCD', 'aio', [60, 360, 320, 3], { neuf: 159.99 }, { rgb: true, lcd: true, why: 'Écran, lumière et gros débit d’air.' }),
   cooler('cooler-frozen-360-w', 'Thermalright', 'Frozen Notte 360 blanc', 'aio', [60, 360, 290, 2], { ali: 56 }, { look: 'blanc', rgb: true, why: 'Grand liquide blanc depuis AliExpress.' }),
 ]

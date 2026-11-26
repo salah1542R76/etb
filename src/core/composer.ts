@@ -1,4 +1,4 @@
-import { issues, neededWatts } from './compat'
+import { issues, neededWatts, weakVrm } from './compat'
 import {
   DEFAULT_PREFS,
   KINDS,
@@ -28,17 +28,19 @@ export type StoreChoice = Record<string, Store>
 
 /** Pièces dont l'usure ne se voit pas : neuves dès qu'un magasin de neuf est coché. */
 const PREFER_NEW: Kind[] = ['psu', 'ssd']
+/** La pompe d'un refroidissement liquide s'use aussi sans prévenir. */
+const wornUnseen = (item: Item & { kind?: Kind; type?: string }) => (item.kind !== undefined && PREFER_NEW.includes(item.kind)) || item.type === 'aio'
 
 const activeStores = (stores: Store[]): Store[] => (stores.length ? stores : [...STORES])
 
-export function bestOffer(item: Item & { kind?: Kind }, stores: Store[], choice?: Store) {
+export function bestOffer(item: Item & { kind?: Kind; type?: string }, stores: Store[], choice?: Store) {
   const sold = activeStores(stores).flatMap((store) => {
     const offer = item.offers[store]
     return offer ? [{ store, ...offer }] : []
   })
   const chosen = sold.find((o) => o.store === choice)
   if (chosen) return chosen
-  const fresh = item.kind && PREFER_NEW.includes(item.kind) ? sold.filter((o) => o.store !== 'leboncoin') : []
+  const fresh = wornUnseen(item) ? sold.filter((o) => o.store !== 'leboncoin') : []
   const pool = fresh.length ? fresh : sold
   return pool.reduce<(typeof pool)[number] | undefined>((best, o) => (best && best.price <= o.price ? best : o), undefined)
 }
@@ -75,8 +77,16 @@ export function colorGaps(parts: BuildParts, color: Prefs['color']): Kind[] {
 
 const GPU_SHARE = { '1080p': 0.6, '1440p': 0.7, '4k': 0.8 } as const
 
-/** Une carte graphique très au-dessus du processeur attend après lui : elle ne rend pas ce qu'elle coûte. */
-const balance = (cpu: Cpu, gpu: Gpu) => Math.exp(-Math.max(0, gpu.game / cpu.game - 0.72) * 1.2)
+/**
+ * Une carte graphique très au-dessus du processeur attend après lui : au-delà d'un seuil, elle ne rend
+ * qu'un tiers de sa puissance en plus. Plus la définition monte, plus chaque image demande à la carte
+ * et moins au processeur : le seuil monte avec. Une carte plus forte ne fait jamais moins bien.
+ */
+const BALANCE = { esport: 0.6, '1080p': 0.72, '1440p': 0.85, '4k': 1 } as const
+const useful = (cpu: Cpu, gpu: Gpu, limit: number) => {
+  const cap = cpu.game * limit
+  return gpu.game <= cap ? gpu.game : cap + (gpu.game - cap) / 3
+}
 
 function power(cpu: Cpu, gpu: Gpu, ram: Pick<Ram, 'gb'>, prefs: Prefs): number {
   const ramBoost = (by16: number, by32: number, by64: number) => (ram.gb >= 64 ? by64 : ram.gb >= 32 ? by32 : by16)
@@ -85,23 +95,26 @@ function power(cpu: Cpu, gpu: Gpu, ram: Pick<Ram, 'gb'>, prefs: Prefs): number {
       const share = GPU_SHARE[prefs.resolution]
       const vram = prefs.resolution === '1080p' || gpu.vram >= 12 || gpu.vram === 0 ? 1 : prefs.resolution === '4k' ? 0.88 : 0.95
       // 64 Go ne rendent pas plus d'images que 32 Go : on ne les paie pas pour jouer.
-      return gpu.game ** share * cpu.game ** (1 - share) * vram * balance(cpu, gpu) * ramBoost(1, 1.04, 1.04)
+      return useful(cpu, gpu, BALANCE[prefs.resolution]) ** share * cpu.game ** (1 - share) * vram * ramBoost(1, 1.04, 1.04)
     }
     case 'esport': {
       // Les jeux compétitifs tournent à des centaines d'images par seconde : c'est le processeur qui limite.
-      return gpu.game ** 0.42 * cpu.game ** 0.58 * balance(cpu, gpu) * ramBoost(1, 1.04, 1.04)
+      return useful(cpu, gpu, BALANCE.esport) ** 0.42 * cpu.game ** 0.58 * ramBoost(1, 1.04, 1.04)
     }
     case 'stream': {
       const encoder = gpu.vendor === 'nvidia' ? 1.04 : 1
-      return gpu.game ** 0.55 * cpu.game ** 0.22 * cpu.work ** 0.23 * encoder * balance(cpu, gpu) * ramBoost(0.97, 1.05, 1.06)
+      return useful(cpu, gpu, BALANCE[prefs.resolution]) ** 0.55 * cpu.game ** 0.22 * cpu.work ** 0.23 * encoder * ramBoost(0.97, 1.05, 1.06)
     }
+    // Montage, rendu et IA saturent 16 Go : avec une mémoire hors de prix, il faut que 32 Go pèsent vraiment.
     case 'creation':
-      return gpu.work ** 0.42 * cpu.work ** 0.58 * ramBoost(0.86, 1, 1.07)
+      return gpu.work ** 0.42 * cpu.work ** 0.58 * ramBoost(0.8, 1, 1.07)
     case 'rendu3d':
       // Un rendu 3D tient en mémoire graphique : en dessous de 12 Go, les scènes lourdes plantent.
-      return (gpu.work * (gpu.vram >= 16 ? 1.12 : gpu.vram >= 12 ? 1 : 0.7)) ** 0.55 * cpu.work ** 0.45 * ramBoost(0.8, 1, 1.08)
+      return (gpu.work * (gpu.vram >= 16 ? 1.12 : gpu.vram >= 12 ? 1 : 0.7)) ** 0.55 * cpu.work ** 0.45 * ramBoost(0.75, 1, 1.08)
     case 'ia':
-      return (gpu.work * Math.min(2, gpu.vram / 12 + 0.2)) ** 0.75 * cpu.work ** 0.25 * ramBoost(0.9, 1, 1.06)
+      // En IA locale, la mémoire graphique décide des modèles qui tiennent, et sa bande passante de la vitesse :
+      // une RTX 3090 24 Go y vaut mieux qu'une carte récente à 16 Go, plus rapide en calcul pur.
+      return (gpu.work ** 0.5 * (gpu.vram / 16)) ** 0.8 * cpu.work ** 0.2 * ramBoost(0.8, 1, 1.06)
     case 'bureau':
       return Math.min(cpu.work, 42)
   }
@@ -187,6 +200,12 @@ function pools(prefs: Prefs): Pools {
   // Les sockets sans carte mère dans les magasins cochés ne servent à rien.
   const sockets = new Set(boards.map((x) => x.p.socket))
   cpus = ifAny(cpus, (x) => sockets.has(x.p.socket))
+  // Un PC de bureau affiche l'image avec son processeur : une carte graphique n'y ajoute que du bruit et des watts.
+  if (prefs.usage === 'bureau') {
+    const apus = cpus.filter((x) => x.p.igpu)
+    const none = gpus.filter((x) => x.p.vendor === 'integre')
+    if (apus.length && none.length) [cpus, gpus] = [apus, none]
+  }
   return {
     cpus,
     gpus,
@@ -205,6 +224,9 @@ interface Candidate {
   score: number
 }
 
+/** Ce que coûte, en part de puissance, le fait de dépenser tout le budget. */
+const THRIFT = 0.06
+
 function search(prefs: Prefs, pool: Pools, limit: number): { best?: Candidate; cheapest?: Candidate } {
   let best: Candidate | undefined
   let low: Candidate | undefined
@@ -222,7 +244,7 @@ function search(prefs: Prefs, pool: Pools, limit: number): { best?: Candidate; c
         let found: (typeof platforms)[number] | undefined
         for (const board of pool.boards) {
           if (board.p.socket !== cpu.p.socket || board.p.size !== size) continue
-          if (cpu.p.watts >= 120 && board.p.tier < 2) continue
+          if (weakVrm(cpu.p, board.p)) continue
           const ram = cheapest(pool.rams.filter((x) => x.p.gb === gb && x.p.type === board.p.ram))
           if (!ram) continue
           const cost = board.cost + ram.cost
@@ -256,7 +278,8 @@ function search(prefs: Prefs, pool: Pools, limit: number): { best?: Candidate; c
         if (!low || price < low.price) low = make(0)
         if (price > limit) continue
         const euros = [gpu, pf.board, pf.ram, shell.box, shell.cool, psu].reduce((n, x) => n + (x.price - x.cost), 0)
-        const thrift = prefs.usage === 'bureau' ? price * 9e-4 : price * 1e-9
+        // À puissance presque égale, la moins chère gagne : ce qui reste va au confort, pas à 1 % de puissance.
+        const thrift = prefs.usage === 'bureau' ? price * 9e-4 : (THRIFT * price) / limit
         const score = Math.log(power(cpu.p, gpu.p, pf.ram.p, prefs)) + euros * tasteWeight - thrift
         if (!best || score > best.score) best = make(score)
       }
@@ -310,12 +333,16 @@ function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: numb
         if (issues(next).length === 0) pick = { next, ratio }
       }
     }
-    tryPart('ssd', pool.ssds)
-    tryPart('board', pool.boards)
-    tryPart('cooler', pool.coolers)
-    tryPart('psu', pool.psus)
-    tryPart('case', pool.cases)
-    tryPart('ram', pool.rams)
+    // Au bureau, rien d'autre ne se sent : au plus 1 To de stockage, le reste du budget reste dans la poche.
+    if (prefs.usage === 'bureau') tryPart('ssd', pool.ssds.filter((x) => x.p.gb <= Math.max(1000, prefs.minStorage)))
+    else {
+      tryPart('ssd', pool.ssds)
+      tryPart('board', pool.boards)
+      tryPart('cooler', pool.coolers)
+      tryPart('psu', pool.psus)
+      tryPart('case', pool.cases)
+      tryPart('ram', pool.rams)
+    }
     if (!pick) break
     current = pick.next
   }
@@ -377,6 +404,9 @@ function repair(parts: BuildParts, fixed: Set<Kind>, prefs: Prefs, choice: Store
     for (const combo of subsets(free, size)) {
       if (!combo.some((k) => involved.has(k))) continue
       const walk = (index: number, acc: BuildParts, cost: number) => {
+        // Un conflit entre pièces déjà arrêtées ne se réparera plus : inutile d'essayer la suite.
+        const open = combo.slice(index)
+        if (issues(acc).some((i) => !i.kinds.some((k) => open.includes(k)))) return
         if (index === combo.length) {
           if (sound(acc, prefs, choice)) best = { parts: acc, cost }
           return

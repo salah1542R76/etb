@@ -67,6 +67,12 @@ describe('compatibilité', () => {
     expect(kinds({ ...AM5, gpu: noGpu, cpu: part('cpu-7500f', 'cpu') })).toContain('display')
   })
 
+  test('un processeur gourmand refuse une carte mère d’entrée de gamme', () => {
+    const board = part('board-a620', 'board')
+    expect(kinds({ ...AM5, board, cpu: part('cpu-9950x3d', 'cpu'), cooler: part('cooler-pa120', 'cooler') })).toEqual(['vrm'])
+    expect(kinds({ ...AM5, board })).toEqual([])
+  })
+
   test('chaque problème dit en clair quoi changer', () => {
     const [first] = issues({ ...AM5, cpu: part('cpu-5500', 'cpu') })
     expect(first?.message.length).toBeGreaterThan(20)
@@ -80,5 +86,21 @@ describe('puissance nécessaire', () => {
     const big = neededWatts(AM5.cpu, part('gpu-5080-palit', 'gpu'))
     expect(small).toBeGreaterThanOrEqual(AM5.cpu.watts + AM5.gpu.watts + 100)
     expect(big).toBeGreaterThan(small)
+  })
+})
+
+describe('puissance conseillée par les fabricants', () => {
+  const watts = (cpu: string, gpu: string) => neededWatts(part(cpu, 'cpu'), part(gpu, 'gpu'))
+
+  test('colle aux alimentations conseillées par Nvidia et AMD', () => {
+    expect(watts('cpu-7800x3d', 'gpu-5080-palit')).toBe(850)
+    expect(watts('cpu-14600kf', 'gpu-5070ti')).toBe(750)
+    expect(watts('cpu-7800x3d', 'gpu-9070xt')).toBe(750)
+  })
+
+  test('une RTX 5090 reste possible avec le plus gros processeur du catalogue', () => {
+    const need = watts('cpu-9950x3d', 'gpu-5090')
+    expect(need).toBeGreaterThanOrEqual(1000)
+    expect(need).toBeLessThanOrEqual(part('psu-rm1200e', 'psu').watts)
   })
 })
