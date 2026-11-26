@@ -66,10 +66,46 @@ describe('estimation des images par seconde', () => {
     expect(e.high).toBeGreaterThan(e.fps)
   })
 
-  test('une carte à 8 Go perd de la fluidité en 4K ultra dans un jeu lourd', () => {
-    const eight = estimate(g, withGpu(base, 'gpu-5060ti-8'), '4k', 'ultra')!.fps
-    const sixteen = estimate(g, withGpu(base, 'gpu-5060ti-16'), '4k', 'ultra')!.fps
-    expect(eight).toBeLessThan(sixteen)
+  test('sans mesure qui le montre, une carte à 8 Go n’est pas pénalisée', () => {
+    const only16 = fake([at('gpu-5060ti-16', '4k', 'ultra', 50)])
+    const eight = estimate(only16, withGpu(base, 'gpu-5060ti-8'), '4k', 'ultra')!.fps
+    expect(eight / 50).toBeGreaterThan(0.9)
+  })
+
+  test('quand les mesures montrent les cartes à 8 Go qui décrochent, une carte à 8 Go suit les cartes à 8 Go', () => {
+    const anchors = [at('gpu-4060', '4k', 'ultra', 20), at('gpu-5060-ventus', '4k', 'ultra', 22), at('gpu-9060-16', '4k', 'ultra', 40), at('gpu-5070ti', '4k', 'ultra', 70)]
+    const split = fake(anchors, { vram8: true })
+    expect(estimate(split, withGpu(base, 'gpu-5060ti-8'), '4k', 'ultra')!.fps).toBeLessThan(30)
+    expect(estimate(split, withGpu(base, 'gpu-5060ti-16'), '4k', 'ultra')!.fps).toBeGreaterThan(35)
+    // Sans le drapeau, les cartes à 8 Go suivent la courbe commune.
+    expect(estimate(fake(anchors), withGpu(base, 'gpu-5060ti-8'), '4k', 'ultra')!.fps).toBeGreaterThan(30)
+  })
+
+  test('deux sources ne se mélangent jamais dans une même courbe', () => {
+    const other = { ...src, name: 'Autre banc', url: 'https://autre.test' }
+    const mixed = fake([at('gpu-5060-ventus', '1440p', 'ultra', 100), at('gpu-5070ti', '1440p', 'ultra', 200), { ...at('gpu-5070-pny', '1440p', 'ultra', 50), source: other }])
+    const e = estimate(mixed, withGpu(base, 'gpu-9070'), '1440p', 'ultra')!
+    expect(e.anchor.source.url).toBe(src.url)
+    expect(e.fps).toBeGreaterThan(140)
+    // La carte mesurée par l'autre banc garde sa propre mesure.
+    expect(estimate(mixed, withGpu(base, 'gpu-5070-aero'), '1440p', 'ultra')!.fps).toBe(50)
+  })
+
+  test('une mesure qui bute sur le processeur ne sert pas à placer les autres cartes, elle les borne', () => {
+    const g2 = fake([at('gpu-5060-ventus', '1080p', 'bas', 150), { ...at('gpu-5070ti', '1080p', 'bas', 200), cpuBound: true }], { genre: 'esport' })
+    const top = estimate(g2, withGpu(base, 'gpu-5090'), '1080p', 'bas')!
+    expect(top.fps).toBe(200)
+    expect(top.limit).toBe('processeur')
+    expect(top.estimatedCap).toBe(true)
+    const mid = estimate(g2, withGpu(base, 'gpu-5060ti-16'), '1080p', 'bas')!
+    expect(mid.limit).toBe('carte')
+  })
+
+  test('une carte voisine testée à la place n’est jamais présentée comme la même carte', () => {
+    const g2 = fake([{ ...at('gpu-5060ti-16', '1080p', 'ultra', 90), proxy: 'RTX 5060 Ti (8 ou 16 Go, non précisé)' }])
+    const e = estimate(g2, withGpu(base, 'gpu-5060ti-16'), '1080p', 'ultra')!
+    expect(e.fps).toBe(90)
+    expect(e.basis).toBe('estime')
   })
 })
 
@@ -178,7 +214,7 @@ describe('mesures réelles du catalogue', () => {
   test('les jeux ajoutés donnent des chiffres plausibles sur un PC milieu de gamme', async () => {
     const { game } = await import('../src/core/games')
     const mid = withGpu(build({ budget: 1500 }), 'gpu-5060ti-16')
-    for (const [id, lo, hi] of [['fortnite', 60, 300], ['valorant', 200, 560], ['apex', 100, 330], ['rocketleague', 150, 250], ['minecraft', 40, 600]] as const) {
+    for (const [id, lo, hi] of [['fortnite', 60, 300], ['apex', 100, 330], ['rocketleague', 150, 250], ['bf6', 90, 170], ['arcraiders', 100, 170], ['bo7', 140, 260], ['mhwilds', 50, 110]] as const) {
       const e = estimate(game(id), mid, '1080p', 'eleve')
       expect(e, id).toBeDefined()
       expect(e!.fps, id).toBeGreaterThanOrEqual(lo)
@@ -215,30 +251,128 @@ describe('défauts trouvés à la relecture', () => {
   test('une carte plus forte ne fait jamais moins d’images, pour chaque jeu mesuré', async () => {
     const { GAMES } = await import('../src/core/games')
     const { partsOf } = await import('../src/core/parts')
-    const cards = partsOf('gpu').filter((g) => g.vendor !== 'integre' && g.vram >= 12).sort((a, b) => a.game - b.game)
-    for (const g of GAMES.filter((x) => x.anchors.length > 0))
-      for (const res of ['1080p', '1440p', '4k'] as const)
-        for (const q of ['bas', 'ultra'] as const) {
-          let last = 0
-          for (const c of cards) {
-            const e = estimate(g, withGpu(base, c.id), res, q)
-            if (!e) continue
-            expect(e.fps, `${g.id} ${c.id} ${res} ${q}`).toBeGreaterThanOrEqual(last)
-            last = e.fps
+    const cards = partsOf('gpu').filter((g) => g.vendor !== 'integre').sort((a, b) => a.game - b.game)
+    // Les cartes de même mémoire entre elles ; une carte qui a sa propre mesure garde le chiffre publié, même s'il contredit l'ordre.
+    for (const vram of new Set(cards.map((c) => c.vram)))
+      for (const g of GAMES.filter((x) => x.anchors.length > 0))
+        for (const res of ['1080p', '1440p', '4k'] as const)
+          for (const q of ['bas', 'moyen', 'eleve', 'ultra'] as const) {
+            let last = 0
+            for (const c of cards.filter((x) => x.vram === vram)) {
+              const e = estimate(g, withGpu(base, c.id), res, q)
+              if (!e) continue
+              const own = part(e.anchor.gpu, 'gpu')
+              if (own.chip === c.chip && own.vram === c.vram) continue
+              expect(e.fps, `${g.id} ${c.id} ${res} ${q}`).toBeGreaterThanOrEqual(last)
+              last = e.fps
+            }
           }
-        }
   })
 
-  test('aucun chiffre absurde : jamais au-dessus de 700 images par seconde', async () => {
+  test('aucun chiffre absurde : jamais au-delà du plafond du processeur, ni de trois fois la meilleure mesure publiée', async () => {
     const { GAMES } = await import('../src/core/games')
     const { partsOf } = await import('../src/core/parts')
-    for (const g of GAMES)
+    for (const g of GAMES.filter((x) => x.anchors.length > 0)) {
+      const ceiling = g.cpuCap?.fps ?? 3 * Math.max(...g.anchors.map((a) => a.fps))
       for (const c of partsOf('gpu')) {
         const e = estimate(g, withGpu(base, c.id), '1080p', 'bas')
         if (e) {
-          expect(e.fps, `${g.id} ${c.id}`).toBeLessThan(700)
+          expect(e.fps, `${g.id} ${c.id}`).toBeLessThanOrEqual(ceiling)
           expect(Number.isFinite(e.fps) && e.fps > 0).toBe(true)
         }
       }
+    }
+  })
+})
+
+describe('mesures réelles : ce que l’audit a relevé', () => {
+  test('la mesure publiée sur la même carte revient telle quelle, à chaque résolution', async () => {
+    const { game } = await import('../src/core/games')
+    const p = withGpu(base, 'gpu-5070ti')
+    for (const [res, fps] of [['1080p', 199], ['1440p', 130], ['4k', 57]] as const) {
+      const e = estimate(game('cyberpunk'), p, res, 'ultra')!
+      expect(e.fps, res).toBe(fps)
+      expect(e.basis, res).toBe('proche')
+    }
+    expect(estimate(game('cod'), p, '1080p', 'ultra')!.fps).toBe(168)
+    // Une variante blanche de la même puce reprend la même mesure.
+    expect(estimate(game('cyberpunk'), withGpu(base, 'gpu-5070ti-aero'), '1440p', 'ultra')!.fps).toBe(130)
+  })
+
+  test('quand le processeur limite, même la plus grosse carte a un chiffre', async () => {
+    const { game } = await import('../src/core/games')
+    const slow = { ...withGpu(base, 'gpu-5090'), cpu: part('cpu-5600', 'cpu') }
+    for (const id of ['cs2', 'fortnite', 'bf6', 'mhwilds'])
+      for (const q of ['bas', 'moyen'] as const) expect(estimate(game(id), slow, '1080p', q), `${id} ${q}`).toBeDefined()
+    expect(estimate(game('cs2'), slow, '1080p', 'bas')!.limit).toBe('processeur')
+  })
+
+  test('dès qu’une carte bute sur le processeur, toutes les cartes plus fortes ont un chiffre', async () => {
+    const { GAMES } = await import('../src/core/games')
+    const { partsOf } = await import('../src/core/parts')
+    const cards = partsOf('gpu').filter((g) => g.vendor !== 'integre').sort((a, b) => a.game - b.game)
+    for (const cpu of ['cpu-5600', 'cpu-9800x3d'])
+      for (const g of GAMES.filter((x) => x.anchors.length > 0))
+        for (const res of ['1080p', '1440p'] as const)
+          for (const q of ['bas', 'moyen', 'eleve', 'ultra'] as const) {
+            let capped = false
+            for (const c of cards) {
+              const e = estimate(g, { ...withGpu(base, c.id), cpu: part(cpu, 'cpu') }, res, q)
+              if (capped) expect(e, `${g.id} ${c.id} ${res} ${q} ${cpu}`).toBeDefined()
+              if (e?.limit === 'processeur') capped = true
+            }
+          }
+  })
+
+  test('une mesure faite sur une carte voisine n’est jamais « proche »', async () => {
+    const { GAMES } = await import('../src/core/games')
+    for (const g of GAMES)
+      for (const a of g.anchors.filter((x) => x.proxy)) {
+        const e = estimate(g, withGpu(base, a.gpu), a.res, a.quality)
+        expect(e?.basis ?? 'estime', `${g.id} ${a.gpu} ${a.res} ${a.quality}`).toBe('estime')
+      }
+  })
+
+  test('les nouveaux jeux retrouvent les chiffres publiés par Notebookcheck', async () => {
+    const { game } = await import('../src/core/games')
+    const arc = estimate(game('arcraiders'), withGpu(base, 'gpu-9070'), '1440p', 'ultra')!
+    expect(arc.fps).toBe(84)
+    expect(arc.basis).toBe('proche')
+    expect(estimate(game('bf6'), withGpu(base, 'gpu-9060-16'), '1080p', 'ultra')!.fps).toBe(86)
+    expect(estimate(game('bf6'), withGpu(base, 'gpu-b580'), '1440p', 'ultra')!.fps).toBe(49)
+    expect(estimate(game('bo7'), withGpu(base, 'gpu-5060-ventus'), '1080p', 'moyen')!.fps).toBe(165)
+    expect(estimate(game('mhwilds'), withGpu(base, 'gpu-5060-ventus'), '1080p', 'ultra')!.fps).toBe(43)
+  })
+
+  test('une carte sans mesure tombe entre ses voisines mesurées', async () => {
+    const { game } = await import('../src/core/games')
+    // RX 9060 XT 8 Go (puissance 33) entre RTX 5060 (32 : 82,3) et RTX 5060 Ti (36 : 96,6) en Battlefield 6, 1080p Overkill.
+    const e = estimate(game('bf6'), withGpu(base, 'gpu-9060-8'), '1080p', 'ultra')!
+    expect(e.fps).toBeGreaterThanOrEqual(80)
+    expect(e.fps).toBeLessThanOrEqual(100)
+    expect(e.basis).toBe('estime')
+  })
+
+  test('Minecraft, Valorant et Warzone : pas de chiffre sans mesure comparable, et la raison est dite', async () => {
+    const { game } = await import('../src/core/games')
+    for (const id of ['minecraft', 'valorant', 'warzone']) {
+      expect(estimate(game(id), base, '1080p', 'moyen'), id).toBeUndefined()
+      expect(game(id).noData, id).toBeTruthy()
+    }
+  })
+
+  test('l’upscaling et une limite de processeur estimée sont signalés', async () => {
+    const { game } = await import('../src/core/games')
+    const p = withGpu(base, 'gpu-4070')
+    expect(estimate(game('fortnite'), p, '1440p', 'eleve')!.upscaled).toBe(true)
+    expect(estimate(game('cyberpunk'), p, '1440p', 'ultra')!.upscaled).toBe(false)
+    const slow = { ...withGpu(base, 'gpu-5090'), cpu: part('cpu-5600', 'cpu') }
+    expect(estimate(game('fortnite'), slow, '1080p', 'bas')!.estimatedCap).toBe(true)
+    expect(estimate(game('cs2'), slow, '1080p', 'bas')!.estimatedCap).toBe(false)
+  })
+
+  test('une limite de processeur sans source est marquée comme ordre de grandeur', async () => {
+    const { GAMES } = await import('../src/core/games')
+    for (const g of GAMES.filter((x) => x.cpuCap)) expect(!!g.cpuCap!.source || !!g.cpuCap!.estimate, g.id).toBe(true)
   })
 })
