@@ -128,6 +128,8 @@ describe('passerelle Stripe : page de paiement', () => {
     expect(url).toContain('/v1/checkout/sessions')
     expect(form.get('mode')).toBe('payment')
     expect(form.get('locale')).toBe('fr')
+    // Le compte Stripe peut porter le nom d'un autre projet : la page de paiement doit dire Établi.
+    expect(form.get('branding_settings[display_name]')).toBe('Établi')
     expect(form.get('line_items[0][quantity]')).toBe('1')
     expect(form.get('line_items[0][price_data][currency]')).toBe('eur')
     expect(form.get('line_items[0][price_data][unit_amount]')).toBe('700')

@@ -40,6 +40,8 @@ export function stripeGateway({ secretKey, webhookSecret, fetch }: StripeOptions
       const made = await stripe.checkout.sessions.create({
         mode: 'payment',
         locale: 'fr',
+        // Le compte Stripe sert aussi à un autre site : sans cela, la page de paiement porterait son nom.
+        branding_settings: { display_name: 'Établi' },
         line_items: [
           {
             quantity: 1,
