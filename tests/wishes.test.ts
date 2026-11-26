@@ -174,6 +174,48 @@ describe('phrases de la vraie vie', () => {
     expect(parseWishes(text)).toMatchObject(expected)
   })
 
+  test.each<[string, object]>([
+    // Un chipset nomme une carte mère, pas une carte graphique Arc.
+    ['carte mère MSI B650', { brands: { board: ['MSI'] } }],
+    ['msi b650 tomahawk', { brands: { board: ['MSI'] } }],
+    ['asus b650', { brands: { board: ['Asus'] } }],
+    ['b850 asus', { brands: { board: ['Asus'] } }],
+    ['x870 msi', { brands: { board: ['MSI'] } }],
+    // Le refus placé devant la pièce vise la marque qui la suit.
+    ['pas de carte mère asus', { avoidBrands: ['Asus'] }],
+    ['je veux pas de carte graphique msi', { avoidBrands: ['MSI'] }],
+    // Chaque marque de puce va à la pièce nommée juste à côté.
+    ['gpu amd cpu intel', { gpuBrand: 'amd', cpuBrand: 'intel' }],
+    ['cg amd proc intel', { gpuBrand: 'amd', cpuBrand: 'intel' }],
+    ['amd pour le gpu', { gpuBrand: 'amd' }],
+    // « 1k2 » et « 2k € » sont des prix, pas une définition.
+    ['pc a 1k2', { budget: 1200 }],
+    ['1k2 max', { budget: 1200 }],
+    ['pc 2k€', { budget: 2000 }],
+    ['2k balles', { budget: 2000 }],
+  ])('relu : %s', (text, expected) => {
+    const { prefs, missed } = parseWishes(text)
+    expect(prefs).toMatchObject(expected)
+    expect(prefs.brands?.gpu).toBeUndefined()
+    expect(prefs.resolution).toBeUndefined()
+    expect(missed).toEqual([])
+  })
+
+  test.each(['corsair 4000d', 'ddr5 6000', 'ram ddr5 6000 32go', 'ddr4 3200', 'aio 360', 'ecran 27'])(
+    'un nombre collé à une pièce ou une marque n’est pas un prix : %s',
+    (text) => {
+      const { prefs, caps } = parseWishes(text)
+      expect(prefs.budget).toBeUndefined()
+      expect(caps).toEqual({})
+    },
+  )
+
+  test('« black ops » est un jeu, pas une couleur', () => {
+    expect(parseWishes('black ops 6')).toMatchObject({ game: 'cod', understood: ['Call of Duty : Black Ops 6', 'jeux'] })
+    expect(wish('black ops').color).toBeUndefined()
+    expect(wish('pc black').color).toBe('noir')
+  })
+
   test('« peu importe la marque » efface les marques retenues', () => {
     expect(wish('peu importe la marque')).toMatchObject({ brands: {}, avoidBrands: [], gpuChip: '' })
   })

@@ -185,7 +185,7 @@ for (const p of PARTS) {
 const CPU_KEYS = new Map(PARTS.filter((p) => p.kind === 'cpu').map((p) => [p.id.slice(4), p.id]))
 
 const MODEL =
-  /\b(geforce rtx|geforce|rtx|gtx|radeon rx|radeon|rx|arc|ryzen [3579]|ryzen|core ultra [579]|core i[3579]|ultra [579]|i[3579])?[- ]?(b\d{3}|\d{3,5})[ -]?(x3d|xtx|xt|ti|super|kf|k|f|x|s)?\b/g
+  /\b(geforce rtx|geforce|rtx|gtx|radeon rx|radeon|rx|arc|ryzen [3579]|ryzen|core ultra [579]|core i[3579]|ultra [579]|i[3579])?[- ]?([abxz]\d{3}|\d{3,5})[ -]?(x3d|xtx|xt|ti|super|kf|k|f|x|s)?\b/g
 const GPU_PREFIX = /^(?:geforce|rtx|gtx|radeon|rx|arc)/
 const CPU_PREFIX = /^(?:ryzen|core|ultra|i\d)/
 const PRICED = /^\s*(?:k\b)?\s*(?:€|euros?\b|eur\b|e\b|balles?\b|boules?\b)/
@@ -193,7 +193,7 @@ const PRICED = /^\s*(?:k\b)?\s*(?:€|euros?\b|eur\b|e\b|balles?\b|boules?\b)/
 interface ModelHit {
   at: number
   end: number
-  slot: 'gpu' | 'cpu'
+  slot: 'gpu' | 'cpu' | 'board'
   chip?: { chip: string; vendor: GpuVendor }
   cpu?: { id: string; asked?: string }
   unknown?: string
@@ -206,7 +206,10 @@ function findModels(text: string): ModelHit[] {
     const suffix = m[3] === 's' ? 'super' : (m[3] ?? '')
     const at = m.index
     const end = at + m[0].length
-    const gpuSaid = GPU_PREFIX.test(prefix) || ['xt', 'xtx', 'ti', 'super'].includes(suffix) || num.startsWith('b')
+    // « B650 », « X870 » : un chipset, donc une carte mère. Seule la B580 est une carte graphique.
+    const letter = /^[a-z]/.test(num)
+    if (letter && !GPU_PREFIX.test(prefix) && !GPU_CHIPS.has(num)) return [{ at, end, slot: 'board' }]
+    const gpuSaid = GPU_PREFIX.test(prefix) || ['xt', 'xtx', 'ti', 'super'].includes(suffix) || letter
     const cpuSaid = CPU_PREFIX.test(prefix) || ['x3d', 'kf', 'k', 'f', 'x'].includes(suffix)
     // « 3600 € » est un prix, pas un Ryzen 5 3600.
     if (!gpuSaid && !cpuSaid && PRICED.test(text.slice(end))) return []
@@ -264,13 +267,17 @@ const COMPETITIVE = ['cs2', 'valorant', 'lol']
 
 const UNIT = String.raw`€|euros?\b|eur\b|e\b|balles?\b|boules?\b`
 const NUM = String.raw`\d{1,2}[ .]\d{3}(?!\d)|\d{1,5}(?:[,.]\d+)?`
-const MONEY = new RegExp(String.raw`\b(${NUM})\s*(k\b)?\s*(${UNIT})?`, 'g')
+// Rien de collé derrière : « 4000d » est un boîtier, pas 4 000 €.
+const MONEY = new RegExp(String.raw`\b(${NUM})\s*(k\b)?\s*(${UNIT})?(?![a-z\d])`, 'g')
 /** Ce qui suit un nombre qui n'est pas un prix. */
 const NOT_MONEY = /^\s*(?:go|gb|g\b|giga|to|tb|tera|hz|fps|ips|images?|i\/s|pouces?|"|''|p\b|w\b|watts?|mhz|mm|cm|%|x3d|xt|ti|super)/
 const AMOUNT = String.raw`(?:${NUM})\s*(?:k\b)?\s*(?:${UNIT})?`
 /** « entre 800 et 1000 », « 800-1000 € » : on garde le haut de la fourchette. */
 const RANGE = new RegExp(String.raw`\b(?:entre|de)\s+${AMOUNT}\s*(?:et|a|-)\s*(${AMOUNT})|\b${AMOUNT}\s*[-/]\s*(${AMOUNT})`, 'g')
 const TOTAL = /tout compris|tout inclus|au total|en tout|avec (?:l'|un |mon |le |son )?(?:ecran|setup)|ecran compris|setup compris|pc \+ ecran|setup complet/
+
+/** Mots qui, juste avant un nombre seul, en font une mesure et pas un prix. */
+const MEASURED = new RegExp(String.raw`(?:\bddr\d|\bram|memoire|\baio|ventirad|water ?cool\w*|\bmhz|${BRANDS.map((b) => b.re.source).join('|')})\s*$`)
 
 function toNumber(raw: string, k: boolean): number {
   const s = raw.trim()
@@ -336,21 +343,31 @@ export function parseWishes(input: string): Wishes {
     const word = m[0]
     const no = negated(m.index)
     const clause = clauseText(m.index)
-    const gpuWord = /cartes? graphiques?|\bcg\b|\bgpu\b|\bcarte\b|\barc\b/.test(clause)
-    const cpuWord = /processeur|\bcpu\b|\bproc\b/.test(clause)
+    // « gpu amd cpu intel » : chaque marque va à la pièce nommée le plus près, celle d'avant à égalité.
+    const start = cuts[clauseOf(m.index)]!
+    const end = m.index + word.length
+    const gap = (re: RegExp) =>
+      Math.min(
+        ...[...clause.matchAll(re)].map((w) => {
+          const at = start + w.index
+          const stop = at + w[0].length
+          return stop <= m.index ? m.index - stop : at >= end ? at - end + 0.5 : Infinity
+        }),
+      )
+    const toGpu = gap(/cartes? graphiques?|\bcg\b|\bgpu\b|\bcarte\b(?! mere)|\barc\b/g) < gap(/processeur|\bcpu\b|\bproc\b/g)
     if (/nvidia|geforce|rtx|gtx/.test(word)) vendor('gpu', no ? 'amd' : 'nvidia')
     else if (/radeon|rx/.test(word)) vendor('gpu', no ? 'nvidia' : 'amd')
     else if (word === 'ryzen') vendor('cpu', no ? 'intel' : 'amd')
     else if (/core|^i\d/.test(word)) vendor('cpu', no ? 'amd' : 'intel')
     else if (word === 'amd') {
       // « AMD » tout seul : on parle presque toujours du processeur.
-      if (gpuWord && !cpuWord) vendor('gpu', no ? 'nvidia' : 'amd')
+      if (toGpu) vendor('gpu', no ? 'nvidia' : 'amd')
       else if (!no && /(?:full|tout|que de l'|100 ?%) ?amd/.test(clause)) {
         vendor('cpu', 'amd')
         vendor('gpu', 'amd')
       } else vendor('cpu', no ? 'intel' : 'amd')
     } else if (word === 'intel') {
-      if (gpuWord && !cpuWord) vendor('gpu', no ? 'nvidia' : 'intel')
+      if (toGpu) vendor('gpu', no ? 'nvidia' : 'intel')
       else vendor('cpu', no ? 'amd' : 'intel')
     }
   }
@@ -359,21 +376,22 @@ export function parseWishes(input: string): Wishes {
 
   // Marques des autres pièces et accessoires
   const slots = SLOT_WORDS.flatMap(([slot, w]) => [...text.matchAll(new RegExp(w, 'g'))].map((m) => ({ slot, at: m.index, end: m.index + m[0].length })))
-  for (const m of models) slots.push({ slot: m.slot, at: m.at, end: m.end })
+  for (const m of models) if (!m.unknown) slots.push({ slot: m.slot, at: m.at, end: m.end })
   const brands: BrandWish = {}
   const avoid: string[] = []
   for (const { brand, re } of BRANDS) {
     for (const m of text.matchAll(re)) {
-      if (negated(m.index)) {
-        if (!avoid.includes(brand)) avoid.push(brand)
-        say(`sans ${brand}`)
-        continue
-      }
       const end = m.index + m[0].length
       const here = clauseOf(m.index)
       const near = slots
         .filter((s) => (s.end <= m.index || s.at >= end) && clauseOf(s.at) === here)
         .sort((a, b) => Math.abs(a.at - m.index) - Math.abs(b.at - m.index))[0]
+      // « pas de carte mère Asus » : le refus porte sur la pièce, donc sur la marque qui la suit.
+      if (negated(m.index) || (near && near.end <= m.index && negated(near.at))) {
+        if (!avoid.includes(brand)) avoid.push(brand)
+        say(`sans ${brand}`)
+        continue
+      }
       if (!near) {
         want(brands, 'all', brand)
         say(brand)
@@ -394,7 +412,7 @@ export function parseWishes(input: string): Wishes {
 
   // Couleur
   const white = String.raw`blanc(?:he|s|hes)?\b|\bwhite\b|\bclair\b`
-  const black = String.raw`noir(?:e|s|es)?\b|\bblack\b|\bsombre\b`
+  const black = String.raw`noir(?:e|s|es)?\b|\bblack\b(?! ops)|\bsombre\b`
   if (has(`\\b(?:${white})`) && !refuses(white)) {
     prefs.color = 'blanc'
     say('blanc')
@@ -434,8 +452,10 @@ export function parseWishes(input: string): Wishes {
   else if (games.length && !prefs.usage) prefs.usage = 'jeux'
 
   // Définition
-  if (has(String.raw`\b4k\b|\b2160p?\b|\buhd\b`)) prefs.resolution = '4k'
-  else if (has(String.raw`\b1440p?\b|\b2k\b|\bqhd\b|\b2560`)) prefs.resolution = '1440p'
+  // « 2k » est une définition, sauf dans « 1,2k », « 1k2 » ou « 2k € ».
+  const kRes = (n: number) => String.raw`(?<![\d.,])\b${n}k\b(?!\s*(?:${UNIT}))`
+  if (has(String.raw`${kRes(4)}|\b2160p?\b|\buhd\b`)) prefs.resolution = '4k'
+  else if (has(String.raw`\b1440p?\b|${kRes(2)}|\bqhd\b|\b2560`)) prefs.resolution = '1440p'
   else if (has(String.raw`\b1080p?\b|full ?hd|\bfhd\b`)) prefs.resolution = '1080p'
 
   // Images par seconde visées
@@ -539,6 +559,9 @@ export function parseWishes(input: string): Wishes {
     const bare = !k && !unit
     if (bare && NOT_MONEY.test(after)) continue
     const value = Math.min(20000, toNumber(raw!, !!k))
+    // « ddr5 6000 », « aio 360 », « écran 27 » : un nombre seul collé à une pièce ou une marque la mesure.
+    const head = free.slice(0, from)
+    if (bare && (MEASURED.test(head) || (value < 100 && /\b(?:ecran|moniteur)\s*$/.test(head)))) continue
     // « 2k » et « 4K » sans euros parlent de l'écran, pas de l'argent.
     if (k && !unit && [2, 4, 8].includes(value / 1000)) continue
     // Un nombre seul près d'un jeu, c'est des images par seconde.
