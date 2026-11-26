@@ -1,6 +1,6 @@
 import { DurableObject, type DurableObjectState } from 'cloudflare:workers'
 import { Hono } from 'hono'
-import { apiFrom, paymentsFrom, type GuardMaker } from './assemble'
+import { apiFrom, ledgerName, paymentsFrom, type GuardMaker } from './assemble'
 import { readChunks, writeChunks } from './chunkstore'
 import { createGuard, type DayCount } from './guard'
 import { securityHeaders } from './headers'
@@ -63,13 +63,15 @@ export class Etabli extends DurableObject {
 
   private async start(): Promise<void> {
     const saved = await this.storage.get(['guard:ai', 'guard:pay', 'guard:mail'])
-    const initial = await readChunks(this.storage)
+    // Un registre par mode Stripe : passer en réel ouvre un registre vierge, sans les crédits de test.
+    const name = ledgerName(process.env)
+    const initial = await readChunks(this.storage, name)
     const ledger = openLedgerOn({
       initial,
-      label: 'stockage Cloudflare',
+      label: `stockage Cloudflare (${name})`,
       write: async (text) => {
         if (text.length > WARN_AT) console.warn(`[registre] ${text.length} caractères : il approche de la limite du stockage, voir LISEZMOI.md`)
-        await writeChunks(this.storage, text)
+        await writeChunks(this.storage, text, undefined, name)
       },
     })
     // Le compteur du jour protège la facture Claude : il est mis de côté à chaque appel accepté, pour qu'un réveil de l'objet ne le remette pas à zéro.
@@ -105,7 +107,7 @@ export class Etabli extends DurableObject {
       if (!(await sameSecret(given, process.env.ADMIN_TOKEN?.trim()))) return new Response('Non autorisé.', { status: 401 })
       // En marche, la copie passe derrière les mouvements en cours ; à l'arrêt rien n'écrit, on lit le stockage tel quel.
       try {
-        const text = this.ledger ? await this.ledger.snapshot() : await readChunks(this.storage)
+        const text = this.ledger ? await this.ledger.snapshot() : await readChunks(this.storage, ledgerName(process.env))
         return new Response(text ?? '{}', { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
       } catch (error) {
         console.error('[copie]', error instanceof Error ? `${error.name}: ${error.message}` : error)

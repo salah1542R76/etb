@@ -19,6 +19,12 @@ function mailerFrom(env: Env): Mailer | undefined {
   return resendMailer({ apiKey, from: env.MAIL_FROM?.trim() || 'Établi <onboarding@resend.dev>' })
 }
 
+/**
+ * Nom du registre des crédits selon le mode Stripe. Test et réel ont chacun le leur : des crédits obtenus avec la
+ * fausse carte ne valent rien en réel. Le mode test garde le nom d'origine.
+ */
+export const ledgerName = (env: Env): 'ledger' | 'ledger-live' => (/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY?.trim() ?? '') ? 'ledger-live' : 'ledger')
+
 const number = (raw: string | undefined, fallback: number) => {
   const n = Number(raw)
   return raw?.trim() && Number.isFinite(n) && n >= 0 ? n : fallback
