@@ -184,6 +184,25 @@ export interface Prefs {
   minRam: 16 | 32 | 64
   minStorage: 500 | 1000 | 2000
   stores: Store[]
+  // shortcut: les cinq champs suivants ne passent ni dans l'adresse ni dans la sauvegarde (share.ts) ; les y ajouter s'il faut les garder après rechargement.
+  /** Marques voulues par pièce ou accessoire. `all` : sans pièce précise, un léger bonus partout. */
+  brands: BrandWish
+  /** Marques à éviter partout. */
+  avoidBrands: string[]
+  /** Puce graphique voulue, telle qu'écrite dans le catalogue (« RTX 5070 »), vide si indifférent. */
+  gpuChip: string
+  /** Écran voulu : taille, dalle, forme. */
+  screen: ScreenWish
+  /** Souris, clavier et casque sans fil de préférence. */
+  wireless: boolean
+}
+
+export type BrandWish = Partial<Record<Kind | Category | 'all', string[]>>
+export interface ScreenWish {
+  inches?: number
+  oled?: boolean
+  ultrawide?: boolean
+  curved?: boolean
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -201,6 +220,11 @@ export const DEFAULT_PREFS: Prefs = {
   minRam: 16,
   minStorage: 1000,
   stores: [...STORES],
+  brands: {},
+  avoidBrands: [],
+  gpuChip: '',
+  screen: {},
+  wireless: false,
 }
 
 export interface Line<K extends Kind = Kind> {

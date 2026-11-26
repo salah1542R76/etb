@@ -1,16 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
-import { useRemote } from '../state/remote'
+import type { Prefs } from '../core/model'
+import { slotLabel } from '../core/wishes'
+import { EXAMPLES, useRemote } from '../state/remote'
+import { useWorkspace } from '../state/workspace'
 import { Button } from './controls'
 
-/** Demander avec ses mots. Claude si le serveur l'a, sinon les mots simples. */
+/** Demandes écrites qui n'ont pas de réglage à l'écran : on les montre pour pouvoir les retirer. */
+function retained(prefs: Prefs): { label: string; clear: Partial<Prefs> }[] {
+  const out: { label: string; clear: Partial<Prefs> }[] = []
+  for (const [slot, list] of Object.entries(prefs.brands ?? {}) as [keyof Prefs['brands'], string[]][])
+    for (const brand of list)
+      out.push({ label: slot === 'all' ? brand : `${slotLabel(slot)} ${brand}`, clear: { brands: { ...prefs.brands, [slot]: list.filter((b) => b !== brand) } } })
+  for (const brand of prefs.avoidBrands ?? []) out.push({ label: `sans ${brand}`, clear: { avoidBrands: prefs.avoidBrands.filter((b) => b !== brand) } })
+  if (prefs.gpuChip) out.push({ label: prefs.gpuChip, clear: { gpuChip: '' } })
+  const { inches, oled, ultrawide, curved } = prefs.screen ?? {}
+  if (inches) out.push({ label: `écran ${inches} pouces`, clear: { screen: { ...prefs.screen, inches: undefined } } })
+  if (oled) out.push({ label: 'écran OLED', clear: { screen: { ...prefs.screen, oled: false } } })
+  if (ultrawide) out.push({ label: 'écran très large', clear: { screen: { ...prefs.screen, ultrawide: false } } })
+  if (curved) out.push({ label: 'écran incurvé', clear: { screen: { ...prefs.screen, curved: false } } })
+  if (prefs.wireless) out.push({ label: 'sans fil', clear: { wireless: false } })
+  return out
+}
+
+/** Demander avec ses mots. Claude si le serveur l'a, sinon le comprend-tout local. */
 export function Assistant({ label, example }: { label: string; example: string }) {
   const ai = useRemote((s) => s.ai)
   const busy = useRemote((s) => s.busy)
   const messages = useRemote((s) => s.messages)
   const ask = useRemote((s) => s.ask)
+  const prefs = useWorkspace((s) => s.prefs)
+  const setPrefs = useWorkspace((s) => s.setPrefs)
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
-  const last = useRef<HTMLParagraphElement>(null)
+  const last = useRef<HTMLDivElement>(null)
+  const kept = retained(prefs)
 
   useEffect(() => {
     last.current?.scrollIntoView({ block: 'nearest' })
@@ -37,10 +60,23 @@ export function Assistant({ label, example }: { label: string; example: string }
       {messages.length > 0 && (
         <div className="ask__log" aria-live="polite">
           {messages.slice(-4).map((m, i, list) => (
-            <p key={`${messages.length}-${i}`} ref={i === list.length - 1 ? last : undefined} className={`said said--${m.role}`}>
+            <div key={`${messages.length}-${i}`} ref={i === list.length - 1 ? last : undefined} className={`said said--${m.role}`}>
               <span className="visually-hidden">{m.role === 'user' ? 'Toi : ' : 'Établi : '}</span>
-              {m.text}
-            </p>
+              {m.understood?.length ? (
+                <>
+                  {m.lead && <p>{m.lead}</p>}
+                  <span className="visually-hidden">J’ai compris :</span>
+                  <ul className="ask__chips">
+                    {m.understood.map((u) => (
+                      <li key={u}>{u}</li>
+                    ))}
+                  </ul>
+                  {m.missed?.length ? <p className="ask__missed">Pas pris en compte : {m.missed.join(', ')}.</p> : null}
+                </>
+              ) : (
+                <p>{m.text}</p>
+              )}
+            </div>
           ))}
           {busy && <p className="said said--assistant said--wait">Claude réfléchit…</p>}
         </div>
@@ -66,7 +102,22 @@ export function Assistant({ label, example }: { label: string; example: string }
           {busy ? 'Un instant' : 'Demander'}
         </Button>
       </div>
-      <p className="note">{ai ? 'Claude ajuste la config pour toi.' : 'Écris simplement : couleur, marque, budget, magasins.'}</p>
+      {kept.length > 0 && (
+        <div className="ask__kept">
+          <span className="note">Retenu :</span>
+          {kept.map((w) => (
+            <button key={w.label} type="button" className="btn" onClick={() => setPrefs(w.clear)}>
+              <span className="visually-hidden">Retirer </span>
+              {w.label} ×
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="note">
+        {ai
+          ? 'Claude ajuste la config pour toi.'
+          : `Marque, modèle, jeu, budget, couleur, magasins… Par exemple « ${EXAMPLES[messages.length % EXAMPLES.length]} ».`}
+      </p>
     </form>
   )
 }

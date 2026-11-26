@@ -119,3 +119,22 @@ describe('composeGear', () => {
     expect(gear.lines.map((l) => l.category)).toEqual(['souris'])
   })
 })
+
+describe('demandes précises', () => {
+  test('une marque nommée passe devant pour sa catégorie', () => {
+    const [first] = pickGear('souris', 200, prefs({ brands: { souris: ['Razer'] } }))
+    expect(first!.item.brand).toBe('Razer')
+  })
+
+  test('une marque refusée n’est plus le premier choix', () => {
+    const [plain] = pickGear('souris', 200, prefs())
+    const [first] = pickGear('souris', 200, prefs({ avoidBrands: [plain!.item.brand] }))
+    expect(first!.item.brand).not.toBe(plain!.item.brand)
+  })
+
+  test('l’écran demandé : OLED et taille', () => {
+    const [first] = pickGear('ecran', 1300, prefs({ screen: { oled: true, inches: 32 } }))
+    expect(first!.item.facts.join()).toContain('OLED')
+    expect(first!.item.shape.inches).toBe(32)
+  })
+})

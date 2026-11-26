@@ -326,3 +326,36 @@ describe('bons choix aux budgets courants', () => {
     expect(bestOffer(part('cooler-purerock3', 'cooler'), ALL)!.store).toBe('leboncoin')
   })
 })
+
+describe('marques et modèles demandés', () => {
+  test('une marque nommée pour une pièce est prise quand elle existe', () => {
+    const build = compose(prefs({ budget: 1500, color: 'blanc', brands: { board: ['MSI'] } }))
+    expect(build.parts.board.brand).toBe('MSI')
+    expect(build.missing).toBe(0)
+  })
+
+  test('« MSI » sans pièce précise met du MSI dans la config', () => {
+    const build = compose(prefs({ budget: 1500, color: 'blanc', brands: { all: ['MSI'] } }))
+    expect(KINDS.filter((k) => build.parts[k].brand === 'MSI').length).toBeGreaterThanOrEqual(2)
+  })
+
+  test('une marque refusée disparaît', () => {
+    const build = compose(prefs({ budget: 1500, avoidBrands: ['MSI', 'Corsair'] }))
+    for (const k of KINDS) expect(['MSI', 'Corsair']).not.toContain(build.parts[k].brand)
+  })
+
+  test('la puce demandée est respectée, dans la marque demandée', () => {
+    const build = compose(prefs({ budget: 1500, color: 'blanc', gpuChip: 'RTX 5070', gpuBrand: 'nvidia', brands: { gpu: ['Zotac'] } }))
+    expect(build.parts.gpu.id).toBe('gpu-5070-zotac-w')
+  })
+
+  test('impossible dans le budget : la config reste dans le budget et le dit', () => {
+    const p = prefs({ budget: 900, gpuChip: 'RTX 5090', gpuBrand: 'nvidia' })
+    const build = compose(p)
+    expect(build.missing).toBe(0)
+    expect(unmet(build.parts, p)).toContain('RTX 5090')
+    const q = prefs({ budget: 700, brands: { gpu: ['Asus'] } })
+    const cheap = compose(q)
+    if (cheap.parts.gpu.brand !== 'Asus') expect(unmet(cheap.parts, q)).toContain('carte graphique Asus')
+  })
+})

@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { Category, Prefs, Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
-import { parseWishes } from '../core/wishes'
+import { blend, parseWishes } from '../core/wishes'
+import { usePlay } from './play'
 import { stateQuery, useWorkspace } from './workspace'
 
 export interface LiveOffer {
@@ -14,11 +15,24 @@ export interface LiveOffer {
 
 type Search = { state: 'loading' } | { state: 'done'; offers: LiveOffer[] } | { state: 'error'; message: string }
 
+export interface Said {
+  role: 'user' | 'assistant'
+  text: string
+  /** Réponse locale : ce qui a été compris, et ce qui ne peut pas être suivi. */
+  understood?: string[]
+  missed?: string[]
+  /** Pourquoi on répond sans Claude, quand il n'a pas répondu. */
+  lead?: string
+}
+
+/** Demandes que le comprend-tout local sait lire, pour donner des idées. */
+export const EXAMPLES = ['MSI blanc, RTX 5070, 1200 €', 'CS2 en 240 Hz, pas de RGB', 'boîtier Lian Li silencieux', 'Ryzen 7 9800X3D et 32 Go de RAM', 'souris Logitech sans fil à moins de 60 €', 'entre 800 et 1000 €, pas de Nvidia']
+
 interface Remote {
   /** Claude est-il branché sur le serveur ? `undefined` tant qu'on ne sait pas. */
   ai: boolean | undefined
   busy: boolean
-  messages: { role: 'user' | 'assistant'; text: string }[]
+  messages: Said[]
   searches: Record<string, Search>
   check(): Promise<void>
   ask(text: string): Promise<void>
@@ -39,18 +53,24 @@ const says = (error: unknown) => (error instanceof TypeError ? LOST : error inst
 export const searchKey = (itemId: string, stores: Store[]) => `${itemId}|${[...stores].sort().join()}`
 
 export const useRemote = create<Remote>()((set, get) => {
-  const say = (role: 'user' | 'assistant', text: string) => set((s) => ({ messages: [...s.messages, { role, text }].slice(-20) }))
+  const say = (role: Said['role'], text: string, extra: Omit<Said, 'role' | 'text'> = {}) => set((s) => ({ messages: [...s.messages, { role, text, ...extra }].slice(-20) }))
 
-  /** Sans Claude : on comprend les mots simples, et on le dit. */
+  /** Sans Claude : on comprend les phrases courantes, et on montre ce qui a été compris ou non. */
   const askLocally = (text: string, why?: string) => {
-    const { prefs, caps, understood } = parseWishes(text)
+    const { prefs, caps, understood, missed, parts, game } = parseWishes(text)
+    const workspace = useWorkspace.getState()
     if (understood.length) {
-      useWorkspace.getState().applyAdvice({ prefs, parts: [], gear: [] })
+      workspace.applyAdvice({ prefs: blend(workspace.prefs, prefs), parts, gear: [] })
       for (const [category, cap] of Object.entries(caps) as [Category, number][]) useWorkspace.getState().askFor(category, cap)
-      say('assistant', `${why ? `${why} ` : ''}J’ai compris : ${understood.join(', ')}.`)
-    } else {
-      say('assistant', `${why ? `${why} ` : ''}Je n’ai reconnu aucun réglage. Essaie par exemple « blanc, Nvidia, 1500 €, silencieux ».`)
+      if (game) usePlay.getState().pick(game)
     }
+    const lead = why ? `${why} ` : ''
+    const heard = understood.length ? `J’ai compris : ${understood.join(', ')}.` : missed.length ? 'Rien que je puisse appliquer.' : 'Je n’ai reconnu aucun réglage.'
+    const left = missed.length ? ` Pas pris en compte : ${missed.join(', ')}.` : ''
+    // Deux idées différentes à chaque fois, pour montrer l'étendue de ce qu'on peut écrire.
+    const n = get().messages.length
+    const tip = understood.length ? '' : ` Essaie par exemple « ${EXAMPLES[n % EXAMPLES.length]} » ou « ${EXAMPLES[(n + 3) % EXAMPLES.length]} ».`
+    say('assistant', `${lead}${heard}${left}${tip}`, { understood, missed, lead: why })
   }
 
   return {

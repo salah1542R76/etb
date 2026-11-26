@@ -114,3 +114,14 @@ test('régler un curseur n’ajoute pas d’entrée dans l’historique', async 
   expect(win.location.search).toContain('b=1450')
   stop()
 })
+
+test('une marque demandée pour une pièce remplace le choix manuel de cette pièce seulement', async () => {
+  const { useWorkspace } = await import('../src/state/workspace')
+  const s = () => useWorkspace.getState()
+  s().setPart('gpu-9070xt')
+  s().setPart('cpu-9800x3d')
+  s().applyAdvice({ prefs: { brands: { gpu: ['Gigabyte'] } }, parts: [], gear: [] })
+  expect(s().custom.gpu).toBeUndefined()
+  expect(s().custom.cpu).toBe('cpu-9800x3d')
+  expect(s().build.parts.gpu.brand).toBe('Gigabyte')
+})

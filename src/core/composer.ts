@@ -21,6 +21,7 @@ import {
   type Ssd,
   type Store,
 } from './model'
+import { LESSONS } from './lessons'
 import { findPart, partsOf } from './parts'
 
 /** Magasin choisi par la personne pour une pièce donnée. */
@@ -49,6 +50,10 @@ export function bestOffer(item: Item & { kind?: Kind; type?: string }, stores: S
 
 const LOOK_VALUE: Record<Kind, number> = { case: 90, gpu: 150, cooler: 45, board: 70, ram: 90, psu: 26, cpu: 0, ssd: 0 }
 const RGB_VALUE: Partial<Record<Kind, number>> = { case: 22, cooler: 22, ram: 26, gpu: 12, board: 8 }
+const BRAND_VALUE: Record<Kind, number> = { case: 70, gpu: 90, board: 60, cooler: 35, psu: 25, ram: 35, ssd: 25, cpu: 0 }
+
+/** Marques voulues pour une pièce : celles nommées pour elle, puis celles dites sans pièce. */
+const wantedBrands = (prefs: Prefs, kind: Kind) => [...(prefs.brands?.[kind] ?? []), ...(prefs.brands?.all ?? [])]
 
 function taste(p: Part, prefs: Prefs): number {
   let euros = 0
@@ -59,6 +64,8 @@ function taste(p: Part, prefs: Prefs): number {
   const rgb = RGB_VALUE[p.kind] ?? 0
   if (prefs.rgb === 'oui' && p.rgb) euros += rgb
   if (prefs.rgb === 'non' && p.rgb) euros -= rgb
+  if (wantedBrands(prefs, p.kind).includes(p.brand)) euros += BRAND_VALUE[p.kind]
+  if (prefs.avoidBrands?.includes(p.brand)) euros -= BRAND_VALUE[p.kind]
   if (prefs.quiet) {
     if (p.kind === 'cooler') euros += p.quiet * 16
     if (p.kind === 'case' && p.style === 'silence') euros += 60
@@ -186,6 +193,13 @@ interface Pools {
 }
 
 function pools(prefs: Prefs): Pools {
+  // Une marque nommée pour une pièce l'impose quand elle existe ; une marque refusée disparaît si on peut s'en passer.
+  const brand = <P extends Part>(list: Priced<P>[]): Priced<P>[] => {
+    const kind = list[0]?.p.kind
+    const named = kind ? (prefs.brands?.[kind] ?? []) : []
+    const kept = ifAny(list, (x) => !prefs.avoidBrands?.includes(x.p.brand))
+    return named.length ? ifAny(kept, (x) => named.includes(x.p.brand)) : kept
+  }
   let cases = priced('case', prefs)
   if (prefs.compact) cases = ifAny(cases, (x) => x.p.fits.length === 1)
   if (prefs.color !== 'indifferent') cases = ifAny(cases, (x) => x.p.look === prefs.color)
@@ -195,6 +209,8 @@ function pools(prefs: Prefs): Pools {
   let cpus = priced('cpu', prefs)
   if (prefs.cpuBrand !== 'indifferent') cpus = ifAny(cpus, (x) => x.p.vendor === prefs.cpuBrand)
   let gpus = priced('gpu', prefs)
+  // La puce demandée passe avant la marque, sauf si la marque choisie depuis la contredit.
+  if (prefs.gpuChip) gpus = ifAny(gpus, (x) => x.p.chip === prefs.gpuChip && (prefs.gpuBrand === 'indifferent' || x.p.vendor === prefs.gpuBrand))
   if (prefs.gpuBrand !== 'indifferent' && prefs.usage !== 'bureau') gpus = ifAny(gpus, (x) => x.p.vendor === prefs.gpuBrand)
   else if (prefs.usage !== 'bureau') gpus = ifAny(gpus, (x) => x.p.vendor !== 'integre')
   // Les sockets sans carte mère dans les magasins cochés ne servent à rien.
@@ -207,14 +223,14 @@ function pools(prefs: Prefs): Pools {
     if (apus.length && none.length) [cpus, gpus] = [apus, none]
   }
   return {
-    cpus,
-    gpus,
-    boards,
-    rams: ifAny(priced('ram', prefs), (x) => x.p.gb >= prefs.minRam),
-    ssds: ifAny(priced('ssd', prefs), (x) => x.p.gb >= prefs.minStorage),
-    psus: priced('psu', prefs),
-    cases,
-    coolers: priced('cooler', prefs),
+    cpus: brand(cpus),
+    gpus: brand(gpus),
+    boards: brand(boards),
+    rams: brand(ifAny(priced('ram', prefs), (x) => x.p.gb >= prefs.minRam)),
+    ssds: brand(ifAny(priced('ssd', prefs), (x) => x.p.gb >= prefs.minStorage)),
+    psus: brand(priced('psu', prefs)),
+    cases: brand(cases),
+    coolers: brand(priced('cooler', prefs)),
   }
 }
 
@@ -356,7 +372,7 @@ export function compose(input: Prefs, choice: StoreChoice = {}): Build {
   // Trop cher ou introuvable : on relâche les goûts, puis les marques, jamais les magasins.
   const looser: Partial<Prefs>[] = [
     { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16 },
-    { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16, cpuBrand: 'indifferent', gpuBrand: 'indifferent', wifi: false },
+    { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16, cpuBrand: 'indifferent', gpuBrand: 'indifferent', wifi: false, brands: {}, avoidBrands: [], gpuChip: '' },
   ]
   for (const patch of looser) {
     if (found.best) break
@@ -504,5 +520,13 @@ export function unmet(parts: BuildParts, prefs: Prefs): string[] {
   if (prefs.compact && parts.case.fits.length > 1) out.push('format compact')
   if (parts.ram.gb < prefs.minRam) out.push(`${prefs.minRam} Go de mémoire`)
   if (parts.ssd.gb < prefs.minStorage) out.push(prefs.minStorage === 2000 ? '2 To de stockage' : '1 To de stockage')
+  if (prefs.gpuChip && prefs.usage !== 'bureau' && parts.gpu.chip !== prefs.gpuChip) out.push(prefs.gpuChip)
+  for (const k of KINDS) {
+    const named = prefs.brands?.[k] ?? []
+    if (named.length && !named.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} ${named.join(' ou ')}`)
+    if (prefs.avoidBrands?.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} autre que ${parts[k].brand}`)
+  }
+  const anywhere = prefs.brands?.all ?? []
+  if (anywhere.length && !KINDS.some((k) => anywhere.includes(parts[k].brand))) out.push(`une pièce ${anywhere.join(' ou ')}`)
   return out
 }
