@@ -2,21 +2,24 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Établi, compose ton PC et ton setup</title>
     <meta name="description" content="Donne ton budget et tes goûts : Établi compose un PC compatible, le setup autour, et te le montre en 3D, pièce par pièce." />
-    <meta name="theme-color" content="#f8f4ea" />
+    <meta name="theme-color" content="#eef0f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16181d" />
     <script>
       // Avant le premier rendu, pour ne pas éblouir en mode sombre.
       try {
         var c = JSON.parse(localStorage.getItem('etabli.confort') || '{}')
         var d = c.theme === 'sombre' || (c.theme !== 'clair' && matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.dataset.theme = d ? 'dark' : 'light'
-        var m = document.querySelector('meta[name=theme-color]')
-        if (m) m.setAttribute('content', d ? '#16181d' : '#eef0f4')
+        // Le choix fait dans Réglages passe avant celui du système, pour les deux balises.
+        document.querySelectorAll('meta[name=theme-color]').forEach(function (m) { m.setAttribute('content', d ? '#16181d' : '#eef0f4') })
       } catch (e) {}
     </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- iOS ignore le SVG et le manifeste pour l'icône de l'écran d'accueil. -->
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
