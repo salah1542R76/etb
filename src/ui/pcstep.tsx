@@ -9,6 +9,7 @@ import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
 import { FpsPanel } from './fpspanel'
 import { PartRow } from './partrow'
+import { PartSearch } from './partsearch'
 import { Unlock } from './wallet'
 
 export function PcStep() {
@@ -69,6 +70,8 @@ export function PcStep() {
           Revenir à la proposition d’Établi
         </Button>
       )}
+
+      <PartSearch first="pc" />
 
       {prefs.usage !== 'bureau' && <FpsPanel />}
 

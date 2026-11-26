@@ -9,6 +9,7 @@ import { useReveal } from '../state/access'
 import { useWorkspace } from '../state/workspace'
 import { Assistant } from './assistant'
 import { Button, Meter, Money, Price, StoreName, StorePick, Toggle } from './controls'
+import { PartSearch } from './partsearch'
 import { LockedRow, Unlock } from './wallet'
 
 const MAX_CAP: Record<Category, number> = { ecran: 1400, clavier: 250, souris: 200, tapis: 80, casque: 300, micro: 300, webcam: 200, enceintes: 350, bureau: 600, chaise: 600, bras: 120, lampe: 150 }
@@ -61,6 +62,8 @@ export function SetupStep() {
           ))}
         </ul>
       )}
+
+      <PartSearch first="setup" />
 
       <Assistant label="Changer quelque chose" example="Une souris sans fil à moins de 60 €" />
 

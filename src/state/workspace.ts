@@ -179,7 +179,9 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     },
     setGear: (id) => {
       const item = findGear(id)
-      if (item) change({ gearCustom: { ...get().gearCustom, [item.category]: id } })
+      const { categories, gearCustom } = get()
+      // Un article trouvé par la recherche peut venir d'une catégorie pas encore cochée.
+      if (item) change({ gearCustom: { ...gearCustom, [item.category]: id }, categories: categories.includes(item.category) ? categories : [...categories, item.category] })
     },
     toggleCategory: (category) => {
       const { categories, gearCustom, caps } = get()
