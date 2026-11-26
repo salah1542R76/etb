@@ -9,6 +9,7 @@ import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
 import { FpsPanel } from './fpspanel'
 import { PartRow } from './partrow'
+import { PartSearch } from './partsearch'
 import { Unlock } from './wallet'
 
 export function PcStep() {
@@ -41,6 +42,9 @@ export function PcStep() {
           </p>
         )}
       </header>
+
+      {/* En haut : sur téléphone, les résultats restent visibles au-dessus du clavier. */}
+      <PartSearch first="pc" />
 
       {build.missing > 0 && (
         <div className="alert" role="status">

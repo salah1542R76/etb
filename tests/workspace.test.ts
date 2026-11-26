@@ -125,3 +125,16 @@ test('une marque demandée pour une pièce remplace le choix manuel de cette pi�
   expect(s().custom.cpu).toBe('cpu-9800x3d')
   expect(s().build.parts.gpu.brand).toBe('Gigabyte')
 })
+
+test('un accessoire trouvé par la recherche coche sa catégorie et s’annule', async () => {
+  const { useWorkspace } = await import('../src/state/workspace')
+  const s = () => useWorkspace.getState()
+  const before = s().categories
+  if (before.includes('lampe')) s().toggleCategory('lampe')
+  const lamp = (await import('../src/core/gear')).gearOf('lampe')[0]!
+  s().setGear(lamp.id)
+  expect(s().categories).toContain('lampe')
+  expect(s().gear.lines.find((l) => l.category === 'lampe')?.item.id).toBe(lamp.id)
+  s().undo()
+  expect(s().categories).not.toContain('lampe')
+})
