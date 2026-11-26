@@ -78,7 +78,7 @@ Avant de lancer, fais le compte des frais : Stripe prend 1,5 % + 0,25 € sur un
 Fais d’abord tout en **mode test** : l’interrupteur « Mode test » en haut du tableau de bord Stripe. Aucun vrai argent ne bouge.
 
 1. Sur https://dashboard.stripe.com, ouvre Développeurs, puis Clés API. Copie la **clé secrète** (`sk_test_…`, bouton Révéler). Pas la clé publiable `pk_…` : le serveur la refuse. Une clé restreinte `rk_test_…` marche aussi, avec le droit d’écriture sur « Checkout Sessions ».
-2. Dans `.env` (copié de `.env.example`) : `STRIPE_SECRET_KEY=sk_test_…`. Relance `npm run dev`. Le bouton des crédits apparaît en haut à droite, le panneau annonce « Mode test ».
+2. Dans `.env` (copié de `.env.example`) : `STRIPE_SECRET_KEY=sk_test_…`. Relance `npm run dev`. Le bouton des crédits apparaît en haut à droite. Le site n’affiche rien de particulier en mode test : pour savoir dans quel mode il est, ouvre `/api/wallet` (`"payments":"test"` ou `"live"`).
 3. Ouvre le panneau, choisis un paquet, paie avec la carte `4242 4242 4242 4242`, une date à venir et un code au choix. Tu reviens sur le site avec les crédits ajoutés.
 4. Facultatif en local, mais c’est le filet de sécurité si la personne ferme l’onglet avant de revenir : installe la [Stripe CLI](https://docs.stripe.com/stripe-cli), lance `stripe listen --forward-to localhost:8787/api/stripe/webhook`, copie le `whsec_…` qu’elle affiche dans `.env` sous `STRIPE_WEBHOOK_SECRET=`, relance.
 

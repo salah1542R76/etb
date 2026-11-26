@@ -100,7 +100,6 @@ function Account() {
 /** Solde, paquets à acheter et code de récupération. */
 export function CreditsPanel() {
   const credits = useWallet((s) => s.credits)
-  const mode = useWallet((s) => s.mode)
   const busy = useWallet((s) => s.busy)
   const note = useWallet((s) => s.note)
   const code = useWallet((s) => s.code)
@@ -171,7 +170,6 @@ export function CreditsPanel() {
         <p className="note">{admin ? 'Accès admin pour tester.' : 'crédits.'} Un setup complet en coûte 1 000, le PC seul 500.</p>
       </div>
       <Account />
-      {mode === 'test' && <p className="note">Mode test : aucun vrai paiement. Carte 4242 4242 4242 4242, une date à venir, un code au choix.</p>}
       <ul className="packs" aria-label="Acheter des crédits">
         {PACKS.map((p) => (
           <li key={p.id}>
