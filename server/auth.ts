@@ -38,6 +38,24 @@ const EMAIL = z
 const StartBody = z.object({ email: EMAIL })
 const VerifyBody = z.object({ email: EMAIL, code: z.string().trim().regex(/^\d{6}$/) })
 
+/**
+ * Fautes de frappe courantes dans le domaine. Sans ce filet, l'e-mail rebondit, le service d'envoi bloque ensuite
+ * l'adresse sans le dire, et la personne attend un code qui n'arrivera jamais.
+ */
+const TYPOS: Record<string, string> = { gamil: 'gmail', gmial: 'gmail', gmai: 'gmail', gmal: 'gmail', gmaill: 'gmail', gnail: 'gmail', hotmial: 'hotmail', hotmai: 'hotmail', outlok: 'outlook', outloo: 'outlook', yaho: 'yahoo', yahooo: 'yahoo', iclould: 'icloud', icoud: 'icloud' }
+
+/** L'adresse qu'on voulait sans doute écrire, ou `undefined` si rien ne cloche. */
+function intended(email: string): string | undefined {
+  const [user, domain = ''] = email.split('@')
+  const [name = '', ...rest] = domain.split('.')
+  let end = rest.join('.')
+  const fixed = TYPOS[name] ?? name
+  // « .con » n'existe pas ; Gmail n'a que « .com ».
+  if (end === 'con' || (fixed === 'gmail' && end === 'co')) end = 'com'
+  const better = `${user}@${fixed}.${end}`
+  return better === email ? undefined : better
+}
+
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 // Web Crypto : la même chose sur Node et sur Cloudflare.
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -63,6 +81,8 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
     const body = StartBody.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return c.json({ error: 'Écris une adresse e-mail valable.' }, 400)
     const { email } = body.data
+    const meant = intended(email)
+    if (meant) return c.json({ error: `L’adresse semble mal écrite. Voulais-tu dire ${meant} ? Corrige-la puis recommence.` }, 400)
     const t = now()
     forget()
     const previous = pending.get(email)

@@ -226,6 +226,25 @@ describe('accès admin', () => {
   })
 })
 
+describe('fautes de frappe dans l’adresse', () => {
+  test('un domaine mal tapé est refusé avec la bonne adresse proposée, sans envoyer d’e-mail', async () => {
+    const ctx = setup()
+    for (const [typed, meant] of [['moi@gamil.com', 'moi@gmail.com'], ['Moi@Gmial.com', 'moi@gmail.com'], ['moi@gmail.con', 'moi@gmail.com'], ['moi@hotmial.fr', 'moi@hotmail.fr'], ['moi@outlok.com', 'moi@outlook.com']]) {
+      const res = await post(ctx.app, '/api/auth/start', { email: typed })
+      expect(res.status, typed).toBe(400)
+      expect(((await res.json()) as { error: string }).error, typed).toContain(meant!)
+    }
+    expect(ctx.sent).toHaveLength(0)
+  })
+
+  test('les vraies adresses courantes et les domaines personnels passent', async () => {
+    const ctx = setup({ mailGuard: guard(50) })
+    const real = ['a@gmail.com', 'b@hotmail.fr', 'c@outlook.com', 'd@yahoo.fr', 'e@icloud.com', 'f@etbpc.fr', 'g@live.fr', 'h@orange.fr']
+    for (const email of real) expect((await post(ctx.app, '/api/auth/start', { email })).status, email).toBe(200)
+    expect(ctx.sent).toHaveLength(real.length)
+  })
+})
+
 describe('défauts trouvés en relecture', () => {
   test('une adresse avec un nom affiché ou des chevrons est refusée', async () => {
     const ctx = setup()
