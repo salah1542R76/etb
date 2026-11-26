@@ -98,7 +98,7 @@ describe('phrases de la vraie vie', () => {
     ['gigabyte aorus', { prefs: { brands: { all: ['Gigabyte'] } } }],
     ['carte mère asus tuf', { prefs: { brands: { board: ['Asus'] } } }],
     ['une carte-mere MSI avec un boitier NZXT', { prefs: { brands: { board: ['MSI'], case: ['NZXT'] } } }],
-    // Plus d'alimentation be quiet! au catalogue : on le dit au lieu de promettre.
+    // be quiet! est au catalogue (Pure Power 13 M) ; Noctua ne fait pas d'alimentation : on le dit au lieu de promettre.
     ['alim be quiet', { prefs: { brands: { psu: ['be quiet!'] } } }],
     ['alim noctua', { prefs: {}, missed: ['alimentation Noctua (pas au catalogue)'] }],
     ['ventirad noctua', { prefs: { brands: { cooler: ['Noctua'] } } }],
