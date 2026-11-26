@@ -99,7 +99,8 @@ describe('phrases de la vraie vie', () => {
     ['carte mère asus tuf', { prefs: { brands: { board: ['Asus'] } } }],
     ['une carte-mere MSI avec un boitier NZXT', { prefs: { brands: { board: ['MSI'], case: ['NZXT'] } } }],
     // Plus d'alimentation be quiet! au catalogue : on le dit au lieu de promettre.
-    ['alim be quiet', { prefs: {}, missed: ['alimentation be quiet! (pas au catalogue)'] }],
+    ['alim be quiet', { prefs: { brands: { psu: ['be quiet!'] } } }],
+    ['alim noctua', { prefs: {}, missed: ['alimentation Noctua (pas au catalogue)'] }],
     ['ventirad noctua', { prefs: { brands: { cooler: ['Noctua'] } } }],
     ['ram g.skill 32 go', { prefs: { brands: { ram: ['G.Skill'] }, minRam: 32 } }],
     ['ssd samsung 2 to', { prefs: { brands: { ssd: ['Samsung'] }, minStorage: 2000 } }],

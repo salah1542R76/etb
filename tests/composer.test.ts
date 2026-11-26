@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { alternatives, bestOffer, colorGaps, compose, customise, pin, swap, unmet } from '../src/core/composer'
 import { issues } from '../src/core/compat'
 import { DEFAULT_PREFS, KINDS, STORES, type Prefs, type Resolution, type Store } from '../src/core/model'
-import { PARTS, part } from '../src/core/parts'
+import { PARTS, part, partsOf } from '../src/core/parts'
 
 const prefs = (over: Partial<Prefs> = {}): Prefs => ({ ...DEFAULT_PREFS, ...over })
 
@@ -324,6 +324,69 @@ describe('bons choix aux budgets courants', () => {
   test('un refroidissement liquide se prend neuf tant qu’un magasin de neuf est coché', () => {
     expect(bestOffer(part('cooler-a13-360', 'cooler'), ALL)!.store).not.toBe('leboncoin')
     expect(bestOffer(part('cooler-purerock3', 'cooler'), ALL)!.store).toBe('leboncoin')
+  })
+})
+
+describe('gros budgets pour jouer', () => {
+  const ALL: Store[] = [...STORES]
+  const NEW: Store[] = ['amazon']
+  const x3d = (id: string) => id.endsWith('x3d') || id.endsWith('x3d2')
+
+  test('5000 € tous magasins, en 1440p et en 4K : au moins 90 % du budget sert', () => {
+    for (const resolution of ['1440p', '4k'] as const) {
+      const build = compose(prefs({ budget: 5000, resolution, stores: ALL }))
+      expect(build.total, resolution).toBeGreaterThanOrEqual(4500)
+      expect(build.total, resolution).toBeLessThanOrEqual(5000)
+    }
+  })
+
+  // Plafond réel : la RTX 5090 neuve coûte 7899,90 € (Cowcotland, 21/11/2026). Sous 5000 €, rien de plus fort qu'une RTX 5080 ne se vend neuf :
+  // le reste du budget part en confort (4 To, carte mère, alimentation), sans jamais retirer d'images.
+  test('5000 € sur Amazon seul : la carte la plus forte qui tient, un X3D, et le surplus en confort', () => {
+    for (const resolution of ['1080p', '1440p', '4k'] as const) {
+      const build = compose(prefs({ budget: 5000, resolution, stores: NEW }))
+      const gpuLine = build.lines.find((l) => l.part.kind === 'gpu')!
+      const rest = build.total - gpuLine.price
+      for (const g of partsOf('gpu')) {
+        const offer = bestOffer(g, NEW)
+        if (offer && g.game > build.parts.gpu.game) expect(offer.price, `${resolution} ${g.id}`).toBeGreaterThan(5000 - rest)
+      }
+      expect(x3d(build.parts.cpu.id), `${resolution} ${build.parts.cpu.id}`).toBe(true)
+      expect(build.parts.ssd.gb, resolution).toBeGreaterThanOrEqual(4000)
+      expect(build.total, resolution).toBeGreaterThan(3500)
+    }
+  })
+
+  // Sous 1600 €, la DDR5 (300 € les 16 Go neufs) prendrait un cran de carte graphique : un X3D y ferait perdre des images.
+  test('un X3D dès 1600 € tous magasins et 2000 € sur Amazon, en 1080p et 1440p', () => {
+    for (const resolution of ['1080p', '1440p'] as const) {
+      for (const budget of [1600, 2000, 2500, 3000, 4000, 5000]) expect(x3d(compose(prefs({ budget, resolution, stores: ALL })).parts.cpu.id), `tous ${resolution} ${budget}`).toBe(true)
+      for (const budget of [2000, 2500, 3000, 4000, 5000]) expect(x3d(compose(prefs({ budget, resolution, stores: NEW })).parts.cpu.id), `amazon ${resolution} ${budget}`).toBe(true)
+    }
+  })
+
+  test('pour jouer, pas de Ryzen 9 à 3000 € : huit cœurs X3D suffisent, l’argent va à la carte graphique', () => {
+    for (const stores of [ALL, NEW])
+      for (const resolution of ['1080p', '1440p', '4k'] as const)
+        for (const budget of [2000, 2500, 3000]) {
+          const { cpu } = compose(prefs({ budget, resolution, stores })).parts
+          expect(cpu.name, `${stores} ${resolution} ${budget}`).not.toMatch(/Ryzen 9/)
+        }
+  })
+
+  test('le stream prend seize cœurs X3D dès 3000 €', () => {
+    for (const stores of [ALL, NEW]) {
+      const { cpu } = compose(prefs({ budget: 3000, usage: 'stream', stores })).parts
+      expect(cpu.cores, `${stores}`).toBe(16)
+      expect(x3d(cpu.id), `${stores}`).toBe(true)
+    }
+  })
+
+  test('jamais un quatre cœurs pour jouer', () => {
+    for (const stores of [ALL, NEW])
+      for (const usage of ['jeux', 'esport', 'stream'] as const)
+        for (const budget of [600, 800, 1000, 1300, 1600])
+          expect(compose(prefs({ budget, usage, stores })).parts.cpu.cores, `${stores} ${usage} ${budget}`).toBeGreaterThanOrEqual(6)
   })
 })
 

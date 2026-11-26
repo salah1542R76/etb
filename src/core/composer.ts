@@ -97,20 +97,24 @@ const useful = (cpu: Cpu, gpu: Gpu, limit: number) => {
 
 function power(cpu: Cpu, gpu: Gpu, ram: Pick<Ram, 'gb'>, prefs: Prefs): number {
   const ramBoost = (by16: number, by32: number, by64: number) => (ram.gb >= 64 ? by64 : ram.gb >= 32 ? by32 : by16)
+  // Quatre cœurs saccadent dans les jeux récents : la moyenne tient, pas les images les plus lentes.
+  const few = cpu.cores < 6 ? 0.9 : 1
+  // Le cache 3D aide surtout les images les plus lentes, que la moyenne de l'indice montre mal : léger bonus estimé, pour départager.
+  const cache = cpu.name.includes('X3D') ? 1.02 : 1
   switch (prefs.usage) {
     case 'jeux': {
       const share = GPU_SHARE[prefs.resolution]
       const vram = prefs.resolution === '1080p' || gpu.vram >= 12 || gpu.vram === 0 ? 1 : prefs.resolution === '4k' ? 0.88 : 0.95
       // 64 Go ne rendent pas plus d'images que 32 Go : on ne les paie pas pour jouer.
-      return useful(cpu, gpu, BALANCE[prefs.resolution]) ** share * cpu.game ** (1 - share) * vram * ramBoost(1, 1.04, 1.04)
+      return useful(cpu, gpu, BALANCE[prefs.resolution]) ** share * cpu.game ** (1 - share) * vram * ramBoost(1, 1.04, 1.04) * few * cache
     }
     case 'esport': {
       // Les jeux compétitifs tournent à des centaines d'images par seconde : c'est le processeur qui limite.
-      return useful(cpu, gpu, BALANCE.esport) ** 0.42 * cpu.game ** 0.58 * ramBoost(1, 1.04, 1.04)
+      return useful(cpu, gpu, BALANCE.esport) ** 0.42 * cpu.game ** 0.58 * ramBoost(1, 1.04, 1.04) * few * cache
     }
     case 'stream': {
       const encoder = gpu.vendor === 'nvidia' ? 1.04 : 1
-      return useful(cpu, gpu, BALANCE[prefs.resolution]) ** 0.55 * cpu.game ** 0.22 * cpu.work ** 0.23 * encoder * ramBoost(0.97, 1.05, 1.06)
+      return useful(cpu, gpu, BALANCE[prefs.resolution]) ** 0.55 * cpu.game ** 0.22 * cpu.work ** 0.23 * encoder * ramBoost(0.97, 1.05, 1.06) * few
     }
     // Montage, rendu et IA saturent 16 Go : avec une mémoire hors de prix, il faut que 32 Go pèsent vraiment.
     case 'creation':
@@ -310,7 +314,7 @@ function comfort(p: Part, prefs: Prefs): number {
   const own = taste(p, prefs)
   switch (p.kind) {
     case 'ssd':
-      return own + (p.gb >= 2000 ? 230 : p.gb >= 1000 ? 150 : 0) + p.gen * 6
+      return own + (p.gb >= 4000 ? 300 : p.gb >= 2000 ? 230 : p.gb >= 1000 ? 150 : 0) + p.gen * 6
     case 'board':
       return own + p.tier * 14 + (p.wifi ? 30 : 0)
     case 'cooler':
@@ -321,6 +325,9 @@ function comfort(p: Part, prefs: Prefs): number {
       return own + p.fans * 7 + (p.style === 'silence' && prefs.quiet ? 20 : 0)
     case 'ram':
       return own + p.mhz / 120
+    // Des cœurs en plus servent à tout ce qui tourne à côté du jeu ; jamais au prix d'images en moins (vérifié plus bas).
+    case 'cpu':
+      return own + p.work * 1.5
     default:
       return own
   }
@@ -330,23 +337,44 @@ function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: numb
   let current = parts
   const price = (p: Part) => bestOffer(p, prefs.stores)?.price ?? Infinity
   const total = (b: BuildParts) => KINDS.reduce((n, k) => n + price(b[k]), 0)
+  /** Un processeur plus gourmand peut demander une alimentation ou un refroidissement plus forts : on les ajoute au prix. */
+  const fix = (b: BuildParts): BuildParts | undefined => {
+    let out = b
+    const watts = neededWatts(out.cpu, out.gpu)
+    if (out.psu.watts < watts) {
+      const psu = cheapest(pool.psus.filter((x) => x.p.watts >= watts))
+      if (!psu) return undefined
+      out = { ...out, psu: psu.p }
+    }
+    // Le ventirad fourni n'existe pas avec un processeur AliExpress, vendu sans boîte.
+    if (!cools(out.cpu, out.cooler) || (out.cooler.type === 'fourni' && bestOffer(out.cpu, prefs.stores)?.store === 'aliexpress')) {
+      const { cpu, case: box } = out
+      const cool = cheapest(pool.coolers.filter((c) => c.p.type !== 'fourni' && cools(cpu, c.p) && (c.p.rad ? c.p.rad <= box.radMax : c.p.height <= box.coolerMax)))
+      if (!cool) return undefined
+      out = { ...out, cooler: cool.p }
+    }
+    return sound(out, prefs, {}) ? out : undefined
+  }
   for (let round = 0; round < 12; round++) {
     const spent = total(current)
+    // Plus l'argent dort, plus une amélioration modeste se justifie : un gros budget doit servir, sans rien retirer à la puissance.
+    const bar = prefs.usage === 'bureau' ? 0.42 : 0.42 * Math.min(1, 500 / Math.max(limit - spent, 1))
     let pick: { next: BuildParts; ratio: number } | undefined
     const tryPart = <K extends Kind>(kind: K, list: Priced<PartOf<K>>[]) => {
       const now = current[kind]
       for (const x of list) {
         if (x.p.id === now.id) continue
-        const delta = x.price - price(now)
-        const gain = comfort(x.p, prefs) - comfort(now, prefs)
-        if (gain <= 0 || delta <= 0.01 || spent + delta > limit) continue
-        const ratio = gain / delta
-        if (ratio < 0.42 || (pick && ratio <= pick.ratio)) continue
-        const next = { ...current, [kind]: x.p } as BuildParts
-        if (power(next.cpu, next.gpu, next.ram, prefs) < power(current.cpu, current.gpu, current.ram, prefs)) continue
         const p: Part = x.p
         if (p.kind === 'cooler' && p.type === 'fourni') continue
-        if (issues(next).length === 0) pick = { next, ratio }
+        const next = fix({ ...current, [kind]: x.p } as BuildParts)
+        if (!next) continue
+        const delta = total(next) - spent
+        const gain = KINDS.reduce((n, k) => n + comfort(next[k], prefs) - comfort(current[k], prefs), 0)
+        if (gain <= 0 || delta <= 0.01 || spent + delta > limit) continue
+        const ratio = gain / delta
+        if (ratio < bar || (pick && ratio <= pick.ratio)) continue
+        if (power(next.cpu, next.gpu, next.ram, prefs) < power(current.cpu, current.gpu, current.ram, prefs)) continue
+        pick = { next, ratio }
       }
     }
     // Au bureau, rien d'autre ne se sent : au plus 1 To de stockage, le reste du budget reste dans la poche.
@@ -358,6 +386,7 @@ function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: numb
       tryPart('psu', pool.psus)
       tryPart('case', pool.cases)
       tryPart('ram', pool.rams)
+      tryPart('cpu', pool.cpus)
     }
     if (!pick) break
     current = pick.next

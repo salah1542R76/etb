@@ -93,6 +93,8 @@ export const GEAR: Gear[] = [
   ecran('pg27ucwm', 'Asus', 'ROG Swift PG27UCWM', 96, { neuf: 1050.89 }, { facts: ['27 pouces', '4K', 'OLED'], why: 'Le 4K OLED en format raisonnable.', shape: { res: '4k', inches: 27 } }),
   ecran('271qp', 'MSI', 'MAG 271QP QD-OLED X28', 88, { neuf: 399.9 }, { facts: ['27 pouces', 'QD-OLED', '1440p', '280 images par seconde'], why: 'Le plus bel écran rapide à ce prix.', shape: { res: '1440p', inches: 27 } }),
   ecran('g91sd', 'Samsung', 'Odyssey G9 G91SD', 92, { neuf: 699.99 }, { facts: ['49 pouces', 'OLED', 'deux écrans en un'], why: 'Toute la largeur du bureau, en OLED.', shape: { res: '1440p', inches: 49, ultrawide: true, curved: true } }),
+  // 899,99 € chez TopAchat, relevé non daté.
+  ecran('322urx', 'MSI', 'MPG 322URX QD-OLED', 95, { neufEstime: 900 }, { facts: ['32 pouces', '4K', 'QD-OLED', '240 images par seconde'], why: 'Le grand 4K OLED rapide, moins cher que les ROG.', shape: { res: '4k', inches: 32 } }),
   ecran('pg32', 'Asus', 'ROG Swift PG32UCDM3', 97, { neuf: 1208.99 }, { facts: ['32 pouces', '4K', 'OLED'], why: 'Le plus bel écran de la sélection.', shape: { res: '4k', inches: 32 } }),
 
   // Claviers

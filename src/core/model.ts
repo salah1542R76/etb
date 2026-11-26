@@ -81,7 +81,7 @@ export interface Ram extends Item {
 
 export interface Ssd extends Item {
   kind: 'ssd'
-  gb: 500 | 1000 | 2000
+  gb: 500 | 1000 | 2000 | 4000
   gen: 3 | 4 | 5
 }
 
