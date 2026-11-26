@@ -177,7 +177,7 @@ export function Shell() {
           >
             <Glyph name={sound ? 'sound' : 'mute'} />
           </button>
-          <button type="button" className="icon" aria-label={dark ? 'Passer en clair' : 'Passer en sombre'} title={dark ? 'Passer en clair' : 'Passer en sombre'} data-sound={dark ? 'on' : 'off'} onClick={() => set({ theme: dark ? 'clair' : 'sombre' })}>
+          <button type="button" className="icon icon--theme" aria-label={dark ? 'Passer en clair' : 'Passer en sombre'} title={dark ? 'Passer en clair' : 'Passer en sombre'} data-sound={dark ? 'on' : 'off'} onClick={() => set({ theme: dark ? 'clair' : 'sombre' })}>
             <Glyph name={dark ? 'sun' : 'moon'} />
           </button>
           <button type="button" className="icon" aria-label="Réglages" title="Réglages" aria-haspopup="dialog" aria-expanded={settings} data-settings onClick={() => (useWallet.getState().open(false), setSettings(!settings))}>

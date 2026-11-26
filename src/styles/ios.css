@@ -330,27 +330,40 @@ select option { background: var(--color-paper); color: var(--color-ink); }
   .icon { width: 44px; height: 44px; }
   .btn, select { min-height: 44px; }
   .seg label { min-height: 44px; }
+  /* Sous 16 px, l'iPhone zoome toute la page dès qu'on touche un champ. */
+  .shell :is(input, select, textarea) { font-size: max(16px, 1em); }
 }
 @media (max-width: 64rem) and (min-width: 48.01rem) {
   .dock { grid-auto-columns: 64px; left: auto; right: var(--space-md); transform: none; }
   .dock__pill { width: 64px; }
 }
 @media (max-width: 48rem) {
-  .top { inset-inline: var(--space-sm); flex-wrap: wrap; row-gap: var(--space-xs); }
-  .mark { padding-inline: var(--space-sm) var(--space-2xs); }
+  /* Téléphone : barre d'onglets collée en bas, tiroir posé juste au-dessus, rien ne passe sous l'un ou l'autre. */
+  .shell { --top-h: calc(max(var(--space-sm), env(safe-area-inset-top)) + 52px); --dock-h: calc(56px + var(--space-2xs) + max(var(--space-2xs), env(safe-area-inset-bottom))); }
+  .top { inset: max(var(--space-sm), env(safe-area-inset-top)) var(--space-sm) auto; flex-wrap: wrap; row-gap: var(--space-xs); }
+  /* Le nom rétrécit (le total se coupe) plutôt que de pousser les boutons sur une deuxième ligne. */
+  .top > .bar:first-child { flex: 1 1 0; min-width: 0; max-width: max-content; }
+  .mark { display: block; overflow: hidden; padding-inline: var(--space-sm) var(--space-2xs); white-space: nowrap; text-overflow: ellipsis; }
   .scene-tools { order: 3; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .shell:not([data-step='3d']) .scene-tools, .icon--sound { display: none; }
-  .panel, .panel--fit { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: var(--sheet, 56dvh); max-height: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+  /* Le thème est dans Réglages ; la pièce des crédits ouvre le même panneau que « Se connecter ». */
+  .shell:not([data-step='3d']) .scene-tools, .icon--sound, .icon--theme, .icon.icon--login { display: none; }
+  .panel, .panel--fit { top: auto; left: 0; right: 0; bottom: var(--dock-h); width: 100%; height: var(--sheet, 56dvh); max-height: calc(100dvh - var(--dock-h) - var(--top-h) - var(--space-xs)); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
   .panel--fit { height: min(var(--sheet, 46dvh), 60dvh); }
-  .panel__scroll, .panel--fit .panel__scroll { scroll-padding-bottom: 92px; height: calc(100% - 28px); max-height: none; padding-bottom: 92px; }
+  .panel__scroll, .panel--fit .panel__scroll { scroll-padding-bottom: 96px; height: calc(100% - 28px); max-height: none; padding-bottom: var(--space-md); }
   .step, .sheet { padding: var(--space-2xs) var(--space-md) var(--space-lg); }
   .presets { margin-inline: calc(var(--space-md) * -1); padding-inline: var(--space-md); scroll-padding: var(--space-md); }
   .step__foot { bottom: 0; margin: 0 calc(var(--space-md) * -1); padding: var(--space-xl) var(--space-md) var(--space-xs); }
   .grab { display: grid; place-items: center; width: 100%; height: 28px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
   .grab::before { content: ''; width: 40px; height: 5px; border-radius: var(--radius-pill); background: var(--press); }
-  .dock { left: 50%; right: auto; transform: translateX(-50%); grid-auto-columns: minmax(58px, 18vw); bottom: max(var(--space-sm), env(safe-area-inset-bottom)); }
-  .dock__pill { width: max(58px, 18vw); }
-  .toast { bottom: auto; top: 120px; }
+  .dock { left: 0; right: 0; bottom: 0; transform: none; grid-auto-columns: 1fr; padding: var(--space-2xs) var(--space-2xs) max(var(--space-2xs), env(safe-area-inset-bottom)); border-radius: 0; }
+  /* Cinq étapes (STEPS) qui se partagent la largeur. */
+  .dock__pill { bottom: max(var(--space-2xs), env(safe-area-inset-bottom)); width: calc((100% - var(--space-2xs) * 2) / 5); }
+  .pop { top: calc(var(--top-h) + var(--space-xs)); left: var(--space-sm); right: var(--space-sm); width: auto; max-height: calc(100dvh - var(--top-h) - var(--dock-h) - var(--space-md)); transform-origin: top center; }
+  .toast { bottom: auto; top: calc(var(--top-h) + var(--space-xs)); max-width: calc(100% - var(--space-md) * 2); white-space: normal; text-align: center; }
+}
+/* Petits téléphones : le total (repris dans l'étape Achat) laisse sa place au nom. */
+@media (max-width: 22.5rem) {
+  .mark span { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass, .tag { background: var(--color-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }

@@ -22,7 +22,7 @@ export function CreditsButton() {
   return (
     <>
       {login && !email && (
-        <button type="button" className="icon icon--credits" aria-haspopup="dialog" aria-expanded={panel} data-wallet data-sound="open" onClick={() => open(!panel)}>
+        <button type="button" className="icon icon--credits icon--login" aria-haspopup="dialog" aria-expanded={panel} data-wallet data-sound="open" onClick={() => open(!panel)}>
           Se connecter
         </button>
       )}
