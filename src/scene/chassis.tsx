@@ -60,10 +60,11 @@ export function Chassis({ box, plan, open, exploded }: { box: Case; plan: TowerP
         Array.from({ length: Math.min(3, frontFans) }, (_, i) => (
           <Fan key={i} white={white} rgb={box.rgb} position={[-0.1, shroud + 0.18, -0.95 + i * 1.2]} rotation={[Math.PI / 2, 0, 0]} />
         ))}
-      {box.fans > 0 && <Fan white={white} rgb={box.rgb} position={[-0.12, plan.cpu[1] - 0.02, back + 0.22]} />}
+      {/* Décalé vers la vitre : il ne touche pas le capot des prises de la carte mère. */}
+      {plan.rearFan && <Fan white={white} rgb={box.rgb} position={[-0.38, plan.cpu[1] - 0.02, back + 0.22]} />}
 
       <Front box={box} plan={plan} white={white} />
-      <SidePane W={W} H={H} D={D} white={white} panoramic={panoramic} open={open} exploded={exploded} />
+      <SidePane W={W} H={H} D={D} white={white} panoramic={panoramic} open={open || exploded} />
 
       {/* Bouton et prises */}
       <mesh geometry={cylinder(0.075, 0.075, 0.03, 32)} position={[W / 2 - 0.34, H + 0.005, front - 0.26]} material={aluminium} />
@@ -94,7 +95,7 @@ function Rear({ plan, white }: { plan: TowerPlan; white: boolean }) {
       {/* Montants, traverses, grille du ventilateur */}
       <mesh geometry={roundedBox(0.16, H - 0.1, T, 0.02)} position={[-W / 2 + 0.1, H / 2, z]} material={steel(white)} castShadow />
       <mesh geometry={roundedBox(W - 0.2, 0.24, T, 0.02)} position={[0, H - 0.2, z]} material={steel(white)} />
-      <mesh geometry={plane(1.28, 1.28)} rotation={[0, Math.PI, 0]} position={[-0.12, cpu[1] - 0.02, z - 0.02]} material={perforated(white, meshTexture(), [13, 13])} />
+      <mesh geometry={plane(1.28, 1.28)} rotation={[0, Math.PI, 0]} position={[-0.38, cpu[1] - 0.02, z - 0.02]} material={perforated(white, meshTexture(), [13, 13])} />
       <mesh geometry={roundedBox(0.34, board.top - shroud - 0.2, T, 0.02)} position={[W / 2 - 0.2, (board.top + shroud) / 2, z]} material={steel(white)} />
       {Array.from({ length: slots }, (_, i) => (
         <mesh key={i} geometry={roundedBox(1.22, 0.2, 0.03, 0.01)} position={[-0.02, shroud + 0.2 + i * 0.26, z + 0.01]} material={brushed} />
@@ -149,24 +150,28 @@ function Front({ box, plan, white }: { box: Case; plan: TowerPlan; white: boolea
   )
 }
 
-const CLEAR = new THREE.Vector3()
-
-function SidePane({ W, H, D, white, panoramic, open, exploded }: { W: number; H: number; D: number; white: boolean; panoramic: boolean; open: boolean; exploded: boolean }) {
+/**
+ * Vitre latérale. Ouverte, elle glisse un peu vers soi en rapetissant jusqu'à disparaître :
+ * pas de coupure brusque, et elle n'est jamais sur le chemin des pièces qui sortent.
+ */
+function SidePane({ W, H, D, white, panoramic, open }: { W: number; H: number; D: number; white: boolean; panoramic: boolean; open: boolean }) {
   const ref = useRef<THREE.Group>(null)
   const pane = useRef<THREE.Mesh>(null)
   useFrame((_, dt) => {
-    if (!ref.current || !pane.current) return
-    const go = exploded ? 1 : open ? 0.55 : 0
-    CLEAR.set(-go * 2.6, 0, 0)
-    ref.current.position.lerp(CLEAR, ease(dt, 5))
-    ref.current.visible = !open || ref.current.position.x > -0.5
+    const g = ref.current
+    if (!g || !pane.current) return
+    const k = ease(dt, open ? 9 : 7)
+    g.position.x += ((open ? -W / 2 - 0.5 : -W / 2 + 0.02) - g.position.x) * k
+    const s = g.scale.x + ((open ? 0 : 1) - g.scale.x) * k
+    g.scale.setScalar(Math.max(0.0001, s))
+    g.visible = s > 0.02
     const m = pane.current.material as THREE.MeshPhysicalMaterial
     const goal = open ? 0.03 : 0.07
     m.opacity += (goal - m.opacity) * ease(dt, 6)
   })
   return (
-    <group ref={ref} userData={{ live: true }}>
-      <group position={[-W / 2 + 0.02, H / 2, 0]} rotation={[0, -Math.PI / 2, 0]}>
+    <group ref={ref} position={[-W / 2 + 0.02, H / 2, 0]} userData={{ live: true }}>
+      <group rotation={[0, -Math.PI / 2, 0]}>
         {!panoramic && <mesh geometry={frame(D - 0.02, H - 0.04, 0.07, 0.04, 0.06)} material={shell(white)} castShadow raycast={open ? () => null : undefined} />}
         <mesh ref={pane} geometry={plane(D - 0.1, H - 0.14)} material={glass('#e3ece9', 0.07)} renderOrder={4} raycast={open ? () => null : undefined} />
       </group>
@@ -179,18 +184,24 @@ export function PowerSupply({ psu }: { psu: Psu }) {
   const white = psu.look === 'blanc'
   return (
     <group>
-      <mesh geometry={roundedBox(1.5, 0.82, 1.5, 0.04)} material={steel(white)} castShadow receiveShadow />
+      <mesh geometry={roundedBox(1.5, 0.82, 1.5, 0.07, 4)} material={steel(white)} castShadow receiveShadow />
+      {/* Étiquette en retrait dans un cadre, sur le flanc qui regarde la vitre */}
+      <group position={[-0.76, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <mesh geometry={frame(1.34, 0.66, 0.07, 0.02, 0.05)} material={shellDeep(white)} />
+      </group>
       <mesh
-        geometry={plane(1.2, 0.5)}
+        geometry={plane(1.2, 0.52)}
         rotation={[0, -Math.PI / 2, 0]}
-        position={[-0.756, 0, 0]}
+        position={[-0.753, 0, 0]}
         material={printed(labelTexture([psu.brand, `${psu.watts} W`], white ? '#e2e0d9' : '#25282a', white ? '#33383a' : '#e9ecea', 620, 260, 96), `psu:${psu.id}`, 0.6)}
       />
-      <group position={[0, -0.415, 0]} rotation={[Math.PI / 2, 0, 0]}>
+      {/* Ventilateur dans le fond, derrière sa grille */}
+      <group position={[0, -0.37, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <Fan size={1.3} depth={0.08} white={white} rgb={false} speed={2} />
       </group>
       <mesh geometry={plane(1.3, 0.66)} rotation={[0, Math.PI, 0]} position={[0, 0, -0.756]} material={perforated(white, meshTexture(), [14, 7])} />
       <mesh geometry={roundedBox(0.4, 0.3, 0.06, 0.02)} position={[0.4, 0.05, -0.76]} material={chip} />
+      <mesh geometry={roundedBox(0.12, 0.2, 0.05, 0.015)} position={[0.12, 0.05, -0.765]} material={chip} />
       {psu.modular
         ? [0, 1, 2, 3].map((i) => <mesh key={i} geometry={roundedBox(0.24, 0.16, 0.06, 0.02)} position={[-0.5 + i * 0.33, 0.1, 0.76]} material={chip} />)
         : [0, 1, 2].map((i) => <mesh key={i} geometry={cylinder(0.07, 0.07, 0.4, 16)} rotation={[Math.PI / 2, 0, 0]} position={[0.2 + i * 0.16, 0, 0.9]} material={rubber} />)}

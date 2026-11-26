@@ -33,6 +33,7 @@ export function Tag({ at, children, strong = false }: { at: V3; children: string
     publish([...entries, { id, text: children, strong, anchor: ref.current! }])
     return () => {
       nodes.delete(id)
+      sizes.delete(id)
       publish(entries.filter((e) => e.id !== id))
     }
   }, [children, strong])
@@ -40,20 +41,35 @@ export function Tag({ at, children, strong = false }: { at: V3; children: string
 }
 
 const point = new THREE.Vector3()
+/** Taille de chaque étiquette, mesurée une fois : le texte ne change pas. */
+const sizes = new Map<number, { w: number; h: number }>()
 
-/** Suit les points à chaque image. À poser une fois dans la scène. */
+/** Suit les points à chaque image. Deux étiquettes qui se chevauchent : la plus basse descend d'un cran. */
 export function LabelTracker() {
   useFrame(({ camera, size }) => {
+    const shown: { node: HTMLElement; x: number; y: number; w: number; h: number }[] = []
     for (const { id, anchor } of entries) {
       const node = nodes.get(id)
       if (!node) continue
       anchor.getWorldPosition(point).project(camera)
-      const hidden = point.z > 1 || Math.abs(point.x) > 1.1 || Math.abs(point.y) > 1.1
-      const x = ((point.x + 1) / 2) * size.width
-      const y = ((1 - point.y) / 2) * size.height
-      node.style.visibility = hidden ? 'hidden' : 'visible'
-      node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
+      if (point.z > 1 || Math.abs(point.x) > 1.1 || Math.abs(point.y) > 1.1) {
+        node.style.visibility = 'hidden'
+        continue
+      }
+      let box = sizes.get(id)
+      if (!box && node.offsetWidth) sizes.set(id, (box = { w: node.offsetWidth, h: node.offsetHeight }))
+      shown.push({ node, x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height, w: box?.w ?? 0, h: box?.h ?? 0 })
     }
+    shown.sort((a, b) => a.y - b.y)
+    shown.forEach((it, i) => {
+      for (let tries = 0; tries < shown.length; tries++) {
+        const hit = shown.slice(0, i).find((p) => Math.abs(p.x - it.x) < (p.w + it.w) / 2 + 4 && Math.abs(p.y - it.y) < (p.h + it.h) / 2 + 2)
+        if (!hit) break
+        it.y = hit.y + (hit.h + it.h) / 2 + 3
+      }
+      it.node.style.visibility = 'visible'
+      it.node.style.transform = `translate(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px) translate(-50%, -50%)`
+    })
   })
   return null
 }

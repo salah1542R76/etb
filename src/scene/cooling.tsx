@@ -3,12 +3,12 @@ import * as THREE from 'three'
 import type { Cooler } from '../core/model'
 import { Fan } from './fans'
 import type { TowerPlan } from './layout'
-import { aluminium, brushed, copper, decal, diffuserMaterial, printed, rubber, shell, shellDeep, steel } from './materials'
+import { aluminium, brushed, copper, decal, diffuserMaterial, printed, rubber, shell, shellDeep, solid, steel } from './materials'
 import { cylinder, plane, roundedBox, torus, tube } from './shapes'
-import { pumpScreen, textTexture } from './textures'
+import { finTexture, pumpScreen, textTexture } from './textures'
 
-/** Ailettes empilées, une seule instance pour les quarante lames. */
-function Fins({ count, size, gap, material }: { count: number; size: [number, number]; gap: number; material: THREE.Material }) {
+/** Ailettes empilées le long de -x, une seule instance pour toutes les lames. */
+export function Fins({ count, size, gap, material }: { count: number; size: [number, number]; gap: number; material: THREE.Material }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   useLayoutEffect(() => {
     const m = new THREE.Matrix4()
@@ -58,38 +58,49 @@ export function AirCooler({ cooler }: { cooler: Cooler }) {
 function StockCooler() {
   return (
     <group rotation={[0, -Math.PI / 2, 0]}>
-      <mesh geometry={cylinder(0.46, 0.4, 0.3, 48)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.2]} material={brushed} castShadow />
+      {/* Posé sur la plaque du processeur, sans jour. */}
+      <mesh geometry={cylinder(0.46, 0.4, 0.3, 48)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.15]} material={brushed} castShadow />
       {Array.from({ length: 28 }, (_, i) => {
         const a = (i / 28) * Math.PI * 2
-        return <mesh key={i} geometry={roundedBox(0.02, 0.2, 0.3, 0.005, 1)} position={[Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.2]} rotation={[0, 0, a + Math.PI / 2]} material={brushed} />
+        return <mesh key={i} geometry={roundedBox(0.02, 0.2, 0.3, 0.005, 1)} position={[Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.15]} rotation={[0, 0, a + Math.PI / 2]} material={brushed} />
       })}
-      <Fan size={0.98} depth={0.2} white={false} rgb={false} position={[0, 0, 0.46]} />
+      <Fan size={0.98} depth={0.2} white={false} rgb={false} position={[0, 0, 0.41]} />
     </group>
   )
 }
 
-/** Refroidissement liquide. Origine : le repère de la tour. `pull` écarte le radiateur en vue éclatée. */
+/** Refroidissement liquide. Origine : le repère de la tour. */
 export function LiquidCooler({ cooler, plan }: { cooler: Cooler; plan: TowerPlan }) {
   const white = cooler.look === 'blanc'
-  const unit = cooler.rad === 280 ? 1.4 : 1.2
-  const n = cooler.rad === 360 ? 3 : 2
-  const length = Math.min(unit * n + 0.36, plan.D - 0.3)
-  const y = plan.H - 0.3
-  const x = -0.02
-  const [cx, cy, cz] = plan.cpu
+  const { x, y, z, unit, n, length, port } = plan.rad
+  const [, cy, cz] = plan.cpu
+  const core = unit * n
+  const tank = (length - core) / 2
   const fans = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * unit)
+  const fins = solid(`radfin:${white}`, { color: white ? '#d9d8d2' : '#2b2e31', roughness: 0.55, metalness: 0.5, map: finTexture() })
+  // Sous les ventilateurs du radiateur : les tuyaux y passent sans les toucher.
+  const below = y - 0.395 - 0.12
   return (
     <group>
-      {/* Radiateur et ventilateurs, sous le toit */}
-      <group position={[x, y, 0.05]}>
-        <mesh geometry={roundedBox(unit + 0.04, 0.27, length, 0.04)} material={shell(white)} castShadow />
-        <mesh geometry={roundedBox(unit - 0.2, 0.28, length - 0.36, 0.02)} material={shellDeep(white)} />
-        {fans.map((z) => (
-          <Fan key={z} size={unit} white={white} rgb={cooler.rgb} position={[0, -0.27, z]} rotation={[Math.PI / 2, 0, 0]} />
+      {/* Radiateur : faisceau d'ailettes entre deux flasques, réservoirs aux deux bouts */}
+      <group position={[x, y, z]}>
+        <mesh geometry={plane(unit - 0.06, core)} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.125, 0]} material={fins} />
+        <mesh geometry={plane(unit - 0.06, core)} rotation={[Math.PI / 2, 0, 0]} position={[0, -0.125, 0]} material={fins} />
+        {[-1, 1].map((s) => (
+          <mesh key={s} geometry={roundedBox(0.035, 0.27, core, 0.012)} position={[s * (unit / 2 - 0.0175), 0, 0]} material={steel(white)} castShadow />
+        ))}
+        {[-1, 1].map((s) => (
+          <mesh key={s} geometry={roundedBox(unit + 0.04, 0.3, tank, 0.04)} position={[0, 0, s * (core + tank) / 2]} material={shell(white)} castShadow />
+        ))}
+        {[0, 1].map((i) => (
+          <mesh key={i} geometry={cylinder(0.075, 0.075, 0.12, 24)} position={[0.3 - i * 0.25, -0.21, port - z]} material={brushed} />
+        ))}
+        {fans.map((f) => (
+          <Fan key={f} size={unit} white={white} rgb={cooler.rgb} position={[0, -0.27, f]} rotation={[Math.PI / 2, 0, 0]} />
         ))}
       </group>
-      {/* Pompe sur le processeur */}
-      <group position={[cx - 0.1, cy, cz]} rotation={[0, -Math.PI / 2, 0]}>
+      {/* Pompe sur le processeur : sa plaque froide repose sur la plaque métallique */}
+      <group position={[plan.pump, cy, cz]} rotation={[0, -Math.PI / 2, 0]}>
         <mesh geometry={cylinder(0.34, 0.36, 0.4, 56)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.22]} material={shell(white)} castShadow />
         <mesh geometry={torus(0.31, 0.022)} position={[0, 0, 0.43]} material={cooler.rgb ? diffuserMaterial : shellDeep(white)} />
         <mesh geometry={cylinder(0.285, 0.285, 0.02, 56)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.425]} material={cooler.lcd ? printed(pumpScreen(), 'pump', 0.25) : shellDeep(false)} />
@@ -98,25 +109,29 @@ export function LiquidCooler({ cooler, plan }: { cooler: Cooler; plan: TowerPlan
         )}
         <mesh geometry={roundedBox(0.7, 0.7, 0.06, 0.04)} position={[0, 0, 0.02]} material={steel(white)} />
       </group>
-      {/* Tuyaux */}
-      {[0, 1].map((i) => (
-        <mesh
-          key={i}
-          geometry={tube(
-            [
-              [cx - 0.3, cy + 0.02 - i * 0.16, cz + 0.36],
-              [cx - 0.46, cy - 0.02 - i * 0.14, cz + 0.85],
-              [cx - 0.86, cy + 0.34 - i * 0.08, cz + 1.4],
-              [x - 0.1 + i * 0.26, y - 0.5, Math.min(length / 2 - 0.02, cz + 1.95)],
-              [x - 0.14 + i * 0.28, y - 0.04, length / 2 - 0.06],
-            ],
-            0.062,
-            56,
-          )}
-          material={white ? shell(true) : rubber}
-          castShadow
-        />
-      ))}
+      {/* Tuyaux : ils montent de la pompe, reculent sous le radiateur et entrent dans le réservoir arrière */}
+      {[0, 1].map((i) => {
+        const px = x + 0.3 - i * 0.25
+        const sx = plan.pump - 0.26 - i * 0.16
+        return (
+          <mesh
+            key={i}
+            geometry={tube(
+              [
+                [plan.pump - 0.14 - i * 0.16, cy + 0.26, cz - 0.04],
+                [sx, cy + 0.5, cz - 0.16],
+                [(sx + px) / 2, Math.max(cy + 0.5, below), port + 0.05],
+                [px, below + 0.1, port],
+                [px, y - 0.25, port],
+              ],
+              0.062,
+              56,
+            )}
+            material={white ? shell(true) : rubber}
+            castShadow
+          />
+        )
+      })}
     </group>
   )
 }

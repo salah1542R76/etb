@@ -99,12 +99,13 @@ export const decal = (texture: THREE.Texture, key: string) =>
 
 export const printed = (texture: THREE.Texture, key: string, roughness = 0.6) => memo(`printed:${key}`, () => new THREE.MeshStandardMaterial({ map: texture, roughness }))
 
+/** Tôle perforée : trous découpés (alphaTest), pas de transparence à trier contre les vitres, et fusionnable. */
 export const perforated = (white: boolean, texture: THREE.Texture, repeat: [number, number]) =>
   memo(`perf:${white}:${repeat}`, () => {
     const alpha = texture.clone()
     alpha.repeat.set(...repeat)
     alpha.needsUpdate = true
-    return new THREE.MeshStandardMaterial({ color: white ? '#ecebe5' : '#1a1c1e', alphaMap: alpha, transparent: true, depthWrite: false, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide })
+    return new THREE.MeshStandardMaterial({ color: white ? '#ecebe5' : '#1a1c1e', alphaMap: alpha, alphaTest: 0.5, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide })
   })
 
 export const fabric = (color: string, weave: THREE.Texture, repeat: [number, number]) =>

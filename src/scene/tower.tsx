@@ -8,42 +8,70 @@ import { isPartFocus, useWorkspace } from '../state/workspace'
 import { Chassis, PowerSupply } from './chassis'
 import { AirCooler, LiquidCooler } from './cooling'
 import { Merge, idOf } from './fused'
-import { GraphicsCard } from './graphics'
+import { GraphicsCard, gpuPlugs } from './graphics'
 import { ease } from './hotspot'
 import { Tag } from './labels'
-import { PULL, type SceneLayout, type TowerPlan, type V3 } from './layout'
+import { along, poseOf, pulledAt, routeOf, showTurn, type SceneLayout, type TowerPlan, type V3 } from './layout'
 import { MainBoard, MemorySticks, Processor, SolidDrive } from './mainboard'
 import { diffuserMaterial, rubber, shell } from './materials'
 import { tube } from './shapes'
 
-const GOAL = new THREE.Vector3()
 const STILL: V3 = [0, 0, 0]
-/** Légère rotation de présentation quand la pièce est choisie. */
-const SHOW: V3 = [0, -0.16, 0]
+/** Durée d'un trajet, sortie ou retour. */
+const TRIP = 0.75
+const calm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-/** Une pièce qui sait se ranger, s'avancer quand on la choisit, ou prendre sa place en vue éclatée. */
-function Piece({ kind, base, out, spread, label, children }: { kind: Kind; base: V3; out: V3; spread: { at: V3; scale: number; turn?: V3 }; label: V3; children: ReactNode }) {
+type Place = 'base' | 'pulled' | 'spread'
+
+/**
+ * Une pièce qui sait se ranger, s'avancer quand on la choisit, s'écarter, ou prendre sa place en vue éclatée.
+ * Elle suit un chemin qui sort par le flanc ouvert ; elle ne grandit et ne tourne qu'une fois dehors.
+ */
+function Piece({ kind, plan, label, spreadLabel = label, children }: { kind: Kind; plan: TowerPlan; label: V3; spreadLabel?: V3; children: ReactNode }) {
   const ref = useRef<THREE.Group>(null)
   const open = useWorkspace((s) => s.focus === 'pc' || isPartFocus(s.focus))
   const exploded = useWorkspace((s) => s.exploded)
   const chosen = useWorkspace((s) => s.focus === kind)
+  const aside = useWorkspace((s) => !s.exploded && isPartFocus(s.focus) && !!plan.aside[s.focus]?.includes(kind))
   const hovered = useWorkspace((s) => s.hover === kind)
   const visit = useWorkspace((s) => s.visit)
   const point = useWorkspace((s) => s.point)
+  const base = plan.base[kind]
+  const nudge = useRef(new THREE.Vector3()).current
+  const trip = useRef({ key: '', place: 'base' as Place, path: [base], t: 1, from: { scale: 1, turn: STILL }, at: base })
   useCursor(hovered && open)
 
   useFrame((_, dt) => {
-    if (!ref.current) return
-    const f = chosen ? PULL : hovered && open ? 0.07 : 0
-    if (exploded) GOAL.set(...spread.at)
-    else GOAL.set(base[0] + out[0] * f, base[1] + out[1] * f, base[2] + out[2] * f)
-    ref.current.position.lerp(GOAL, ease(dt, exploded ? 3.2 : 5))
-    const size = exploded ? spread.scale * (hovered || chosen ? 1.06 : 1) : 1
-    ref.current.scale.setScalar(ref.current.scale.x + (size - ref.current.scale.x) * ease(dt, 5))
-    const turn = exploded ? (spread.turn ?? STILL) : chosen ? SHOW : STILL
-    const r = ref.current.rotation
-    const k = ease(dt, 4)
-    r.set(r.x + (turn[0] - r.x) * k, r.y + (turn[1] - r.y) * k, r.z + (turn[2] - r.z) * k)
+    const g = ref.current
+    if (!g) return
+    const spread = plan.spread[kind]
+    const place: Place = exploded || aside ? 'spread' : chosen ? 'pulled' : 'base'
+    const goal = place === 'spread' ? spread.at : place === 'pulled' ? pulledAt(plan, kind) : base
+    const pose = place === 'spread' ? { scale: spread.scale, turn: spread.turn ?? STILL } : place === 'pulled' ? { scale: 1, turn: showTurn(kind) } : { scale: 1, turn: STILL }
+    const m = trip.current
+    const key = `${place}:${goal.join()}`
+    if (key !== m.key) {
+      // Nouveau but : on repart d'où l'on est, forme comprise, pour ne jamais sauter.
+      const leave = place === 'spread' || m.place === 'spread'
+      m.path = m.key ? routeOf(m.at, goal, plan.clear[kind], leave) : [goal]
+      m.from = { scale: g.scale.x / (g.userData.lift ?? 1), turn: [g.rotation.x, g.rotation.y, g.rotation.z] }
+      m.t = m.key && !calm ? 0 : 1
+      m.key = key
+      m.place = place
+    }
+    m.t = Math.min(1, m.t + dt / TRIP)
+    m.at = along(m.path, m.t)
+    const w = poseOf(m.path, m.t, place !== 'base')
+    // Survol : la pièce montée s'avance d'un centimètre, la pièce étalée grossit un peu.
+    const resting = m.t >= 1 && place === 'base' && hovered && open
+    const o = plan.out[kind]
+    const len = Math.hypot(...o) || 1
+    nudge.lerp(TMP.set(o[0], o[1], o[2]).multiplyScalar(resting ? 0.1 / len : 0), ease(dt, 10))
+    g.position.set(m.at[0] + nudge.x, m.at[1] + nudge.y, m.at[2] + nudge.z)
+    const goalLift = place === 'spread' && (hovered || chosen) ? 1.06 : 1
+    g.userData.lift = (g.userData.lift ?? 1) + (goalLift - (g.userData.lift ?? 1)) * ease(dt, 8)
+    g.scale.setScalar((m.from.scale + (pose.scale - m.from.scale) * w) * g.userData.lift)
+    g.rotation.set(...mix(m.from.turn, pose.turn, w))
   })
 
   return (
@@ -51,11 +79,12 @@ function Piece({ kind, base, out, spread, label, children }: { kind: Kind; base:
       ref={ref}
       position={base}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => {
-        if (!open) return
+        // Au doigt, il n'y a pas de survol : le toucher ouvre directement la pièce.
+        if (!open || e.pointerType === 'touch') return
         e.stopPropagation()
         point(kind)
       }}
-      onPointerOut={() => open && point(null)}
+      onPointerOut={() => open && hovered && point(null)}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         if (!open || e.delta > 6) return
         e.stopPropagation()
@@ -63,14 +92,17 @@ function Piece({ kind, base, out, spread, label, children }: { kind: Kind; base:
       }}
     >
       {children}
-      {(exploded || (hovered && open && !chosen)) && (
-        <Tag at={label} strong={chosen}>
+      {(exploded || (hovered && open && !chosen && !aside)) && (
+        <Tag at={exploded ? spreadLabel : label} strong={chosen}>
           {LESSONS[kind].title}
         </Tag>
       )}
     </group>
   )
 }
+
+const TMP = new THREE.Vector3()
+const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
 
 export function Tower({ layout }: { layout: SceneLayout }) {
   const parts = useWorkspace((s) => s.build.parts)
@@ -81,7 +113,8 @@ export function Tower({ layout }: { layout: SceneLayout }) {
   const point = useWorkspace((s) => s.point)
   const open = focus === 'pc' || isPartFocus(focus)
   const plan = layout.tower
-  const { at, out } = plan
+  // Les câbles de la carte graphique restent branchés tant qu'elle est à sa place.
+  const loose = exploded || focus === 'gpu' || (isPartFocus(focus) && !!plan.aside[focus]?.includes('gpu'))
   const aio = parts.cooler.type === 'aio'
   const overview = !open
   const sig = idOf(parts.case, parts.board, parts.cpu, parts.cooler, parts.ram, parts.ssd, parts.gpu, parts.psu)
@@ -93,7 +126,7 @@ export function Tower({ layout }: { layout: SceneLayout }) {
       rotation={[0, layout.pc.turn, 0]}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()
-        if (overview) point('pc')
+        if (overview && e.pointerType !== 'touch') point('pc')
       }}
       onPointerOut={() => overview && point(null)}
       onClick={(e: ThreeEvent<MouseEvent>) => {
@@ -106,38 +139,39 @@ export function Tower({ layout }: { layout: SceneLayout }) {
         <Chassis box={parts.case} plan={plan} open={open} exploded={exploded} />
       </Merge>
 
-      <Piece kind="board" spread={plan.spread.board} base={at.board} out={out.board} label={[0, -plan.board.h / 2 - 0.24, 0.6]}>
+      <Piece kind="board" plan={plan} label={[-0.35, plan.board.h / 2 + 0.12, -0.3]}>
         <Merge id={`board.${sig}`}><MainBoard board={parts.board} plan={plan} /></Merge>
       </Piece>
-      <Piece kind="cpu" spread={plan.spread.cpu} base={[plan.tray - 0.1, plan.cpu[1], plan.cpu[2]]} out={out.cpu} label={[0, 0.5, 0]}>
+      <Piece kind="cpu" plan={plan} label={[0, 0.5, 0]}>
         <Merge id={`cpu.${sig}`}><Processor cpu={parts.cpu} /></Merge>
       </Piece>
-      <Piece kind="ssd" spread={plan.spread.ssd} base={at.ssd} out={out.ssd} label={[0, -0.32, 0]}>
+      <Piece kind="ssd" plan={plan} label={[0, -0.32, 0]}>
         <Merge id={`ssd.${sig}`}><SolidDrive ssd={parts.ssd} /></Merge>
       </Piece>
-      <Piece kind="ram" spread={plan.spread.ram} base={at.ram} out={out.ram} label={[0, 0.92, 0]}>
+      <Piece kind="ram" plan={plan} label={[0, 0.92, 0]}>
         <Merge id={`ram.${sig}`}><MemorySticks ram={parts.ram} /></Merge>
       </Piece>
       {aio ? (
-        <Piece kind="cooler" spread={plan.spread.cooler} base={[0, 0, 0]} out={out.cooler} label={[0, plan.H + 0.2, 0]}>
+        <Piece kind="cooler" plan={plan} label={[plan.pump - 0.3, plan.cpu[1] - 0.55, plan.cpu[2]]}>
           <Merge id={`aio.${sig}`}><LiquidCooler cooler={parts.cooler} plan={plan} /></Merge>
         </Piece>
       ) : (
-        <Piece kind="cooler" spread={plan.spread.cooler} base={[plan.tray - 0.13, plan.cpu[1], plan.cpu[2]]} out={out.cooler} label={[-0.8, 0.86, 0]}>
+        <Piece kind="cooler" plan={plan} label={[-0.8, 0.86, 0]}>
           <Merge id={`air.${sig}`}><AirCooler cooler={parts.cooler} /></Merge>
         </Piece>
       )}
-      {parts.gpu.vendor !== 'integre' && (
-        <Piece kind="gpu" spread={plan.spread.gpu} base={at.gpu} out={out.gpu} label={[-0.6, -0.62, 0.3]}>
+      {plan.discrete && (
+        // Debout en vue éclatée : l'étiquette passe sous la tranche, côté connecteur.
+        <Piece kind="gpu" plan={plan} label={[-0.6, -0.62, 0.3]} spreadLabel={[0.95, 0, 0]}>
           <Merge id={`gpu.${sig}`}><GraphicsCard gpu={parts.gpu} /></Merge>
         </Piece>
       )}
-      <Piece kind="psu" spread={plan.spread.psu} base={at.psu} out={out.psu} label={[0, -0.66, 0]}>
+      <Piece kind="psu" plan={plan} label={[0, -0.66, 0]}>
         <Merge id={`psu.${sig}`}><PowerSupply psu={parts.psu} /></Merge>
       </Piece>
 
-      <Merge id={`cables.${sig}.${exploded || focus === 'gpu' || focus === 'board'}`}>
-        <Cables plan={plan} white={parts.case.look === 'blanc'} hidden={exploded || focus === 'gpu' || focus === 'board' || parts.gpu.vendor === 'integre'} gpuLength={Math.max(1.9, parts.gpu.length / 100)} />
+      <Merge id={`cables.${sig}.${loose}`}>
+        <Cables plan={plan} white={parts.case.look === 'blanc'} hidden={loose || !plan.discrete || gpuPlugs(parts.gpu.watts) === 0} gpuLength={Math.max(1.9, parts.gpu.length / 100)} />
       </Merge>
       <InnerLight plan={plan} rgb={parts.case.rgb || parts.cooler.rgb || parts.ram.rgb} white={parts.case.look === 'blanc'} />
       {overview && hover === 'pc' && <Tag at={[0, plan.H + 0.35, 0]}>Ouvrir le PC</Tag>}
