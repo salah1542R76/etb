@@ -187,6 +187,9 @@ export function CreditsPanel() {
       <p className="note" role="status">
         {note}
       </p>
+      <p className="note">
+        <a href="/retractation.html">Renoncer au contrat ici</a>
+      </p>
       {/* Connecté, le jeton de l'appareil est une session : le montrer comme « code » permettrait d'ouvrir le compte ailleurs. */}
       {!email && (
       <details className="more">

@@ -132,6 +132,7 @@ Avec `RESEND_API_KEY` (clé de https://resend.com), le site propose « Se connec
 
 - `MAIL_FROM` : l'expéditeur, par exemple `Établi <code@tondomaine.fr>`, une fois le domaine vérifié chez Resend. Sans lui, `onboarding@resend.dev`, qui n'écrit qu'à l'adresse du compte Resend.
 - `ADMIN_EMAILS` : e-mails séparés par des virgules. Connectés, ils voient tout débloqué et le compteur affiche ∞, sans dépenser de crédits. Le serveur le vérifie aussi pour le conseiller Claude.
+- `CONTACT_EMAIL` : adresse de contact **publique**. Avec `RESEND_API_KEY`, elle ouvre la fonction « Renoncer au contrat » (page `/retractation.html`, obligatoire pour vendre) : les déclarations y arrivent, et le client reçoit un accusé de réception. Pour chaque demande, rembourse le paiement dans Stripe sous 14 jours. Sans elle, le formulaire ne marche pas.
 
 Le code est dans `server/auth.ts` (routes), `server/mail.ts` (Resend) et `server/ledger-core.ts` (comptes, sessions, fusion des portefeuilles). Les codes en attente ne sont gardés qu'en mémoire : un redémarrage les efface, il suffit d'en redemander un.
 

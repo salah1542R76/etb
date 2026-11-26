@@ -9,6 +9,7 @@ import { createGuard, visitor, type Guard } from './guard'
 import { isHttps } from './headers'
 import type { Ledger } from './ledger'
 import type { Mailer } from './mail'
+import { createWithdrawal } from './withdrawal'
 
 /** Un achat de crédits vu par Stripe, réduit à ce dont on a besoin. */
 export interface PaidSession {
@@ -53,6 +54,10 @@ export interface PaymentsOptions {
   admins?: readonly string[]
   /** Plafond d'envois de codes de connexion. */
   mailGuard?: Guard
+  /** Adresse du vendeur. Avec l'envoi d'e-mails, elle ouvre la fonction « Renoncer au contrat ». */
+  contact?: string | undefined
+  /** Plafond des demandes de rétractation. */
+  withdrawGuard?: Guard
   now?: () => number
 }
 
@@ -82,7 +87,7 @@ function cleanBack(raw: string | undefined): string {
   return query.toString()
 }
 
-export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admins = [], mailGuard, now = Date.now }: PaymentsOptions): Payments {
+export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admins = [], mailGuard, contact, withdrawGuard, now = Date.now }: PaymentsOptions): Payments {
   const routes = new Hono()
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean))
 
@@ -105,6 +110,7 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
   }
 
   if (mailer) routes.route('/', createAuth({ ledger, mailer, guard: mailGuard ?? createGuard({ perIp: 5, windowMs: 3600_000, daily: 90 }), tokenOf, describe, now }))
+  if (mailer && contact) routes.route('/', createWithdrawal({ mailer, contact, guard: withdrawGuard ?? createGuard({ perIp: 3, windowMs: 3600_000, daily: 20 }), now }))
 
   const base = (c: Context) => {
     if (publicUrl) return publicUrl.replace(/\/+$/, '')

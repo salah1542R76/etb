@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renoncer au contrat | Établi</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: light dark; --bg: #eef0f4; --card: #fff; --ink: #16181d; --muted: #555b66; --line: #8a909c; --accent: #0058c6; --on-accent: #fff; --font: -apple-system, system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #16181d; --card: #21242b; --ink: #f2f3f5; --muted: #b6bbc5; --line: #6c737f; --accent: #7cb4ff; --on-accent: #0b1220; } }
+  body { margin: 0; padding: 1.5rem 1rem; background: var(--bg); color: var(--ink); font: 1rem/1.55 var(--font); }
+  main { max-width: 32rem; margin: 0 auto; padding: 1.5rem; background: var(--card); border-radius: 1rem; overflow-wrap: break-word; }
+  h1 { margin-top: 0; font-size: 1.5rem; line-height: 1.25; }
+  a { color: var(--accent); }
+  label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
+  input, textarea, button { box-sizing: border-box; width: 100%; font: inherit; border-radius: .6rem; }
+  input, textarea { padding: .65rem .75rem; border: 1px solid var(--line); background: transparent; color: inherit; }
+  button { margin-top: 1.25rem; padding: .8rem; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .hint { margin: .25rem 0 0; color: var(--muted); font-size: .875rem; }
+  #status:empty { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">Retour à Établi</a></p>
+  <h1>Renoncer au contrat</h1>
+  <p>Tu as 14 jours après un achat de crédits pour te rétracter, sans donner de raison. Remplis ces trois champs, puis confirme. Un accusé de réception part à ton adresse e-mail.</p>
+  <noscript><p><strong>Ce formulaire a besoin de JavaScript. Active-le, ou envoie ta rétractation à l'adresse de contact du site.</strong></p></noscript>
+  <form id="form">
+    <label for="name">Ton nom et ton prénom</label>
+    <input id="name" name="name" autocomplete="name" required minlength="2" maxlength="100">
+    <label for="purchase">L'achat concerné</label>
+    <textarea id="purchase" name="purchase" rows="3" required minlength="2" maxlength="500" aria-describedby="purchase-hint"></textarea>
+    <p class="hint" id="purchase-hint">La date, le nombre de crédits et le montant. Le numéro du reçu aussi, si tu l'as.</p>
+    <label for="email">L'e-mail où recevoir l'accusé de réception</label>
+    <input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
+    <button type="submit">Confirmer la rétractation</button>
+  </form>
+  <p id="status" role="status" tabindex="-1"></p>
+</main>
+<script>
+  var form = document.getElementById('form')
+  var output = document.getElementById('status') // « status » est déjà pris par window
+  var button = form.querySelector('button')
+  var say = function (text) { output.textContent = text; output.focus() }
+  form.addEventListener('submit', function (event) {
+    event.preventDefault()
+    button.disabled = true
+    output.textContent = 'Envoi en cours…'
+    fetch('/api/withdraw', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok || !data.received) throw new Error(data.error)
+          form.hidden = true
+          say('Ta rétractation est reçue, le ' + data.at + '. ' + (data.receiptSent ? 'L’accusé de réception part à ton adresse. Regarde aussi dans les spams.' : 'L’accusé de réception n’a pas pu partir : fais une capture de cette page et garde-la.'))
+        })
+      })
+      .catch(function (error) {
+        button.disabled = false
+        say(error instanceof TypeError || error instanceof SyntaxError || !error.message ? 'Ta demande n’a pas pu partir. Réessaie, ou envoie-la à l’adresse de contact du site.' : error.message)
+      })
+  })
+</script>
+</body>
+</html>

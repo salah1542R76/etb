@@ -82,6 +82,7 @@ export function Shell() {
   const [ready, setReady] = useState(false)
   const [settings, setSettings] = useState(false)
   const walletOpen = useWallet((s) => s.panel)
+  const paywall = useWallet((s) => s.paywall)
   const [toast, setToast] = useState('')
   const closeSettings = useCallback(() => setSettings(false), [])
   const first = useRef(true)
@@ -194,6 +195,12 @@ export function Shell() {
           {step === 'setup' && <SetupStep />}
           {step === '3d' && <Explore />}
           {step === 'achat' && <Purchase />}
+          {/* Obligatoire tant qu'on vend (L221-21) : accessible depuis chaque étape. */}
+          {paywall && (
+            <p className="note">
+              <a href="/retractation.html">Renoncer au contrat ici</a>
+            </p>
+          )}
         </div>
       </Panel>
 

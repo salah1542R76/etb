@@ -28,7 +28,7 @@ const MAX_TRIES = 5
 /** Codes en attente gardés en mémoire au plus : au-delà, on refuse plutôt que de laisser la mémoire grossir. */
 const PENDING_MAX = 10_000
 
-const EMAIL = z
+export const EMAIL = z
   .string()
   .trim()
   .toLowerCase()

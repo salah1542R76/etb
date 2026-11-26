@@ -10,7 +10,7 @@ import { stripeGateway } from './stripe'
 export type Env = Record<string, string | undefined>
 
 /** Fabrique les plafonds d'appels. Cloudflare en donne qui gardent le compteur du jour d'un réveil à l'autre. */
-export type GuardMaker = (name: 'ai' | 'pay' | 'mail', options: GuardOptions) => Guard
+export type GuardMaker = (name: 'ai' | 'pay' | 'mail' | 'withdraw', options: GuardOptions) => Guard
 
 /** Les codes de connexion partent par Resend quand sa clé est donnée ; sans elle, pas de connexion. */
 function mailerFrom(env: Env): Mailer | undefined {
@@ -58,6 +58,9 @@ export function paymentsFrom(env: Env, openLedger: () => Ledger, warn: (message:
     admins: (env.ADMIN_EMAILS ?? '').split(','),
     // L'offre gratuite de Resend envoie 100 e-mails par jour : on garde de la marge.
     mailGuard: makeGuard('mail', { perIp: number(env.MAIL_PER_VISITOR_HOUR, 5), windowMs: 3600_000, daily: number(env.MAIL_PER_DAY, 90) }),
+    // Adresse publique : les visiteurs la voient. Jamais d'adresse admin par défaut.
+    contact: env.CONTACT_EMAIL?.trim() || undefined,
+    withdrawGuard: makeGuard('withdraw', { perIp: 3, windowMs: 3600_000, daily: 20 }),
   })
 }
 

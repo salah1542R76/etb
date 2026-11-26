@@ -62,7 +62,7 @@ export class Etabli extends DurableObject {
   }
 
   private async start(): Promise<void> {
-    const saved = await this.storage.get(['guard:ai', 'guard:pay', 'guard:mail'])
+    const saved = await this.storage.get(['guard:ai', 'guard:pay', 'guard:mail', 'guard:withdraw'])
     // Un registre par mode Stripe : passer en réel ouvre un registre vierge, sans les crédits de test.
     const name = ledgerName(process.env)
     const initial = await readChunks(this.storage, name)
