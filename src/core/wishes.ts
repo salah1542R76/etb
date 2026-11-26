@@ -31,6 +31,8 @@ const FIXES: [RegExp, string][] = [
   [/\bge ?forces?\b/g, 'geforce'],
   [/\b(?:counter[- ]?strike(?: ?2| go)?|cs ?go|cs ?2)\b/g, 'cs2'],
   [/\bvalo\b/g, 'valorant'],
+  // Sinon « 2077 » passe pour un budget.
+  [/\bcyber ?punk(?: 2077)?\b/g, 'cyberpunk'],
   [/\b(?:wi[ -]?f[iy]+|wiffi)\b/g, 'wifi'],
   [/\b(?:rizen|ryzn|raizen|ryzem)\b/g, 'ryzen'],
   [/\b(?:occaz|occase|ocaz|ocasion)\b/g, 'occasion'],
@@ -241,15 +243,21 @@ function findModels(text: string): ModelHit[] {
 
 // --- Jeux.
 
+// Chaque jeu de GAMES doit avoir sa ligne ici (vérifié par les tests) ; l'ordre décide du jeu montré en premier.
 const GAME_WORDS: [string, string][] = [
   ['cs2', String.raw`\bcs2\b`],
   ['valorant', 'valorant'],
-  ['lol', 'league of legends?'],
+  ['lol', String.raw`league of legends?|\blol\b`],
   ['rocketleague', 'rocket ?league'],
   ['fortnite', 'fortnite'],
   ['apex', String.raw`\bapex\b`],
+  ['bf6', String.raw`battlefield ?(?:6|vi)\b|\bbf ?6\b`],
+  ['arcraiders', String.raw`\barc ?raiders?\b`],
+  ['mhwilds', String.raw`monster hunter wilds|\bmh ?wilds\b`],
+  ['bo7', String.raw`black ops ?(?:7|vii)\b|\bbo ?7\b`],
   ['warzone', 'warzone'],
-  ['cod', String.raw`\bcod\b|call of duty|black ops`],
+  // « call of duty » ou « black ops » seuls visent Black Ops 6, sauf si Warzone ou Black Ops 7 est cité.
+  ['cod', String.raw`^(?![\s\S]*(?:warzone|black ops ?(?:7|vii)\b|\bbo ?7\b))[\s\S]*(?:\bcod\b|call of duty|black ops)`],
   ['minecraft', 'minecraft?'],
   ['gta6', String.raw`\bgta ?(?:6|vi)\b`],
   ['gta5', String.raw`\bgta(?! ?(?:6|vi)\b) ?(?:5|v)?\b`],

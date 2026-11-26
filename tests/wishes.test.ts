@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { DEFAULT_PREFS } from '../src/core/model'
+import { GAMES } from '../src/core/games'
 import { blend, parseWishes } from '../src/core/wishes'
 
 const wish = (text: string) => parseWishes(text).prefs
@@ -128,7 +129,19 @@ describe('phrases de la vraie vie', () => {
     ['cs2', { prefs: { usage: 'esport' }, game: 'cs2' }],
     ['counter strike 2', { prefs: { usage: 'esport' }, game: 'cs2' }],
     ['je veux jouer à cs2 en 240hz', { prefs: { usage: 'esport', resolution: '1080p' }, game: 'cs2' }],
-    ['pour faire de la compet sur valorant', { prefs: { usage: 'esport' }, game: 'valorant' }],
+    // Valorant n'a plus de mesure publiée (noData) : il est compris, mais aucun chiffre à montrer.
+    ['pour faire de la compet sur valorant', { prefs: { usage: 'esport' }, understood: ['Valorant', 'esport'], game: undefined }],
+    ['valo en ranked', { prefs: { usage: 'esport' }, understood: ['Valorant', 'esport'] }],
+    ['lol', { prefs: { usage: 'esport' }, understood: ['League of Legends', 'esport'] }],
+    ['battlefield 6', { prefs: { usage: 'jeux' }, game: 'bf6' }],
+    ['un pc pour bf6', { game: 'bf6' }],
+    ['arc raiders', { prefs: { usage: 'jeux' }, game: 'arcraiders' }],
+    ['monster hunter wilds en 1440p', { prefs: { usage: 'jeux', resolution: '1440p' }, game: 'mhwilds' }],
+    ['black ops 7', { game: 'bo7', understood: ['Call of Duty : Black Ops 7', 'jeux'] }],
+    ['call of duty bo7', { game: 'bo7', understood: ['Call of Duty : Black Ops 7', 'jeux'] }],
+    ['cod', { game: 'cod' }],
+    ['call of duty warzone', { understood: ['Call of Duty : Warzone', 'jeux'] }],
+    ['pc pour cyberpunk 2077', { understood: ['Cyberpunk 2077', 'jeux'], game: 'cyberpunk' }],
     ['valorant 300 fps', { prefs: { usage: 'esport', resolution: '1080p' } }],
     ['pc gamer 1000 balles pour fortnite', { prefs: { usage: 'jeux', budget: 1000 }, game: 'fortnite' }],
     ['gta 6', { missed: ['GTA VI (pas sorti sur PC)'] }],
@@ -210,6 +223,12 @@ describe('phrases de la vraie vie', () => {
       expect(caps).toEqual({})
     },
   )
+
+  // Un jeu ajouté à GAMES sans sa ligne dans GAME_WORDS ne serait jamais reconnu.
+  test.each(GAMES.map((g) => g.name))('chaque jeu est reconnu par son nom : %s', (name) => {
+    const { understood, missed } = parseWishes(name)
+    expect([...understood, ...missed].some((s) => s.startsWith(name))).toBe(true)
+  })
 
   test('« black ops » est un jeu, pas une couleur', () => {
     expect(parseWishes('black ops 6')).toMatchObject({ game: 'cod', understood: ['Call of Duty : Black Ops 6', 'jeux'] })

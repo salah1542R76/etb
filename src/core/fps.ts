@@ -133,7 +133,8 @@ function cell(game: Game, parts: BuildParts, res: Resolution, quality: Quality):
     const ref = game.cpuCap && findPart(game.cpuCap.cpu)
     if (game.cpuCap && ref?.kind === 'cpu') {
       // shortcut: une seule pente (1,1) pour tous les jeux, faute de tests publiés qui la mesurent jeu par jeu.
-      const cap = game.cpuCap.fps * (cpu.game / ref.game) ** 1.1
+      // Rien n'est mesuré au-dessus du processeur de référence : un processeur plus rapide n'y gagne rien de chiffré.
+      const cap = game.cpuCap.fps * Math.min(1, cpu.game / ref.game) ** 1.1
       if (cap < fps) {
         fps = cap
         limit = 'processeur'
@@ -176,12 +177,19 @@ function cell(game: Game, parts: BuildParts, res: Resolution, quality: Quality):
     if (found.reach > limitReach && capped(found.gpuFps).limit === 'carte') {
       const alt = sorted.find((list) => list.some((p) => Math.max(score / p.gpu.game, p.gpu.game / score) <= limitReach))
       if (alt) {
-        // Sans saut à la frontière : la carte ne passe pas sous (ou au-dessus de) la dernière carte chiffrée par le premier groupe.
-        const edge = Math.max(...sorted[0]!.map((p) => p.gpu.game))
-        const up = score > edge
-        const border = fromGroup(sorted[0]!, up ? edge * limitReach : Math.min(...sorted[0]!.map((p) => p.gpu.game)) / limitReach).gpuFps
+        // Sans saut à la frontière : chaque groupe dont toutes les cartes sont trop faibles est un plancher (ce qu'il donne au bout
+        // de sa portée), chaque groupe dont toutes sont trop fortes un plafond. Plancher et plafond ne font que monter avec la
+        // puissance : une carte plus forte ne passe jamais sous une plus faible, quel que soit le groupe qui la chiffre.
+        let floor = 0
+        let ceiling = Infinity
+        for (const list of sorted) {
+          const hi = Math.max(...list.map((p) => p.gpu.game))
+          const lo = Math.min(...list.map((p) => p.gpu.game))
+          if (score > hi * limitReach) floor = Math.max(floor, fromGroup(list, hi * limitReach).gpuFps)
+          else if (score * limitReach < lo) ceiling = Math.min(ceiling, fromGroup(list, lo / limitReach).gpuFps)
+        }
         const next = fromGroup(alt)
-        found = { ...next, gpuFps: up ? Math.max(next.gpuFps, border) : Math.min(next.gpuFps, border) }
+        found = { ...next, gpuFps: Math.min(Math.max(next.gpuFps, floor), ceiling) }
       }
     }
   }
