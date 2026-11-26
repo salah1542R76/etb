@@ -3,15 +3,15 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { LESSONS } from '../core/lessons'
-import type { Kind } from '../core/model'
+import type { Gpu, Kind } from '../core/model'
 import { isPartFocus, useWorkspace } from '../state/workspace'
 import { Chassis, PowerSupply } from './chassis'
 import { AirCooler, LiquidCooler } from './cooling'
 import { Merge, idOf } from './fused'
-import { GraphicsCard, gpuPlugs } from './graphics'
+import { GraphicsCard } from './graphics'
 import { ease } from './hotspot'
 import { Tag } from './labels'
-import { along, poseOf, pulledAt, routeOf, showTurn, type SceneLayout, type TowerPlan, type V3 } from './layout'
+import { along, gpuCables, poseOf, pulledAt, routeOf, showTurn, type SceneLayout, type TowerPlan, type V3 } from './layout'
 import { MainBoard, MemorySticks, Processor, SolidDrive } from './mainboard'
 import { diffuserMaterial, rubber, shell } from './materials'
 import { tube } from './shapes'
@@ -171,7 +171,7 @@ export function Tower({ layout }: { layout: SceneLayout }) {
       </Piece>
 
       <Merge id={`cables.${sig}.${loose}`}>
-        <Cables plan={plan} white={parts.case.look === 'blanc'} hidden={loose || !plan.discrete || gpuPlugs(parts.gpu.watts) === 0} gpuLength={Math.max(1.9, parts.gpu.length / 100)} />
+        <Cables plan={plan} white={parts.case.look === 'blanc'} gpu={loose || !plan.discrete ? null : parts.gpu} />
       </Merge>
       <InnerLight plan={plan} rgb={parts.case.rgb || parts.cooler.rgb || parts.ram.rgb} white={parts.case.look === 'blanc'} />
       {overview && hover === 'pc' && <Tag at={[0, plan.H + 0.35, 0]}>Ouvrir le PC</Tag>}
@@ -179,14 +179,11 @@ export function Tower({ layout }: { layout: SceneLayout }) {
   )
 }
 
-/** Câbles tressés entre le fond technique et les pièces. Rangés quand on démonte. */
-function Cables({ plan, white, hidden, gpuLength }: { plan: TowerPlan; white: boolean; hidden: boolean; gpuLength: number }) {
-  if (hidden) return null
-  const { tray, board, shroud } = plan
+/** Câbles tressés entre le fond technique et les pièces. La prise 24 broches reste ; ceux de la carte graphique partent avec elle. */
+function Cables({ plan, white, gpu }: { plan: TowerPlan; white: boolean; gpu: Gpu | null }) {
+  const { tray, board } = plan
   const front = board.back + board.w
   const material = white ? shell(true) : rubber
-  const gz = board.back + gpuLength * 0.56
-  const gy = board.top - 1.8
   return (
     <group>
       {[0, 1, 2, 3].map((i) => (
@@ -197,14 +194,7 @@ function Cables({ plan, white, hidden, gpuLength }: { plan: TowerPlan; white: bo
           castShadow
         />
       ))}
-      {[0, 1, 2].map((i) => (
-        <mesh
-          key={i}
-          geometry={tube([[tray + 0.04, shroud + 0.5, front + 0.24 + i * 0.07], [tray - 0.5, shroud + 0.62, front + 0.2 + i * 0.06], [tray - 1.1, gy + 0.28, gz + 0.26 + i * 0.07], [tray - 1.24, gy + 0.2, gz + i * 0.07]], 0.034, 36)}
-          material={material}
-          castShadow
-        />
-      ))}
+      {gpu && gpuCables(plan, gpu).map((path, i) => <mesh key={`g${i}`} geometry={tube(path, 0.034, 40)} material={material} castShadow />)}
     </group>
   )
 }

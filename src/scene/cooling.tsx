@@ -18,6 +18,14 @@ export function Fins({ count, size, gap, material }: { count: number; size: [num
   return <instancedMesh key={count} ref={ref} args={[roundedBox(0.014, size[0], size[1], 0.004, 1), material, count]} castShadow receiveShadow />
 }
 
+/** Caloducs d'une tour : hauteur, et décalage en profondeur pour qu'ils ne soient pas alignés comme dans un peigne. */
+const PIPES: [number, number][] = [
+  [-0.42, -0.07],
+  [-0.14, 0.07],
+  [0.14, -0.07],
+  [0.42, 0.07],
+]
+
 /** Refroidissement à air. Origine : le centre du processeur, x négatif vers la vitre. */
 export function AirCooler({ cooler }: { cooler: Cooler }) {
   const white = cooler.look === 'blanc'
@@ -27,6 +35,7 @@ export function AirCooler({ cooler }: { cooler: Cooler }) {
   const finMaterial = white ? steel(true) : cooler.brand === 'be quiet!' ? steel(false) : brushed
   const towers = cooler.dual ? [-0.36, 0.4] : [0]
   const depth = cooler.dual ? 0.46 : 0.52
+  const cap = -0.4 - count * 0.032
   return (
     <group>
       <mesh geometry={roundedBox(0.14, 0.42, 0.42, 0.03)} position={[-0.07, 0, 0]} material={copper} castShadow />
@@ -36,17 +45,21 @@ export function AirCooler({ cooler }: { cooler: Cooler }) {
           <group position={[-0.38, 0, 0]}>
             <Fins count={count} size={[1.2, depth]} gap={0.032} material={finMaterial} />
           </group>
-          {/* Capot supérieur */}
-          <mesh geometry={roundedBox(0.05, 1.22, depth + 0.02, 0.03)} position={[-0.4 - count * 0.032, 0, 0]} material={shell(white)} castShadow />
-          {[-0.42, -0.14, 0.14, 0.42].map((y) => (
-            <mesh key={y} geometry={tube([[-0.1, y * 0.32, -z * 0.82], [-0.2, y * 0.7, -z * 0.45], [-0.36, y, 0], [-0.4 - count * 0.032, y, 0]], 0.034, 30)} material={copper} castShadow />
+          {/* Capot supérieur, avec un plat en retrait ; les caloducs le traversent et finissent en bouchons */}
+          <mesh geometry={roundedBox(0.05, 1.22, depth + 0.02, 0.03)} position={[cap, 0, 0]} material={shell(white)} castShadow />
+          <mesh geometry={roundedBox(0.012, 1.02, depth - 0.12, 0.006, 1)} position={[cap - 0.029, 0, 0]} material={shellDeep(white)} />
+          {PIPES.map(([y, dz]) => (
+            <mesh key={y} geometry={tube([[-0.1, y * 0.32, -z * 0.82], [-0.2, y * 0.7, -z * 0.45], [-0.36, y, dz], [cap, y, dz]], 0.034, 30)} material={copper} castShadow />
+          ))}
+          {PIPES.map(([y, dz]) => (
+            <mesh key={y} geometry={cylinder(0.036, 0.036, 0.04, 16)} rotation={[0, 0, Math.PI / 2]} position={[cap - 0.04, y, dz]} material={aluminium} />
           ))}
         </group>
       ))}
       <mesh
         geometry={plane(depth - 0.06, (depth - 0.06) * 0.18)}
         rotation={[0, -Math.PI / 2, 0]}
-        position={[-0.43 - count * 0.032, 0, towers[0]!]}
+        position={[cap - 0.037, 0, towers[0]!]}
         material={decal(textTexture(cooler.brand, white ? '#6b6e6c' : '#bfc3c4', 512, 90, 60, 'center'), `cool:${cooler.id}`)}
       />
       <Fan white={white} rgb={cooler.rgb} position={[-0.42 - reach * 0.36, 0, towers.at(-1)! + depth / 2 + 0.14]} />

@@ -43,6 +43,10 @@ export function Chassis({ box, plan, open, exploded }: { box: Case; plan: TowerP
 
       {/* Cache de l'alimentation */}
       <mesh geometry={roundedBox(W - 0.3, 0.05, D - 0.2, 0.02)} position={[-0.02, shroud + 0.02, 0]} material={shell(white)} castShadow receiveShadow />
+      {/* Fentes d'aération à l'avant du cache, en léger relief pour ne pas scintiller */}
+      {Array.from({ length: 7 }, (_, i) => (
+        <mesh key={i} geometry={roundedBox(1.1, 0.008, 0.04, 0.004, 1)} position={[-0.1, shroud + 0.047, front - 0.3 - i * 0.09]} material={shellDeep(white)} />
+      ))}
       <mesh geometry={roundedBox(0.04, shroud - 0.04, D * 0.5, 0.02)} position={[-W / 2 + 0.2, shroud / 2 + 0.02, D * 0.23]} material={shell(white)} castShadow receiveShadow />
       <mesh
         geometry={plane(1.0, 0.22)}

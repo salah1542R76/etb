@@ -1,5 +1,5 @@
 import type { GearBuild } from '../core/gearpicker'
-import type { BuildParts, Category, Gear, Kind } from '../core/model'
+import type { BuildParts, Category, Gear, Gpu, Kind } from '../core/model'
 import type { Focus } from '../state/workspace'
 
 /** Une unité de scène vaut dix centimètres. Le dessus du bureau est à y = 0. */
@@ -47,6 +47,53 @@ export interface TowerPlan {
 /** Légère rotation de présentation quand la pièce est choisie. La carte graphique montre ses ventilateurs. */
 export const showTurn = (kind: Kind): V3 => (kind === 'gpu' ? [0, -0.16, -0.35] : [0, -0.16, 0])
 
+/** Carte graphique en unités de scène : longueur, épaisseur, largeur du circuit. */
+export const cardOf = (gpu: Pick<Gpu, 'length' | 'watts'>) => ({ L: Math.max(1.9, gpu.length / 100), thick: gpu.watts >= 280 ? 0.6 : 0.5, reach: 1.22 })
+
+/**
+ * Nombre minimal de prises 8 broches pour alimenter la carte : la norme PCI Express CEM accorde 75 W
+ * par le port et 150 W par prise 8 broches. Certaines cartes récentes ont une seule prise 12V-2x6 à la place.
+ */
+export const gpuPlugs = (watts: number) => Math.max(0, Math.ceil((watts - 75) / 150))
+
+/** Taille d'une prise 8 broches : en travers, en hauteur, le long de la carte. */
+export const PLUG: V3 = [0.13, 0.12, 0.22]
+
+/**
+ * Centre de la prise n° i, en repère carte. Elle est soudée sur la tranche côté vitre, dépasse du circuit
+ * et de la plaque arrière par le haut : on la voit, et le câble y plonge par le dessus.
+ */
+export function plugAt(gpu: Pick<Gpu, 'length' | 'watts'>, i: number): V3 {
+  const { L, thick, reach } = cardOf(gpu)
+  return [-reach / 2, thick / 2 - 0.01, L * 0.06 + i * 0.25]
+}
+
+/**
+ * Un câble par prise, dans le repère de la tour. Il sort du fond technique sous la carte,
+ * la contourne côté vitre, puis plonge dans le dessus de sa prise.
+ */
+export function gpuCables(plan: TowerPlan, gpu: Pick<Gpu, 'length' | 'watts'>): V3[][] {
+  const [gx, gy, gz] = plan.base.gpu
+  const [lo] = plan.box.gpu
+  const under = gy + lo[1] - 0.15
+  const out = gx + lo[0] - 0.2
+  const front = plan.board.back + plan.board.w
+  return Array.from({ length: gpuPlugs(gpu.watts) }, (_, i) => {
+    const [px, py, pz] = plugAt(gpu, i)
+    const x = gx + px
+    const top = gy + py + PLUG[1] / 2
+    const z = gz + pz
+    return [
+      [plan.tray + 0.04, under, front + 0.24 + i * 0.07],
+      [plan.tray - 0.5, under, (front + z) / 2 + 0.2],
+      [out, under + 0.05, z],
+      [out, top + 0.14, z],
+      [x, top + 0.16, z],
+      [x, top - 0.03, z],
+    ]
+  })
+}
+
 export function towerPlan(parts: BuildParts): TowerPlan {
   const compact = parts.case.fits.length === 1
   const W = compact ? 2.15 : 2.3
@@ -61,8 +108,7 @@ export function towerPlan(parts: BuildParts): TowerPlan {
   const board = { w: bd, h: bh, y: top - bh / 2, z: back + bd / 2, top, back }
   const cpu: V3 = [tray, top - 0.82, back + 1.12]
   const shroud = compact ? 0.92 : 1.0
-  const gpuL = Math.max(1.9, parts.gpu.length / 100)
-  const gpuThick = parts.gpu.watts >= 280 ? 0.6 : 0.5
+  const { L: gpuL, thick: gpuThick } = cardOf(parts.gpu)
   const cooler = parts.cooler
   const aio = cooler.type === 'aio'
   const unit = cooler.rad === 280 ? 1.4 : 1.2

@@ -167,6 +167,12 @@ export const fanFrame = (size: number, depth: number, hole = 0.47) =>
     const c = new THREE.Path()
     c.absarc(0, 0, size * hole, 0, Math.PI * 2, true)
     s.holes.push(c)
+    // Trous de vis dans les quatre coins, comme sur un vrai cadre.
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const screw = new THREE.Path()
+      screw.absarc(x! * size * 0.41, y! * size * 0.41, size * 0.032, 0, Math.PI * 2, true)
+      s.holes.push(screw)
+    }
     const g = new THREE.ExtrudeGeometry(s, { depth: depth - 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 40 })
     g.translate(0, 0, -depth / 2 + 0.01)
     return g
