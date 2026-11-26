@@ -116,7 +116,7 @@ export function Assistant({ label, example }: { label: string; example: string }
       <p className="note">
         {ai
           ? 'Claude ajuste la config pour toi.'
-          : `Marque, modèle, jeu, budget, couleur, magasins… Par exemple « ${EXAMPLES[messages.length % EXAMPLES.length]} ».`}
+          : `Marque, modèle, jeu, budget, couleur, magasins, ou un changement comme « plus de mémoire ». Par exemple « ${EXAMPLES[messages.length % EXAMPLES.length]} ».`}
       </p>
     </form>
   )

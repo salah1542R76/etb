@@ -1,8 +1,10 @@
 import { create } from 'zustand'
+import { SAMPLE, fingerprint, keyOf } from '../core/credits'
 import type { Category, Prefs, Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
 import { blend, parseWishes } from '../core/wishes'
 import { usePlay } from './play'
+import { useWallet } from './wallet'
 import { stateQuery, useWorkspace } from './workspace'
 
 export interface LiveOffer {
@@ -26,7 +28,18 @@ export interface Said {
 }
 
 /** Demandes que le comprend-tout local sait lire, pour donner des idées. */
-export const EXAMPLES = ['MSI blanc, RTX 5070, 1200 €', 'CS2 en 240 Hz, pas de RGB', 'boîtier Lian Li silencieux', 'Ryzen 7 9800X3D et 32 Go de RAM', 'souris Logitech sans fil à moins de 60 €', 'entre 800 et 1000 €, pas de Nvidia']
+export const EXAMPLES = [
+  'MSI blanc, RTX 5070, 1200 €',
+  'plus de mémoire et moins cher',
+  'CS2 en 240 Hz, pas de RGB',
+  'garde la carte graphique, passe en blanc',
+  'boîtier Lian Li silencieux',
+  'Ryzen 7 9800X3D et 32 Go de RAM',
+  'clavier mécanique, ajoute une webcam',
+  'souris Logitech sans fil à moins de 60 €',
+  'entre 800 et 1000 €, pas de Nvidia',
+  '+200 € et une carte graphique plus puissante',
+]
 
 interface Remote {
   /** Claude est-il branché sur le serveur ? `undefined` tant qu'on ne sait pas. */
@@ -57,10 +70,24 @@ export const useRemote = create<Remote>()((set, get) => {
 
   /** Sans Claude : on comprend les phrases courantes, et on montre ce qui a été compris ou non. */
   const askLocally = (text: string, why?: string) => {
-    const { prefs, caps, understood, missed, parts, game } = parseWishes(text)
-    const workspace = useWorkspace.getState()
+    const before = useWorkspace.getState()
+    const wallet = useWallet.getState()
+    // Même règle que l'aperçu : une pièce masquée ne sert pas de point de départ à la réponse.
+    const pcOpen = !(wallet.paywall && wallet.ready) || wallet.admin || wallet.unlocks.includes(keyOf('pc', fingerprint(before.prefs, 'pc')))
+    const { prefs, caps, understood, missed, parts, gear, add, drop, reset, game } = parseWishes(text, {
+      prefs: before.prefs,
+      build: before.build,
+      gear: before.gear,
+      categories: before.categories,
+      seen: (kind) => pcOpen || (SAMPLE.pc as readonly string[]).includes(kind),
+    })
     if (understood.length) {
-      workspace.applyAdvice({ prefs: blend(workspace.prefs, prefs), parts, gear: [] })
+      if (reset) before.restart()
+      const on = (category: Category) => useWorkspace.getState().categories.includes(category)
+      for (const category of add) if (!on(category)) useWorkspace.getState().toggleCategory(category)
+      for (const category of drop) if (on(category)) useWorkspace.getState().toggleCategory(category)
+      const after = useWorkspace.getState()
+      after.applyAdvice({ prefs: blend(after.prefs, prefs), parts, gear })
       for (const [category, cap] of Object.entries(caps) as [Category, number][]) useWorkspace.getState().askFor(category, cap)
       if (game) usePlay.getState().pick(game)
     }
