@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { SAMPLE, fingerprint, keyOf } from '../core/credits'
-import type { Category, Prefs, Store } from '../core/model'
+import { SAMPLE, SECTION_OF, fingerprint, keyOf, type Section } from '../core/credits'
+import { isCategory, type Category, type Prefs, type Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
 import { blend, parseWishes } from '../core/wishes'
 import { usePlay } from './play'
@@ -30,7 +30,7 @@ export interface Said {
 /** Demandes que le comprend-tout local sait lire, pour donner des idées. */
 export const EXAMPLES = [
   'MSI blanc, RTX 5070, 1200 €',
-  'plus de mémoire et moins cher',
+  'plus de mémoire, pas plus cher',
   'CS2 en 240 Hz, pas de RGB',
   'garde la carte graphique, passe en blanc',
   'boîtier Lian Li silencieux',
@@ -72,14 +72,17 @@ export const useRemote = create<Remote>()((set, get) => {
   const askLocally = (text: string, why?: string) => {
     const before = useWorkspace.getState()
     const wallet = useWallet.getState()
-    // Même règle que l'aperçu : une pièce masquée ne sert pas de point de départ à la réponse.
-    const pcOpen = !(wallet.paywall && wallet.ready) || wallet.admin || wallet.unlocks.includes(keyOf('pc', fingerprint(before.prefs, 'pc')))
+    // Même règle que l'aperçu (useReveal) : un article masqué ne sert pas de point de départ à la réponse, et n'est jamais posé.
+    const open = (section: Section) => !(wallet.paywall && wallet.ready) || wallet.admin || wallet.unlocks.includes(keyOf(section, fingerprint(before.prefs, section)))
     const { prefs, caps, understood, missed, parts, gear, add, drop, reset, game } = parseWishes(text, {
       prefs: before.prefs,
       build: before.build,
       gear: before.gear,
       categories: before.categories,
-      seen: (kind) => pcOpen || (SAMPLE.pc as readonly string[]).includes(kind),
+      seen: (slot) => {
+        const section = isCategory(slot) ? SECTION_OF[slot] : 'pc'
+        return open(section) || (SAMPLE[section] as readonly string[]).includes(slot)
+      },
     })
     if (understood.length) {
       if (reset) before.restart()

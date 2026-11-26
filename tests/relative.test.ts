@@ -2,16 +2,16 @@ import { describe, expect, test } from 'vitest'
 import { compose, customise } from '../src/core/composer'
 import { findGear } from '../src/core/gear'
 import { composeGear } from '../src/core/gearpicker'
-import { DEFAULT_PREFS, type Category, type Gpu, type Kind, type Prefs } from '../src/core/model'
+import { DEFAULT_PREFS, type Category, type Gpu, type Prefs } from '../src/core/model'
 import { findPart } from '../src/core/parts'
 import { DEFAULT_CATEGORIES } from '../src/core/share'
-import { blend, parseWishes, type Now, type Wishes } from '../src/core/wishes'
+import { blend, parseWishes, type Now, type Slot, type Wishes } from '../src/core/wishes'
 
 /** Réglages seuls, sans config calculée : les réponses ne dépendent pas du catalogue. */
 const bare = (patch: Partial<Prefs> = {}, categories: Category[] = DEFAULT_CATEGORIES): Now => ({ prefs: { ...DEFAULT_PREFS, ...patch }, categories })
 
 /** La config que l'app montrerait pour ces réglages. */
-const live = (patch: Partial<Prefs> = {}, seen?: (kind: Kind) => boolean): Now & { build: ReturnType<typeof compose> } => {
+const live = (patch: Partial<Prefs> = {}, seen?: (slot: Slot) => boolean): Now & { build: ReturnType<typeof compose> } => {
   const prefs = { ...DEFAULT_PREFS, ...patch }
   return { prefs, build: compose(prefs), gear: composeGear(prefs, { categories: DEFAULT_CATEGORIES }), categories: DEFAULT_CATEGORIES, seen }
 }
@@ -369,12 +369,14 @@ describe('demandes relatives sur une vraie config', () => {
     expect(w.prefs.gpuBrand).toBe((now.build.parts.gpu as Gpu).vendor === 'nvidia' ? 'amd' : 'nvidia')
   })
 
-  test('« autre marque de boîtier » pose un boîtier d’une autre marque, sans nommer une pièce masquée', () => {
+  test('« autre marque de boîtier » pose un boîtier d’une autre marque, mais rien sur un boîtier masqué', () => {
     const now = live()
     const w = parseWishes('autre marque de boîtier', now)
     expect(findPart(w.parts[0]!)!.brand).not.toBe(now.build.parts.case.brand)
+    // Poser un boîtier choisi à partir du boîtier masqué le ferait apparaître dans l'adresse.
     const hidden = parseWishes('autre marque de boitier', { ...now, seen: (k) => k === 'gpu' || k === 'cpu' })
-    expect(hidden.understood).toEqual(['boîtier : une autre marque'])
+    expect(hidden).toMatchObject({ understood: [], parts: [] })
+    expect(hidden.missed.join()).toContain('débloque ton PC')
   })
 
   test('« plus grand écran » part de l’écran du setup', () => {
@@ -392,5 +394,100 @@ describe('demandes relatives sur une vraie config', () => {
       const psu = findPart(w.parts[0]!)!
       expect(psu.kind === 'psu' && psu.watts >= 850).toBe(true)
     } else expect(w.parts).toEqual([])
+  })
+})
+
+describe('corrections de la relecture', () => {
+  /** Ce qu'un visiteur voit sans rien débloquer : la carte graphique, le processeur, l'écran et la chaise. */
+  const sample = (slot: Slot) => ['gpu', 'cpu', 'ecran', 'chaise'].includes(slot)
+
+  test.each(['garde le boîtier', 'garde l’alim', 'garde la ram et le ssd', 'autre marque de ram', 'alim 1000w', 'garde le clavier et la souris', 'clavier mécanique', 'autre marque de souris', 'un clavier meca'])(
+    'masqué : « %s » ne pose aucune pièce ni aucun accessoire, et le dit',
+    (text) => {
+      const w = parseWishes(text, live({}, sample))
+      expect(w.parts).toEqual([])
+      expect(w.gear).toEqual([])
+      expect(w.missed.join()).toMatch(/débloque ton (?:PC|setup)/)
+    },
+  )
+
+  test('masqué : garder la carte graphique ou l’écran, qu’on voit, reste possible', () => {
+    const now = live({}, sample)
+    expect(parseWishes('garde la carte graphique', now).parts).toEqual([now.build.parts.gpu.id])
+    expect(parseWishes('garde l’écran', now).gear).toHaveLength(1)
+  })
+
+  test.each(['rtx 5090 32 go', 'carte graphique 16 go', 'carte graphique 32 go', '16 go de vram', 'plus de 16 go de vram', 'RTX 5060 Ti 16 Go', 'une 5070 ti 16 go', 'gpu 16gb', '16 go de gddr7', 'plus de mémoire vidéo'])(
+    '« %s » : la mémoire de la carte graphique, pas celle du PC',
+    (text) => {
+      const w = parseWishes(text, live())
+      expect(w.prefs.minRam).toBeUndefined()
+      expect(w.parts.map((id) => findPart(id)!.kind)).not.toContain('ram')
+      expect(w.understood.join()).not.toContain('mémoire')
+    },
+  )
+
+  test.each<[string, number]>([
+    ['rtx 5070 et 32 go de ram', 32],
+    ['RTX 5060 Ti 16 Go, 64 Go de RAM', 64],
+    ['une 5070, 32 go', 32],
+    ['carte graphique nvidia et 32 go de ddr5', 32],
+  ])('« %s » : la mémoire du PC reste lue à côté de la carte graphique', (text, gb) => {
+    expect(parseWishes(text).prefs.minRam).toBe(gb)
+  })
+
+  test.each(['32 Go au lieu des 16 par défaut', 'garde le boitier par défaut', 'le reset du bios', 'recommence avec 1500 €', 'les réglages par défaut me vont', 'par défaut c’est quoi la ram ?'])(
+    '« %s » ne remet rien à zéro',
+    (text) => {
+      expect(parseWishes(text, live()).reset).toBe(false)
+    },
+  )
+
+  test('« 32 Go au lieu des 16 par défaut » garde les réglages et monte la mémoire', () => {
+    const w = parseWishes('32 Go au lieu des 16 par défaut', bare({ budget: 2500, color: 'blanc' }))
+    expect(w).toMatchObject({ reset: false, prefs: { minRam: 32 } })
+    expect(w.understood).not.toContain('tout remis par défaut')
+  })
+
+  test.each(['remets tout par défaut', 'remets tout à zéro', 'réinitialise tout', 'recommence tout', 'recommence à zéro', 'repars de zéro', 'efface tout', 'tous les réglages par défaut', 'reset', 'recommence !'])(
+    '« %s » remet tout par défaut',
+    (text) => {
+      expect(parseWishes(text, live()).reset).toBe(true)
+    },
+  )
+
+  test.each(['pas plus cher', 'je veux pas plus cher', 'surtout pas plus cher', 'mais pas plus cher', 'même budget'])('« %s » ne monte pas le budget', (text) => {
+    const w = parseWishes(text, live())
+    expect(w.prefs.budget).toBeUndefined()
+    expect(w.understood).toContain('budget PC gardé à 1600 €')
+  })
+
+  test('« plus cher » sans négation monte toujours le budget', () => {
+    expect(parseWishes('un peu plus cher', bare()).prefs.budget).toBe(1750)
+  })
+
+  test.each<[string, number]>([
+    ['plus de mémoire et moins cher', 1450],
+    ['plus de stockage et moins cher', 1450],
+    ['plus de puissance mais pas plus cher', 1600],
+    ['plus de mémoire, pas plus cher', 1600],
+    ['plus de ram mais -100 €', 1500],
+  ])('« %s » : le budget demandé passe avant le surcoût, et on le dit', (text, budget) => {
+    const now = live()
+    const w = parseWishes(text, now)
+    expect(w.prefs.budget ?? now.prefs.budget).toBe(budget)
+    const chip = w.understood.find((u) => u.startsWith('budget PC'))!
+    expect(chip).toContain(`${budget} €`)
+    expect(chip).toContain("fait baisser d'autres pièces")
+  })
+
+  test('depuis le 7800X3D en jeu, le cran au-dessus est le 9800X3D, pas le 9900X3D plus lent et plus cher', () => {
+    const now = live({ budget: 5000, usage: 'jeux' })
+    const build = customise(now.prefs, { cpu: 'cpu-7800x3d' })
+    expect(build.parts.gpu.chip).toBe('RTX 5090')
+    const w = parseWishes('plus puissant', { ...now, build })
+    expect(w.parts).toContain('cpu-9800x3d')
+    expect(w.understood).toContain(`processeur : ${findPart('cpu-9800x3d')!.name}`)
+    expect(parseWishes('processeur plus puissant', { ...now, build }).parts).toEqual(['cpu-9800x3d'])
   })
 })

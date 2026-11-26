@@ -2,7 +2,8 @@ import { beforeEach, expect, test } from 'vitest'
 import { DEFAULT_STATE } from '../src/core/share'
 import { EXAMPLES, useRemote } from '../src/state/remote'
 import { useWallet } from '../src/state/wallet'
-import { useWorkspace } from '../src/state/workspace'
+import { findPart } from '../src/core/parts'
+import { stateQuery, useWorkspace } from '../src/state/workspace'
 
 // Sans Claude branché : tout passe par le comprend-tout local.
 beforeEach(() => {
@@ -57,5 +58,23 @@ test('chaque exemple proposé est compris en entier', async () => {
     expect(said.understood?.length, example).toBeGreaterThan(0)
     // « 240 Hz » reste signalé : le catalogue ne note pas la fréquence de chaque écran.
     expect(said.missed?.filter((m) => !m.includes('Hz')), example).toEqual([])
+  }
+})
+
+test('config masquée : aucune pièce ni aucun accessoire masqué ne finit dans l’adresse', async () => {
+  useWallet.setState({ paywall: true, ready: true, unlocks: [], admin: false })
+  const masked = () => {
+    const s = useWorkspace.getState()
+    return [...s.build.lines.map((l) => l.part.id).filter((id) => !['gpu', 'cpu'].includes(findPart(id)!.kind)), ...s.gear.lines.filter((l) => !['ecran', 'chaise'].includes(l.category)).map((l) => l.item.id)]
+  }
+  for (const text of ['garde le boîtier', 'garde l’alim', 'garde la ram', 'garde le ssd', 'autre marque de ram', 'alim 1000w', 'garde le clavier et la souris', 'clavier mécanique', 'autre marque de souris']) {
+    useWorkspace.getState().restart()
+    const hiddenIds = masked()
+    const said = await ask(text)
+    const query = stateQuery()
+    for (const id of hiddenIds) expect(query, `${text} : ${id}`).not.toContain(id)
+    expect(Object.keys(useWorkspace.getState().custom).filter((k) => k !== 'gpu' && k !== 'cpu'), text).toEqual([])
+    expect(Object.keys(useWorkspace.getState().gearCustom).filter((k) => k !== 'ecran' && k !== 'chaise'), text).toEqual([])
+    expect(said.missed?.join(), text).toContain('débloque')
   }
 })
