@@ -87,12 +87,9 @@ export function FpsPanel() {
               <button type="button" className="fpsrow" aria-pressed={game === g.id} data-tone={v?.tone} data-sound="select" aria-disabled={!e} onClick={() => choose(g, e)}>
                 <span className="fpsrow__name">
                   {g.name}
-                  {!e && (
-                    <>
-                      <br />
-                      <small className="note">{why(g)}</small>
-                    </>
-                  )}
+                  <br />
+                  {/* La fourchette et la limite sous le nom : à droite, un mot court pour laisser la place au nom sur téléphone. */}
+                  <small className="note">{e ? `${e.low} à ${e.high} images/s${e.limit !== 'carte' ? `, ${SHORT_LIMITS[e.limit]}` : ''}` : why(g)}</small>
                 </span>
                 {e ? (
                   <>
@@ -100,10 +97,7 @@ export function FpsPanel() {
                       {e.fps}
                       <small> images/s</small>
                     </span>
-                    <span className="fpsrow__verdict">
-                      {v!.label}, {e.low} à {e.high}
-                      {e.limit !== 'carte' && ` · ${SHORT_LIMITS[e.limit]}`}
-                    </span>
+                    <span className="fpsrow__verdict">{v!.label}</span>
                   </>
                 ) : null}
               </button>
@@ -121,7 +115,13 @@ export function FpsPanel() {
           </p>
           <p>
             <strong>{current.fps} images par seconde</strong>, sans doute entre {current.low} et {current.high}.{' '}
-            {current.basis === 'proche' ? 'C’est la mesure publiée pour cette carte, à ce réglage.' : ownCard(current, parts.gpu) ? 'Estimé à partir de la mesure de ta carte à un autre réglage.' : 'Estimé à partir de la mesure la plus proche.'}
+            {current.basis === 'proche'
+              ? 'C’est la mesure publiée pour cette carte, à ce réglage.'
+              : ownCard(current, parts.gpu) && current.anchor.res === res && current.anchor.quality === quality
+                ? `La mesure publiée pour ta carte à ce réglage est de ${current.anchor.fps.toLocaleString('fr-FR')} images/s ; ${current.limit === 'plafond' ? 'le jeu plafonne' : 'ton processeur la ramène'} à environ ${current.fps}.`
+                : ownCard(current, parts.gpu)
+                  ? 'Estimé à partir de la mesure de ta carte à un autre réglage.'
+                  : 'Estimé à partir de la mesure la plus proche.'}
           </p>
           <p className="note">
             Mesure de référence : {testedCard(current)}, {RES_LABELS[current.anchor.res]}, réglage {QUALITY_LABELS[current.anchor.quality]}, {current.anchor.fps.toLocaleString('fr-FR')} images/s

@@ -376,3 +376,35 @@ describe('mesures réelles : ce que l’audit a relevé', () => {
     for (const g of GAMES.filter((x) => x.cpuCap)) expect(!!g.cpuCap!.source || !!g.cpuCap!.estimate, g.id).toBe(true)
   })
 })
+
+describe('ordre entre les réglages', () => {
+  test('sur la même carte, un réglage plus exigeant ou une résolution plus haute ne donne jamais plus d’images', async () => {
+    const { GAMES } = await import('../src/core/games')
+    const { partsOf } = await import('../src/core/parts')
+    const resList = ['1080p', '1440p', '4k'] as const
+    const qList = ['bas', 'moyen', 'eleve', 'ultra'] as const
+    for (const cpu of ['cpu-9800x3d', 'cpu-4500'])
+      for (const g of GAMES.filter((x) => x.anchors.length > 0))
+        for (const c of partsOf('gpu').filter((x) => x.vendor !== 'integre')) {
+          const p = { ...withGpu(base, c.id), cpu: part(cpu, 'cpu') }
+          const fps = resList.map((r) => qList.map((q) => estimate(g, p, r, q)?.fps))
+          for (let i = 0; i < resList.length; i++)
+            for (let j = 0; j < qList.length; j++) {
+              const v = fps[i]![j]
+              if (v === undefined) continue
+              const tag = `${g.id} ${c.id} ${cpu} ${resList[i]} ${qList[j]}`
+              if (j > 0 && fps[i]![j - 1] !== undefined) expect(fps[i]![j - 1]!, tag).toBeGreaterThanOrEqual(v)
+              if (i > 0 && fps[i - 1]![j] !== undefined) expect(fps[i - 1]![j]!, tag).toBeGreaterThanOrEqual(v)
+            }
+        }
+  })
+
+  test('une mesure publiée que le processeur fait baisser n’est plus présentée comme la mesure', async () => {
+    const { game } = await import('../src/core/games')
+    const slow = { ...withGpu(base, 'gpu-7800xt'), cpu: part('cpu-4500', 'cpu') }
+    const e = estimate(game('cs2'), slow, '1080p', 'eleve')!
+    expect(e.limit).toBe('processeur')
+    expect(e.fps).toBeLessThan(e.anchor.fps)
+    expect(e.basis).toBe('estime')
+  })
+})

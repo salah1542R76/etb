@@ -56,6 +56,10 @@ const gpuOf = (id: string): Gpu | undefined => {
   const p = findPart(id)
   return p?.kind === 'gpu' ? p : undefined
 }
+const sameCardId = (id: string, gpu: Gpu) => {
+  const g = gpuOf(id)
+  return !!g && g.vendor !== 'integre' && sameCard(g, gpu)
+}
 
 /** Au-delà de cet écart de puissance avec la mesure la plus proche, on ne chiffre pas : ce serait deviner. */
 const DEFAULT_REACH = 3.2
@@ -67,8 +71,15 @@ interface Point {
   fps: number
 }
 
-/** Nombre d'images par seconde attendu, ou rien si aucune mesure publiée assez proche ne permet d'en parler. */
-export function estimate(game: Game, parts: BuildParts, res: Resolution, quality: Quality): Estimate | undefined {
+/** Une case de la grille résolution × réglage, telle que les mesures la donnent, avant la remise en ordre. */
+interface Cell extends Omit<Estimate, 'low' | 'high'> {
+  /** La carte a sa propre mesure publiée à ce réglage. */
+  exact: boolean
+  spread: number
+}
+
+/** Ce que donnent les mesures pour une case, sans regarder les autres réglages. */
+function cell(game: Game, parts: BuildParts, res: Resolution, quality: Quality): Cell | undefined {
   if (!game.pc || game.anchors.length === 0) return undefined
   const { gpu, cpu } = parts
   if (gpu.vendor === 'integre') return undefined
@@ -158,6 +169,9 @@ export function estimate(game: Game, parts: BuildParts, res: Resolution, quality
     }
     const sorted = [...options.values()].sort((x, y) => gap(x[0]!.anchor) - gap(y[0]!.anchor) || y.length - x.length)
     found = fromGroup(sorted[0]!)
+    // Mesurée à cette résolution à un autre réglage : sa propre mesure vaut mieux qu'un prolongement ou qu'une autre résolution.
+    const mine = sorted.find((list) => list[0]!.anchor.res === res && list.some((p) => sameCard(p.gpu, gpu)))
+    if (mine && (found.reach > 1 || sorted[0]![0]!.anchor.res !== res)) found = fromGroup(mine)
     // Trop loin de la carte au bon réglage, et rien ne plafonne : une carte voisine mesurée à un autre réglage vaut mieux.
     if (found.reach > limitReach && capped(found.gpuFps).limit === 'carte') {
       const alt = sorted.find((list) => list.some((p) => Math.max(score / p.gpu.game, p.gpu.game / score) <= limitReach))
@@ -176,8 +190,8 @@ export function estimate(game: Game, parts: BuildParts, res: Resolution, quality
   // Trop loin de toute mesure : pas de chiffre, sauf si le processeur ou le jeu plafonnent de toute façon.
   if (limit === 'carte' && reach > limitReach) return undefined
 
-  const rounded = Math.max(1, Math.round(fps))
-  const basis = exact && !exact.anchor.proxy ? 'proche' : 'estime'
+  // « proche » seulement si le chiffre rendu est bien celui publié : un processeur plus lent le fait baisser.
+  const basis = exact && !exact.anchor.proxy && fps === exact.anchor.fps ? 'proche' : 'estime'
   // Plus on s'éloigne d'une mesure, plus elle est ancienne ou approximative, plus la fourchette s'élargit.
   const year = Number(near.anchor.source.date.match(/(\d{4})(?!.*\d{4})/)?.[1] ?? 2026)
   const spread =
@@ -187,16 +201,51 @@ export function estimate(game: Game, parts: BuildParts, res: Resolution, quality
     (year <= 2022 ? 0.07 : 0) +
     (estimatedCap ? 0.1 : 0) +
     (near.anchor.proxy ? 0.05 : 0)
+  return { fps: Math.max(1, Math.round(fps)), basis, limit, anchor: near.anchor, upscaled: !!near.anchor.upscaled, estimatedCap, exact: !!exact, spread }
+}
+
+/**
+ * Nombre d'images par seconde attendu, ou rien si aucune mesure publiée assez proche ne permet d'en parler.
+ * Les cases voisines viennent souvent de mesures différentes : on les remet dans l'ordre, pour qu'un réglage plus
+ * exigeant ou une résolution plus haute ne donne jamais plus d'images sur la même carte.
+ */
+export function estimate(game: Game, parts: BuildParts, res: Resolution, quality: Quality): Estimate | undefined {
+  const asked = cell(game, parts, res, quality)
+  if (!asked) return undefined
+  const ri = RES_ORDER.indexOf(res)
+  const qi = Q_ORDER.indexOf(quality)
+  // Seules comptent les cases moins exigeantes et celles où la carte a sa propre mesure.
+  const measured = (r: Resolution, q: Quality) => game.anchors.some((a) => a.res === r && a.quality === q && sameCardId(a.gpu, parts.gpu))
+  const grid = RES_ORDER.flatMap((r, i) =>
+    Q_ORDER.map((q, j) => ({ i, j, c: i === ri && j === qi ? asked : (i <= ri && j <= qi) || measured(r, q) ? cell(game, parts, r, q) : undefined })),
+  )
+  const cells = grid.flatMap((x) => (x.c ? [{ i: x.i, j: x.j, c: x.c }] : []))
+  type At = (typeof cells)[number]
+  /** a coûte moins (ou autant) que b : résolution et réglage au plus égaux. */
+  const cheaper = (a: At, b: At) => a.i <= b.i && a.j <= b.j
+  const exacts = cells.filter((x) => x.c.exact)
+  // Une mesure publiée de la carte borne les estimations voisines : pas plus qu'à un réglage moins exigeant, pas moins qu'à un plus exigeant.
+  const bounded = cells.map((x) => {
+    let src = x
+    for (const e of exacts) if (cheaper(x, e) && e.c.fps > src.c.fps) src = e
+    for (const e of exacts) if (cheaper(e, x) && e.c.fps < src.c.fps) src = e
+    return { at: x, src }
+  })
+  // Puis on ne garde jamais plus qu'un réglage moins exigeant ; à égalité, la case demandée ou la plus voisine.
+  const here = cells.find((x) => x.c === asked)!
+  const dist = (x: At) => Math.abs(x.i - ri) + Math.abs(x.j - qi)
+  const { c } = bounded.filter((b) => cheaper(b.at, here)).sort((a, b) => a.src.c.fps - b.src.c.fps || dist(a.src) - dist(b.src))[0]!.src
+  const own = c === asked
   return {
-    fps: rounded,
+    fps: c.fps,
     // Sous un plafond du jeu, on ne peut pas dépasser : la fourchette se resserre vers le bas.
-    low: Math.max(1, Math.round(rounded * (limit === 'plafond' ? 0.93 : 1 - spread))),
-    high: limit === 'plafond' ? rounded : Math.round(rounded * (1 + spread)),
-    basis,
-    limit,
-    anchor: near.anchor,
-    upscaled: !!near.anchor.upscaled,
-    estimatedCap,
+    low: Math.max(1, Math.round(c.fps * (c.limit === 'plafond' ? 0.93 : 1 - c.spread))),
+    high: c.limit === 'plafond' ? c.fps : Math.round(c.fps * (1 + c.spread)),
+    basis: own ? c.basis : 'estime',
+    limit: c.limit,
+    anchor: c.anchor,
+    upscaled: c.upscaled,
+    estimatedCap: c.estimatedCap,
   }
 }
 
