@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { customise, pin } from '../core/composer'
 import { findGear } from '../core/gear'
 import { composeGear, type GearBuild } from '../core/gearpicker'
-import { isKind, type Build, type Category, type Kind, type Prefs, type Store } from '../core/model'
+import { KINDS, isKind, type Build, type Category, type Kind, type Prefs, type Store } from '../core/model'
 import { findPart } from '../core/parts'
 import { DEFAULT_STATE, decodeState, encodeState, type SharedState, type Step } from '../core/share'
 
@@ -99,6 +99,7 @@ const TOUCHES: Partial<Record<keyof Prefs, Kind[]>> = {
   wifi: ['board'],
   minRam: ['ram'],
   minStorage: ['ssd'],
+  gpuChip: ['gpu'],
 }
 
 /** Un réglage qui vise une pièce annule le choix manuel qui le contredirait. */
@@ -221,6 +222,11 @@ export const useWorkspace = create<Workspace>()((set, get) => {
         if (!categories.includes(item.category)) categories = [...categories, item.category]
       }
       const free = withoutConflicts(custom, changed(s.prefs, prefs), parts)
+      // Une marque nommée ou refusée pour une pièce remplace le choix manuel de cette pièce.
+      for (const kind of KINDS) {
+        const pinned = findPart(free[kind] ?? '')
+        if (pinned && !parts.includes(pinned.id) && (prefs.brands?.[kind]?.length || prefs.avoidBrands?.includes(pinned.brand))) delete free[kind]
+      }
       change({ prefs: { ...s.prefs, ...prefs }, custom: free, gearCustom, categories })
     },
 

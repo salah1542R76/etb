@@ -202,6 +202,12 @@ a:hover { color: var(--color-ink); text-decoration: underline; }
 .ask textarea { width: 100%; min-height: 64px; padding: var(--space-sm); border: 0; border-radius: var(--radius-card); background: var(--card); line-height: 1.4; resize: none; }
 .ask textarea:focus-visible { outline-offset: -2px; }
 .ask textarea::placeholder { color: var(--color-muted); }
+/* Sous 16 px, Safari sur iPhone zoome la page quand on touche le champ. */
+.ask textarea { font-size: max(16px, 1rem); }
+.ask__chips { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; }
+.ask__chips li { padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent-deep); font-weight: 500; }
+.ask__missed { margin-top: var(--space-2xs); color: var(--color-muted); }
+.ask__kept { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
 
 /* Listes groupées */
 .rows, .swaps, .facts, .jump, .offers { margin: 0; padding: 0; list-style: none; }

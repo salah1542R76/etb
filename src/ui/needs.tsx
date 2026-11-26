@@ -47,7 +47,7 @@ export function Needs() {
         <p className="note">Le PC prend la plus grande part ; plus le budget monte, plus l’écran, le bureau et la chaise en reçoivent.</p>
       </section>
 
-      <Assistant label="Dis-le avec tes mots" example="Un PC blanc, Nvidia, 1500 €, pour jouer" />
+      <Assistant label="Dis-le avec tes mots" example="MSI blanc, RTX 5070, 1200 €, pour jouer à CS2" />
 
       <section className="group">
         <Choice

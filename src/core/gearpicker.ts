@@ -55,6 +55,18 @@ const tasteRank = (g: Gear, prefs: Prefs) => {
   if (prefs.rgb === 'non' && g.rgb) n -= 4
   // L'écran suit la netteté visée : inutile de payer une carte 4K pour regarder du 1080p.
   if (g.shape.res && (prefs.usage === 'jeux' || prefs.usage === 'stream')) n -= Math.max(0, SHARP[prefs.resolution] - SHARP[g.shape.res]) * 16
+  // Une demande précise (marque nommée, taille d'écran, sans fil) pèse plus qu'un goût : la personne l'a écrite.
+  if (prefs.brands?.[g.category]?.includes(g.brand)) n += 30
+  else if (prefs.brands?.all?.includes(g.brand)) n += 8
+  if (prefs.avoidBrands?.includes(g.brand)) n -= 30
+  const screen = prefs.screen ?? {}
+  if (g.category === 'ecran') {
+    if (screen.inches && g.shape.inches === screen.inches) n += 20
+    if (screen.oled && g.facts.some((f) => f.includes('OLED'))) n += 20
+    if (screen.ultrawide && g.shape.ultrawide) n += 20
+    if (screen.curved && g.shape.curved) n += 20
+  }
+  if (prefs.wireless && g.shape.wireless) n += 20
   return n
 }
 
