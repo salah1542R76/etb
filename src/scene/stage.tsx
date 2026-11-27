@@ -221,7 +221,9 @@ function Probe() {
     Object.assign(window, { scene3d: { gl, scene, camera, controls, last: { calls: 0, triangles: 0 } } })
   }, [gl, scene, camera, controls])
   useFrame(() => {
-    const box = (window as unknown as { scene3d: { last: object } }).scene3d
+    // La première image peut passer avant l'effet qui crée la boîte.
+    const box = (window as unknown as { scene3d?: { last: object } }).scene3d
+    if (!box) return
     box.last = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
     gl.info.reset()
   }, -1)
