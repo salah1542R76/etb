@@ -7,6 +7,7 @@ import { useReveal } from '../state/access'
 import { searchKey, useRemote } from '../state/remote'
 import { shareLink, useWorkspace } from '../state/workspace'
 import { Button, Price } from './controls'
+import { OwnedList, ownedList } from './owned'
 import { Unlock } from './wallet'
 
 /** Dans un cadre, l'adresse de la page n'est pas celle du site. */
@@ -29,11 +30,12 @@ export function Purchase() {
 
   const every: (Buy & { id: Kind | Category })[] = [
     ...build.lines.filter((l) => l.price > 0).map((l) => ({ id: l.part.kind, item: l.part as Item, role: LESSONS[l.part.kind].title, store: l.store, price: l.price, basis: l.basis })),
-    ...gear.lines.map((l) => ({ id: l.category, item: l.item as Item, role: GEAR_LESSONS[l.category].title, store: l.store, price: l.price, basis: l.basis })),
+    ...gear.lines.filter((l) => !l.owned).map((l) => ({ id: l.category, item: l.item as Item, role: GEAR_LESSONS[l.category].title, store: l.store, price: l.price, basis: l.basis })),
   ]
   const buys = every.filter((b) => sees(b.id))
   const hidden = every.filter((b) => !sees(b.id))
   const total = every.reduce((n, b) => n + b.price, 0)
+  const mine = ownedList(build, gear)
 
   const copy = async (what: string, text: string) => {
     try {
@@ -51,6 +53,7 @@ export function Purchase() {
         const here = buys.filter((b) => b.store === store)
         return here.length ? ['', STORE_INFO[store].label, ...here.map((b) => `${b.role} : ${b.item.brand} ${b.item.name}, ${euros(b.price)}`)] : []
       }),
+      ...(mine.length ? ['', 'Déjà à toi', ...mine.map((x) => `${x.role} : ${x.name}`)] : []),
       ...(FRAMED ? [] : ['', shareLink()]),
     ].join('\n')
 
@@ -94,6 +97,8 @@ export function Purchase() {
           </section>
         )
       })}
+
+      <OwnedList />
     </div>
   )
 }

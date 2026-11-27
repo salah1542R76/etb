@@ -114,6 +114,7 @@ function useStatus(item: Found): { text: string; here?: boolean; blocked?: boole
   const result = useMemo(() => ('category' in item ? undefined : fit(build, prefs, item, choice)), [item, build, prefs, choice])
 
   if ('category' in item) {
+    if (prefs.owned?.[item.category]) return { text: 'Tu as déjà cet accessoire. Pour en changer, modifie « J’ai déjà des pièces » à l’étape Besoin.', blocked: true }
     const line = gear.lines.find((l) => l.category === item.category)
     // Un article choisi à la main se montre, celui proposé par Établi reste masqué tant que la section l'est.
     if (line?.item.id === item.id && (sees(item.category) || gearCustom[item.category] === item.id)) return { text: 'Déjà dans ton setup.', here: true }
@@ -121,6 +122,8 @@ function useStatus(item: Found): { text: string; here?: boolean; blocked?: boole
     return { text: 'Remplace l’article actuel de cette catégorie.' }
   }
   const kind = item.kind
+  // Déjà à toi : Établi ne la remplace pas.
+  if (prefs.owned?.[kind]) return { text: 'Tu as déjà cette pièce. Pour en changer, modifie « J’ai déjà des pièces » à l’étape Besoin.', blocked: true }
   if (!result || result.state === 'non') return { text: 'Impossible avec tes réglages actuels.', blocked: true }
   if (result.state === 'ici') return sees(kind) || custom[kind] === item.id ? { text: 'Déjà dans ta config.', here: true } : { text: 'Compatible avec ta config.' }
   const total = sees(kind) ? ` Ta config passe à ${euros(result.build.total)}.` : ''

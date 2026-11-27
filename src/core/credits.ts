@@ -1,4 +1,4 @@
-import type { Category, Kind, Prefs } from './model'
+import { isCategory, isKind, type Category, type Kind, type Prefs } from './model'
 
 /**
  * Tout ce qui touche aux crédits et qui doit être pareil dans le navigateur et sur le serveur :
@@ -120,6 +120,11 @@ export function fingerprint(prefs: Prefs, section: Section): string {
   const values: unknown[] = fields.map((k) => (k === 'stores' ? [...prefs.stores].sort() : prefs[k]))
   const late = lateValues(prefs, section)
   if (late) values.push(late)
+  // --- Déjà à toi : ajouté seulement s'il y en a, pour que les empreintes déjà payées ne bougent pas.
+  const mine = Object.entries(prefs.owned ?? {})
+    .filter(([k, id]) => id && (section === 'pc' ? isKind(k) : isCategory(k)))
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+  if (mine.length) values.push(mine)
   return hash(JSON.stringify([PRINT_VERSION, ...values]))
 }
 

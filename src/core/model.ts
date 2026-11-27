@@ -210,7 +210,14 @@ export interface Prefs {
   aesthetic: boolean
   /** Style visé quand l'esthétique est prioritaire. */
   style: Style
+  // --- Déjà à toi (owned.ts) : début
+  /** Pièces et accessoires que la personne a déjà : modèle du catalogue ou pièce générique (« x- »). Gratuits, hors budget. */
+  owned?: Owned
+  // --- Déjà à toi : fin
 }
+
+/** Ce qu'on possède déjà, par pièce ou catégorie d'accessoire. */
+export type Owned = Partial<Record<Kind | Category, string>>
 
 export type BrandWish = Partial<Record<Kind | Category | 'all', string[]>>
 export interface ScreenWish {
@@ -262,6 +269,7 @@ export const DEFAULT_PREFS: Prefs = {
   wireless: false,
   aesthetic: false,
   style: 'noir',
+  owned: {},
 }
 
 export interface Line<K extends Kind = Kind> {
@@ -269,6 +277,8 @@ export interface Line<K extends Kind = Kind> {
   store: Store
   price: number
   basis: Basis
+  /** Déjà à la personne : 0 €, hors liste d'achat. */
+  owned?: boolean
 }
 
 export interface Build {

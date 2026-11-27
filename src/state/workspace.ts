@@ -38,6 +38,8 @@ interface Actions {
   /** Veut cet accessoire, sous ce prix. */
   askFor(category: Category, cap: number): void
   setStore(itemId: string, store: Store): void
+  /** Déjà à toi : modèle du catalogue ou pièce générique, `undefined` pour l'enlever. */
+  setOwned(key: Kind | Category, id: string | undefined): void
   applyAdvice(advice: { prefs: Partial<Prefs>; parts: string[]; gear: string[] }): void
   look(focus: Focus): void
   /** Clic dans la scène : va à l'étape qui explique l'objet. */
@@ -156,7 +158,8 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     past: [],
     future: [],
 
-    applyPreset: (patch) => change({ prefs: { ...get().prefs, ...patch }, custom: {}, choice: {} }),
+    // Les pièces déjà à toi sont des faits, pas des goûts : un préréglage ne les efface pas.
+    applyPreset: (patch) => change({ prefs: { ...get().prefs, ...patch, owned: get().prefs.owned }, custom: {}, choice: {} }),
     setInsets: (insets) => {
       const now = get().insets
       if (Math.abs(now.left - insets.left) > 1 || Math.abs(now.bottom - insets.bottom) > 1) set({ insets })
@@ -208,6 +211,25 @@ export const useWorkspace = create<Workspace>()((set, get) => {
       get().setCap(category, cap)
     },
     setStore: (itemId, store) => change({ choice: { ...get().choice, [itemId]: store } }),
+    setOwned: (key, id) => {
+      const { prefs, custom, gearCustom, caps, categories } = get()
+      const owned = { ...prefs.owned }
+      if (id) owned[key] = id
+      else delete owned[key]
+      // Ce qu'on a déjà remplace le choix manuel de sa place ; un accessoire à soi apparaît dans le setup.
+      const drop = <T,>(map: Partial<Record<string, T>>) => {
+        const next = { ...map }
+        delete next[key]
+        return next
+      }
+      change({
+        prefs: { ...prefs, owned },
+        custom: drop(custom),
+        gearCustom: drop(gearCustom),
+        caps: drop(caps),
+        categories: id && !isKind(key) && !categories.includes(key) ? [...categories, key] : categories,
+      })
+    },
     applyAdvice: ({ prefs, parts, gear }) => {
       const s = get()
       const custom = { ...s.custom }

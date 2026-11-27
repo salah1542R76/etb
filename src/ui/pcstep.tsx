@@ -1,6 +1,7 @@
 import { colorGaps, unmet } from '../core/composer'
 import { LESSONS, gamingTarget, yearlyPower } from '../core/lessons'
 import { STORES } from '../core/model'
+import { ownedParts } from '../core/owned'
 import { euros } from '../core/money'
 import { STORE_INFO } from '../core/stores'
 import { useReveal } from '../state/access'
@@ -12,6 +13,7 @@ import { FinishList } from './finish'
 import { FpsPanel } from './fpspanel'
 import { PartRow } from './partrow'
 import { PartSearch } from './partsearch'
+import { OwnedNotes, OwnedRow } from './owned'
 import { Unlock } from './wallet'
 
 export function PcStep() {
@@ -26,7 +28,7 @@ export function PcStep() {
   const outside = STORES.filter((s) => !prefs.stores.includes(s))
   const used = build.lines.reduce((n, l) => n + (l.store === 'leboncoin' ? l.price : 0), 0)
   const missed = unmet(build.parts, prefs)
-  const gaps = colorGaps(build.parts, prefs.color)
+  const gaps = colorGaps(build.parts, prefs.color, ownedParts(prefs))
   const own = Object.keys(custom).length > 0 || build.lines.some((l) => choice[l.part.id])
 
   return (
@@ -44,6 +46,8 @@ export function PcStep() {
           </p>
         )}
       </header>
+
+      <OwnedNotes />
 
       {/* En haut : sur téléphone, les résultats restent visibles au-dessus du clavier. */}
       <PartSearch first="pc" />
@@ -67,7 +71,7 @@ export function PcStep() {
 
       <ul className="rows">
         {build.lines.map((line) => (
-          <PartRow key={line.part.kind} line={line} locked={!sees(line.part.kind)} />
+          line.owned ? <OwnedRow key={line.part.kind} line={line} /> : <PartRow key={line.part.kind} line={line} locked={!sees(line.part.kind)} />
         ))}
       </ul>
       {own && build.missing === 0 && (
