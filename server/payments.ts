@@ -9,6 +9,7 @@ import { createGuard, visitor, type Guard } from './guard'
 import { isHttps } from './headers'
 import type { Ledger } from './ledger'
 import type { Mailer } from './mail'
+import { createReferral } from './referral'
 import { createWithdrawal } from './withdrawal'
 
 /** Un achat de crédits vu par Stripe, réduit à ce dont on a besoin. */
@@ -120,6 +121,9 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
     const host = c.req.header('host') ?? new URL(c.req.url).host
     return `${proto}://${/^[A-Za-z0-9.:[\]-]+$/.test(host) ? host : 'localhost'}`
   }
+
+  // --- Parrainage : il faut des comptes, donc la connexion par e-mail. Les récompenses passent par ledger.grant. ---
+  if (mailer) routes.route('/', createReferral({ ledger, tokenOf, site: base }))
 
   const slow = (c: Context) => {
     const verdict = guard.take(visitor(c))

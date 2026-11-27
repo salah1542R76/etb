@@ -1,7 +1,18 @@
 import { create } from 'zustand'
 import { creditsText, type Section } from '../core/credits'
+import { REFERRAL, REFERRAL_CODE, type ReferralState } from '../core/referral'
 
 export type PayMode = 'test' | 'live'
+
+/** Le parrainage du compte connecté, tel que le serveur le compte. */
+export interface Referral {
+  link: string
+  invited: number
+  rewards: { at: number; state: ReferralState; credits: number }[]
+  mine: ReferralState | undefined
+  referrer: number
+  referee: number
+}
 
 export interface Wallet {
   /** Le serveur a répondu (ou on a renoncé à l'attendre). Avant : tout reste ouvert, pour ne pas clignoter. */
@@ -48,6 +59,12 @@ export interface Wallet {
    */
   /** `'autre'` : ce lancement appartient à un autre portefeuille (409), il faut un nouvel identifiant. */
   startAssembly(launchId: string, print: string): Promise<{ print: string; paid: number; admin: boolean } | 'autre' | undefined>
+  // --- Parrainage (début) ---
+  /** Code de parrainage gardé depuis un lien d'invitation, jusqu'à la première connexion. */
+  invite: string | undefined
+  referral: Referral | undefined
+  loadReferral(): Promise<void>
+  // --- Parrainage (fin) ---
 }
 
 const KEY = 'etabli.portefeuille'
@@ -72,12 +89,19 @@ interface Snapshot {
   token?: unknown
   print?: unknown
   paid?: unknown
+  parrain?: unknown
+  link?: unknown
+  invited?: unknown
+  rewards?: unknown
+  mine?: unknown
+  referrer?: unknown
+  referee?: unknown
 }
 
-async function call(path: string, token: string | undefined, body?: unknown): Promise<{ ok: boolean; status: number; data: Snapshot }> {
+async function call(path: string, token: string | undefined, body?: unknown, extra: Record<string, string> = {}): Promise<{ ok: boolean; status: number; data: Snapshot }> {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { 'x-wallet': token } : {}) },
+    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { 'x-wallet': token } : {}), ...extra },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     // Une requête qui ne répond jamais ne doit pas laisser le site dans l'incertitude.
     signal: AbortSignal.timeout(6000),
@@ -95,6 +119,51 @@ const newToken = () => {
 }
 
 const toast = (text: string) => window.dispatchEvent(new CustomEvent('etabli:note', { detail: text }))
+
+// --- Parrainage (début) ---
+const INVITE = 'etabli.parrain'
+const DEVICE = 'etabli.appareil'
+const STATES: readonly ReferralState[] = ['pending', 'earned', 'revoked', 'refused']
+const isState = (v: unknown): v is ReferralState => STATES.includes(v as ReferralState)
+
+/** Ce que le serveur a fait du lien d'invitation à la connexion. */
+const INVITE_NOTE: Record<string, string> = {
+  ok: `Parrainage noté : ton premier achat te donnera ${creditsText(REFERRAL.referee)} de plus.`,
+  soi: 'Ce lien de parrainage vient de ton propre compte ou de cet appareil : il ne compte pas.',
+  compte: 'Ce compte existait déjà : le parrainage ne vaut que pour un nouveau compte.',
+  client: 'Tu avais déjà acheté des crédits sur cet appareil : le parrainage ne vaut que pour un nouveau client.',
+  inconnu: 'Ce lien de parrainage n’existe pas. Tu es connecté, sans parrainage.',
+}
+
+/** Le code du lien d'invitation (`?parrain=`), lu avant que l'adresse soit réécrite, gardé jusqu'à la première connexion. */
+function rememberInvite(): string | undefined {
+  try {
+    const code = new URLSearchParams(window.location.search).get('parrain')?.trim().toLowerCase()
+    if (code && REFERRAL_CODE.test(code)) localStorage.setItem(INVITE, code)
+    const saved = localStorage.getItem(INVITE) ?? undefined
+    return saved && REFERRAL_CODE.test(saved) ? saved : undefined
+  } catch {
+    // Pas de fenêtre (tests) ou stockage refusé : pas de parrainage sur cet appareil.
+    return undefined
+  }
+}
+
+function readReferral(data: Snapshot): Referral | undefined {
+  if (typeof data.link !== 'string' || !data.link.startsWith('http') || typeof data.invited !== 'number' || !Array.isArray(data.rewards)) return undefined
+  const rewards = data.rewards.flatMap((r: unknown) => {
+    const x = (r ?? {}) as { at?: unknown; state?: unknown; credits?: unknown }
+    return typeof x.at === 'number' && isState(x.state) && typeof x.credits === 'number' ? [{ at: x.at, state: x.state, credits: x.credits }] : []
+  })
+  return {
+    link: data.link,
+    invited: data.invited,
+    rewards,
+    mine: isState(data.mine) ? data.mine : undefined,
+    referrer: typeof data.referrer === 'number' ? data.referrer : REFERRAL.referrer,
+    referee: typeof data.referee === 'number' ? data.referee : REFERRAL.referee,
+  }
+}
+// --- Parrainage (fin) ---
 
 /**
  * Le portefeuille du navigateur : un jeton secret gardé sur l'appareil (le serveur n'en connaît que l'empreinte),
@@ -123,6 +192,30 @@ export function createWallet(retryMs = 1500) {
       return false
     }
   }
+
+  // --- Parrainage (début) ---
+  let deviceMemory: string | undefined
+  /** Identifiant de l'appareil, gardé même après déconnexion : le serveur refuse qu'un parrain se parraine depuis lui. */
+  const device = (): string => {
+    try {
+      const saved = localStorage.getItem(DEVICE)
+      if (saved && TOKEN.test(saved)) return saved
+      deviceMemory ??= newToken()
+      localStorage.setItem(DEVICE, deviceMemory)
+    } catch {
+      deviceMemory ??= newToken()
+    }
+    return deviceMemory
+  }
+  const forgetInvite = () => {
+    try {
+      localStorage.removeItem(INVITE)
+    } catch {
+      // Rien à effacer si le stockage est refusé.
+    }
+  }
+  const invite = rememberInvite()
+  // --- Parrainage (fin) ---
 
   /** Oublie le jeton de cet appareil (déconnexion). */
   const drop = () => {
@@ -168,6 +261,19 @@ export function createWallet(retryMs = 1500) {
       withdraw: false,
       email: undefined,
       admin: false,
+      invite,
+      referral: undefined,
+
+      loadReferral: async () => {
+        if (!get().email) return
+        try {
+          const { ok, data } = await call('/api/parrainage', stored(), undefined, { 'x-appareil': device() })
+          set({ referral: ok ? readReferral(data) : undefined })
+        } catch {
+          // Le panneau dit simplement que le parrainage n'a pas pu être chargé.
+          set({ referral: undefined })
+        }
+      },
 
       requestCode: (email) =>
         working(async () => {
@@ -178,7 +284,7 @@ export function createWallet(retryMs = 1500) {
 
       verifyCode: (email, code) =>
         working(async () => {
-          const { ok, data } = await call('/api/auth/verify', stored(), { email, code })
+          const { ok, data } = await call('/api/auth/verify', stored(), { email, code, parrain: get().invite, appareil: device() })
           if (!ok || typeof data.token !== 'string' || !TOKEN.test(data.token)) {
             set({ note: typeof data.error === 'string' ? data.error : LOST })
             return false
@@ -188,6 +294,12 @@ export function createWallet(retryMs = 1500) {
           set({ code: data.token, previous: undefined })
           adopt(data)
           account(data)
+          // Le parrainage ne vaut qu'à la première connexion : le code d'invitation est oublié quoi qu'il arrive.
+          if (get().invite) {
+            forgetInvite()
+            const said = typeof data.parrain === 'string' ? INVITE_NOTE[data.parrain] : undefined
+            set({ invite: undefined, ...(said ? { note: said } : {}) })
+          }
           return true
         }, false),
 
@@ -200,7 +312,7 @@ export function createWallet(retryMs = 1500) {
             return
           }
           drop()
-          set({ email: undefined, admin: false, code: undefined, previous: undefined, credits: 0, unlocks: [], note: 'Déconnecté. Tes crédits restent sur ton compte.' })
+          set({ email: undefined, admin: false, code: undefined, previous: undefined, credits: 0, unlocks: [], referral: undefined, note: 'Déconnecté. Tes crédits restent sur ton compte.' })
         }, undefined),
 
       load: async () => {
