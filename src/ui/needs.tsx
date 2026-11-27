@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { splitTotal } from '../core/budget'
-import { STORES, type Prefs, type Store } from '../core/model'
-import { PRESETS } from '../core/presets'
+import { customise } from '../core/composer'
+import { DEFAULT_PREFS, STORES, type Prefs, type Store } from '../core/model'
+import { PRESETS, claimText, type Preset } from '../core/presets'
 import { STORE_INFO } from '../core/stores'
 import { useWorkspace } from '../state/workspace'
 import { AestheticChoice } from './aesthetic'
@@ -31,16 +33,7 @@ export function Needs() {
         <p>Un budget, des goûts, des magasins. Établi choisit des pièces qui vont ensemble.</p>
       </header>
 
-      <ul className="presets" aria-label="Configurations prêtes">
-        {PRESETS.map((p) => (
-          <li key={p.id}>
-            <button type="button" data-sound="win" onClick={() => applyPreset(p.prefs)}>
-              {p.label}
-              <small>{p.hint}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <ReadyConfigs onPick={applyPreset} />
 
       <section className="group">
         <Money label="Budget du PC" value={prefs.budget} min={300} max={5000} onChange={set('budget')} big />
@@ -179,5 +172,43 @@ export function Needs() {
         </Button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Configs prêtes. L'estimation de chaque config de jeu est recalculée pour la config que le preset composera,
+ * avec les pièces déjà à toi : neuf compositions, faites après l'affichage pour ne pas retarder la page.
+ */
+function ReadyConfigs({ onPick }: { onPick: (prefs: Partial<Prefs>) => void }) {
+  const owned = useWorkspace((s) => s.prefs.owned)
+  const [claims, setClaims] = useState<Record<string, string>>({})
+  const key = JSON.stringify(owned ?? {})
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const mine = JSON.parse(key) as Prefs['owned']
+      setClaims(Object.fromEntries(PRESETS.flatMap((p) => (p.claim ? [[p.id, claimText(p.claim, customise({ ...DEFAULT_PREFS, ...p.prefs, owned: mine }, {}).parts)]] : []))))
+    }, 0)
+    return () => clearTimeout(id)
+  }, [key])
+  const card = (p: Preset) => (
+    <li key={p.id}>
+      <button type="button" data-sound="win" onClick={() => onPick(p.prefs)}>
+        {p.label}
+        <small>{p.hint}</small>
+        {p.claim && <span className="presets__claim">{claims[p.id] ?? 'Estimation en cours…'}</span>}
+      </button>
+    </li>
+  )
+  return (
+    <section className="ready" aria-labelledby="ready-title">
+      <h2 id="ready-title">Configs prêtes</h2>
+      <p className="note">Un point de départ que tu ajustes ensuite. Tes pièces déjà à toi restent. Les FPS sont estimés pour la config composée, d’après des tests publiés.</p>
+      <ul className="presets presets--ready" aria-label="Configs prêtes pour jouer">
+        {PRESETS.filter((p) => p.claim).map(card)}
+      </ul>
+      <ul className="presets" aria-label="Autres usages">
+        {PRESETS.filter((p) => !p.claim).map(card)}
+      </ul>
+    </section>
   )
 }

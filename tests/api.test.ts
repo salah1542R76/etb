@@ -51,30 +51,6 @@ describe('API', () => {
     expect((await online().request('/api/advisor', post(body))).status).toBe(400)
   })
 
-  test('annonces : seulement pour un article du catalogue', async () => {
-    const ok = await online().request('/api/offers', post({ id: 'gpu-5070-pny', stores: ['amazon'] }))
-    expect(ok.status).toBe(200)
-    expect((await ok.json()).offers).toHaveLength(1)
-    expect((await online().request('/api/offers', post({ id: 'pirate', stores: ['amazon'] }))).status).toBe(400)
-    expect((await online().request('/api/offers', post({ id: 'gpu-5070-pny', stores: ['cdiscount'] }))).status).toBe(400)
-    expect((await online().request('/api/offers', post({ id: 'gpu-5070-pny', stores: [] }))).status).toBe(400)
-  })
-
-  test('la même recherche n’est pas payée deux fois', async () => {
-    let calls = 0
-    const api = online({ find: async () => (calls++, [{ store: 'amazon', title: 'x', price: 1, url: 'https://www.amazon.fr/dp/A', note: '' }]) })
-    await api.request('/api/offers', post({ id: 'gpu-5070-pny', stores: ['amazon', 'leboncoin'] }))
-    await api.request('/api/offers', post({ id: 'gpu-5070-pny', stores: ['leboncoin', 'amazon'] }))
-    expect(calls).toBe(1)
-  })
-
-  test('une recherche vide n’est pas retenue', async () => {
-    let calls = 0
-    const api = online({ find: async () => (calls++, []) })
-    for (let i = 0; i < 2; i++) await api.request('/api/offers', post({ id: 'gpu-5070-pny', stores: ['amazon'] }))
-    expect(calls).toBe(2)
-  })
-
   test('une panne de Claude donne un message propre, sans détail interne', async () => {
     const api = online({
       advise: async () => {

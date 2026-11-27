@@ -191,6 +191,9 @@ a { color: var(--color-accent-deep); text-decoration: none; }
 @media (hover: hover) { .presets button:hover { background: var(--color-accent-soft); } }
 .presets button:active { transform: scale(0.95); }
 .presets small { font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
+.ready { display: grid; gap: var(--space-xs); }
+.presets--ready button { width: 15.5rem; height: 100%; align-content: start; }
+.presets__claim { font-weight: 400; font-size: var(--text-sm); color: var(--color-ink-2); }
 
 /* Demander */
 .ask { display: grid; gap: var(--space-xs); }

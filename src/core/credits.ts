@@ -122,7 +122,8 @@ export function fingerprint(prefs: Prefs, section: Section): string {
   if (late) values.push(late)
   // --- Déjà à toi : ajouté seulement s'il y en a, pour que les empreintes déjà payées ne bougent pas.
   const mine = Object.entries(prefs.owned ?? {})
-    .filter(([k, id]) => id && (section === 'pc' ? isKind(k) : isCategory(k)))
+    // Chaque objet ne compte que dans sa section : une chaise à toi ne relocke pas les périphériques.
+    .filter(([k, id]) => id && (section === 'pc' ? isKind(k) : isCategory(k) && SECTION_OF[k] === section))
     .sort(([a], [b]) => (a < b ? -1 : 1))
   if (mine.length) values.push(mine)
   return hash(JSON.stringify([PRINT_VERSION, ...values]))

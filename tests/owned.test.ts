@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { issues } from '../src/core/compat'
 import { compose, customise, swap } from '../src/core/composer'
-import { fingerprint, SECTIONS } from '../src/core/credits'
+import { fingerprint, SECTION_OF, SECTIONS, type Section } from '../src/core/credits'
 import { composeGear } from '../src/core/gearpicker'
-import { DEFAULT_PREFS, KINDS, type Prefs } from '../src/core/model'
+import { DEFAULT_PREFS, KINDS, type Category, type Prefs } from '../src/core/model'
 import { OWNED_DEFAULT, OWNED_KEYS, genericOptions, ownedPart, readGeneric, validOwned } from '../src/core/owned'
 import { ownedIssues, ownedLimits } from '../src/core/ownedcheck'
 import { partsOf } from '../src/core/parts'
@@ -122,7 +122,20 @@ describe('les déblocages déjà payés', () => {
     expect(fingerprint(p, 'peripheriques')).toBe(fingerprint(DEFAULT_PREFS, 'peripheriques'))
     const g = prefs({ owned: { ecran: 'x-ecran-27' } })
     expect(fingerprint(g, 'pc')).toBe(fingerprint(DEFAULT_PREFS, 'pc'))
-    expect(fingerprint(g, 'confort')).not.toBe(fingerprint(DEFAULT_PREFS, 'confort'))
+    expect(fingerprint(g, 'peripheriques')).not.toBe(fingerprint(DEFAULT_PREFS, 'peripheriques'))
+    expect(fingerprint(g, 'confort')).toBe(fingerprint(DEFAULT_PREFS, 'confort'))
+  })
+
+  test('un accessoire à soi ne change que l’empreinte de sa section', () => {
+    // Une chaise à soi ne doit pas faire repayer les périphériques (400 crédits).
+    const chair = prefs({ owned: { chaise: 'x-chaise' } })
+    expect(fingerprint(chair, 'confort')).not.toBe(fingerprint(DEFAULT_PREFS, 'confort'))
+    expect(fingerprint(chair, 'peripheriques')).toBe(fingerprint(DEFAULT_PREFS, 'peripheriques'))
+    expect(fingerprint(chair, 'pc')).toBe(fingerprint(DEFAULT_PREFS, 'pc'))
+    for (const [cat, section] of Object.entries(SECTION_OF) as [Category, Section][]) {
+      const one = prefs({ owned: { [cat]: `x-${cat}` } })
+      for (const s of SECTIONS) expect(fingerprint(one, s) === fingerprint(DEFAULT_PREFS, s), `${cat} dans ${s}`).toBe(s !== section)
+    }
   })
 
   test('l’ordre des pièces ne change pas l’empreinte', () => {

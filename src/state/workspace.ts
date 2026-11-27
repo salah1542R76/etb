@@ -81,9 +81,13 @@ function firstState(): SharedState {
 
 /** La config de départ : l'adresse partagée d'abord, sinon celle gardée sur l'appareil. */
 export function startState(query: string, saved: string | null): SharedState {
+  // Lien d'invitation : le code de parrainage n'est pas une config, il ne doit pas remplacer celle gardée (le portefeuille le lit).
+  const q = new URLSearchParams(query)
+  q.delete('parrain')
+  query = q.toString()
   // --- appli installée (pwa) : l'icône et les raccourcis ouvrent /?source=…, jamais un lien partagé.
   // La config gardée passe alors avant, l'adresse ne choisit que l'étape.
-  if (new URLSearchParams(query).has('source')) return { ...(saved ? decodeState(saved) : DEFAULT_STATE), step: decodeState(query).step }
+  if (q.has('source')) return { ...(saved ? decodeState(saved) : DEFAULT_STATE), step: decodeState(query).step }
   // --- fin appli installée
   if (query) return decodeState(query)
   return saved ? { ...decodeState(saved), step: 'besoin' } : DEFAULT_STATE

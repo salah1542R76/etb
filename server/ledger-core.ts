@@ -281,7 +281,8 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
     const w = wallets.get(wallet)
     const removed = Math.min(w?.credits ?? 0, credits)
     if (w) w.credits -= removed
-    record({ at: now(), wallet, kind: 'revoke', delta: -removed, ref })
+    // Rien de repris (tout dépensé, ou parrain au plafond) : pas de ligne à 0 au journal.
+    if (removed) record({ at: now(), wallet, kind: 'revoke', delta: -removed, ref })
     return removed
   }
   /**

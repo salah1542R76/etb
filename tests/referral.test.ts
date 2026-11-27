@@ -174,6 +174,19 @@ describe('remboursement et contestation', () => {
     expect(await credits(ctx, p.token)).toBe(0)
   })
 
+  test('rien à reprendre au parrain : pas de ligne à 0 au journal', async () => {
+    const ctx = setup()
+    const p = await referrer(ctx)
+    const f = await login(ctx, 'filleul@ex.fr', { parrain: p.code })
+    const s = await buy(ctx, f.token)
+    await post(ctx, '/api/wallet/unlock', { keys: { pc: 'abcdef' } }, p.token)
+    expect(await credits(ctx, p.token)).toBe(0)
+    await ctx.ledger.revoke(s.paymentIntent!)
+    const mine = ctx.ledger.journal().filter((e) => e.wallet === walletOf(ctx, p.token) && e.kind === 'revoke')
+    expect(mine).toEqual([])
+    expect(ctx.ledger.journal().some((e) => e.kind === 'revoke' && e.delta === 0)).toBe(false)
+  })
+
   test('rembourser un autre achat du filleul ne touche pas à la récompense', async () => {
     const ctx = setup()
     const p = await referrer(ctx)

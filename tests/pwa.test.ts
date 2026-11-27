@@ -223,6 +223,12 @@ describe('ouverture depuis l’icône', () => {
     expect(startState('b=900', saved).prefs.budget).toBe(900)
     expect(startState('', saved)).toMatchObject({ step: 'besoin', prefs: { budget: 2400 } })
   })
+  test('un lien d’invitation garde la config de l’appareil : seul le code de parrainage est lu', () => {
+    expect(startState('parrain=abc123', saved)).toEqual(startState('', saved))
+    expect(startState('parrain=abc123', null)).toEqual(DEFAULT_STATE)
+    // Un lien partagé qui porte aussi un code reste un lien partagé.
+    expect(startState('b=900&parrain=abc123', saved).prefs.budget).toBe(900)
+  })
 })
 
 describe('manifeste', () => {

@@ -35,7 +35,6 @@ const QuestionSchema = z.object({
 
 const OffersSchema = z.object({ id: z.string().max(60), stores: z.array(z.enum(STORES)).min(1).max(3) })
 
-const CACHE_MS = 6 * 3600_000
 const CACHE_MAX = 500
 
 // Prix du jour : quelques heures suffisent, et chaque vérification coûte un appel payant.
@@ -44,7 +43,6 @@ export const NO_PRICE_SOURCE = 'Prix du jour indisponibles : aucune source de pr
 
 export function createApi({ client, ai, guard,payments, advise = askClaude, find = findOffers, prices = client ? [claudePrices(client, find)] : [] }: ApiOptions) {
   const app = new Hono()
-  const cache = new Map<string, { at: number; offers: Promise<FoundOffer[]> }>()
   const priceCache = new Map<string, { at: number; check: Promise<PriceCheck> }>()
 
   const small = bodyLimit({ maxSize: 40_000, onError: (c) => c.json({ error: 'Demande trop grosse.' }, 413) })
@@ -99,37 +97,6 @@ export function createApi({ client, ai, guard,payments, advise = askClaude, find
       const unlocked = payments?.unlocked(c.req.header('x-wallet'), body.data.state)
       return c.json(await advise(client, { ...body.data, ...(unlocked ? { unlocked } : {}) }))
     } catch (error) {
-      return down(c, error)
-    }
-  })
-
-  app.post('/api/offers', async (c) => {
-    if (!client) return noKey(c)
-    const body = OffersSchema.safeParse(await c.req.json().catch(() => null))
-    const item = body.success ? (findPart(body.data.id) ?? findGear(body.data.id)) : undefined
-    if (!body.success || !item) return c.json({ error: 'Article ou magasin inconnu.' }, 400)
-    const stores = STORES.filter((s) => body.data.stores.includes(s))
-    const key = `${item.id}|${stores.join()}`
-    const hit = cache.get(key)
-    if (hit && Date.now() - hit.at < CACHE_MS) {
-      try {
-        return c.json({ offers: await hit.offers })
-      } catch (error) {
-        return down(c, error)
-      }
-    }
-    const refused = refuse(c)
-    if (refused) return refused
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!)
-    const price = (bestOffer(item, stores) ?? bestOffer(item, [...STORES]))!.price
-    const offers = find(client, { name: `${item.brand} ${item.name}`, query: item.query, price, stores })
-    cache.set(key, { at: Date.now(), offers })
-    try {
-      const found = await offers
-      if (!found.length) cache.delete(key)
-      return c.json({ offers: found })
-    } catch (error) {
-      cache.delete(key)
       return down(c, error)
     }
   })
