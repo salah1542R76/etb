@@ -132,6 +132,8 @@ export function Living({ simple, calm }: { simple: boolean; calm: boolean }) {
   )
 }
 
+/* Les shaders maison finissent par la conversion de couleur : sans passes d'image (téléphone), personne d'autre ne la fait. */
+
 /** Le dehors, projeté loin derrière l'ouverture : il glisse quand on se déplace, comme un vrai paysage. */
 function Outside() {
   const material = useMemo(
@@ -156,6 +158,8 @@ function Outside() {
             vec3 light = mix(texture2D(day, uv).rgb * 1.3, vec3(1.45), c.a * 0.75);
             vec3 moon = texture2D(dark, uv).rgb * 1.15 + c.rgb * c.a * 0.03;
             gl_FragColor = vec4(mix(light, moon, night), 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
           }`,
       }),
     [],
@@ -293,6 +297,8 @@ export function Steam({ calm }: { calm: boolean }) {
             float x = v.x - 0.5 + 0.13 * sin(v.y * 6.5 - time * 1.1) + 0.05 * sin(v.y * 15.0 - time * 1.9);
             float a = smoothstep(0.26, 0.0, abs(x)) * smoothstep(0.0, 0.2, v.y) * pow(1.0 - v.y, 1.4);
             gl_FragColor = vec4(vec3(1.0), a * (0.2 + 0.06 * sin(time * 0.8)));
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
           }`,
       }),
     [],
@@ -394,7 +400,11 @@ function Dust({ count, calm }: { count: number; calm: boolean }) {
           uniform sampler2D dot;
           uniform float dim;
           varying float glow;
-          void main() { gl_FragColor = vec4(1.0, 0.93, 0.8, texture2D(dot, gl_PointCoord).a * glow * dim); }`,
+          void main() {
+            gl_FragColor = vec4(1.0, 0.93, 0.8, texture2D(dot, gl_PointCoord).a * glow * dim);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
       }),
     [],
   )

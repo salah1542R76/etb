@@ -1,22 +1,35 @@
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
-import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
+import { useComfort } from '../state/comfort'
+import { usePlay } from '../state/play'
 import { play } from '../state/sound'
 import { useWorkspace } from '../state/workspace'
 import { Desktop } from './desktop'
 import { LabelTracker, Labels } from './labels'
 import { planScene, type SceneLayout } from './layout'
+import { pickTier, shouldDraw } from './quality'
 import { CAMERA, Rig } from './rig'
 import { Room } from './room'
+import { onSimFrame } from './simhost'
 import { Tower } from './tower'
 
-/** Téléphone ou petite machine : on garde la scène, on allège la lumière. */
-const isSimple = () => window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4
+/** Téléphone ou petite machine : on garde la scène, on allège la lumière et le rythme. */
+const readTier = () =>
+  pickTier({
+    coarse: window.matchMedia('(pointer: coarse)').matches,
+    cores: navigator.hardwareConcurrency ?? 8,
+    memory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+    calm: isCalm(),
+  })
 
 const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const TIER = readTier()
+/** Demandées dès le chargement, en parallèle de la pièce, pour ne pas la retarder. */
+const effects = TIER.effects ? import('./effects') : undefined
+const Effects = lazy(() => effects!)
 
 function canDraw(): boolean {
   try {
@@ -33,7 +46,8 @@ export default function Stage({ onReady }: { onReady?: () => void }) {
   const parts = useWorkspace((s) => s.build.parts)
   const gear = useWorkspace((s) => s.gear)
   const layout = useMemo(() => planScene(parts, gear), [parts, gear])
-  const [simple] = useState(isSimple)
+  const tier = TIER
+  const { simple } = tier
   const [calm] = useState(isCalm)
   const [drawable] = useState(canDraw)
   const look = useWorkspace((s) => s.look)
@@ -47,9 +61,12 @@ export default function Stage({ onReady }: { onReady?: () => void }) {
     <SceneBoundary>
       <Canvas
         shadows={{ type: THREE.VSMShadowMap }}
-        dpr={simple ? [1, 1.5] : quality === 2 ? [1, 2] : quality === 1 ? [1, 1.4] : 1}
+        dpr={tier.effects ? (quality === 2 ? tier.dpr : quality === 1 ? [1, 1.4] : 1) : tier.dpr}
         camera={CAMERA}
-        gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping }}
+        // Sans passes d'image, le lissage natif du navigateur remplace SMAA.
+        gl={{ antialias: !tier.effects, powerPreference: 'high-performance', toneMapping: tier.effects ? THREE.NoToneMapping : THREE.NeutralToneMapping }}
+        // Image à la demande : Pace règle le rythme, les commandes de caméra et React en demandent une quand ça bouge.
+        frameloop="demand"
         onCreated={() => onReady?.()}
         onPointerMissed={(e) => {
           if (e.type === 'click' && useWorkspace.getState().step === '3d') look(null)
@@ -68,19 +85,65 @@ export default function Stage({ onReady }: { onReady?: () => void }) {
           <LabelTracker />
           <Photo />
           {import.meta.env.DEV && <Probe />}
-          <EffectComposer multisampling={0} enableNormalPass={false}>
-            {quality === 0 ? <></> : <N8AO aoRadius={0.9} distanceFalloff={0.8} intensity={2.1} quality="medium" halfRes />}
-            <Bloom mipmapBlur intensity={0.5} luminanceThreshold={1.5} luminanceSmoothing={0.2} radius={0.62} />
-            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-            <SMAA />
-          </EffectComposer>
+          {tier.effects ? <Effects quality={quality} /> : <Plain />}
         </Suspense>
-        <PerformanceMonitor ms={300} iterations={8} bounds={() => [34, 120]} flipflops={2} onDecline={() => setQuality((q) => Math.max(0, q - 1))} />
+        {/* Au rythme réduit d'un téléphone, la mesure croirait à une machine lente : seulement sur ordinateur. */}
+        {tier.effects && <PerformanceMonitor ms={300} iterations={8} bounds={() => [34, 120]} flipflops={2} onDecline={() => setQuality((q) => Math.max(0, q - 1))} />}
+        <Pace idleFps={tier.idleFps} />
         <ShadowSaver layout={layout} />
       </Canvas>
       <Labels />
     </SceneBoundary>
   )
+}
+
+/** Dessin direct, sans passes : la photo (priorité 2) prend la main sur le rendu automatique, il faut donc le faire ici. */
+function Plain() {
+  const gl = useThree((s) => s.gl)
+  useFrame(({ scene, camera }) => gl.render(scene, camera), 1)
+  return null
+}
+
+/**
+ * Rythme des images. Pleine vitesse quand la personne touche la scène ou change quelque chose,
+ * sinon un rythme de repos : la pièce vit encore (chat, rideaux, poussières) sans chauffer le téléphone.
+ * Onglet caché : requestAnimationFrame s'arrête, la scène aussi.
+ */
+function Pace({ idleFps }: { idleFps: number }) {
+  const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    // Les premières secondes, la caméra arrive et les ombres se posent.
+    let busyUntil = performance.now() + 4000
+    let last = 0
+    let id = 0
+    const busy = (ms: number) => () => {
+      busyUntil = Math.max(busyUntil, performance.now() + ms)
+    }
+    const touched = busy(700)
+    // Un changement lance des fondus (nuit, caméra, ombres) d'environ 2,5 s.
+    const changed = busy(2600)
+    // Un jeu tourne sur l'écran : chaque image de la simulation compte, pas de rythme de repos.
+    const offs = [useWorkspace.subscribe(changed), useComfort.subscribe(changed), usePlay.subscribe(changed), onSimFrame(busy(120))]
+    const target = gl.domElement
+    const events = ['pointerdown', 'pointermove', 'wheel'] as const
+    for (const e of events) target.addEventListener(e, touched, { passive: true })
+    window.addEventListener('resize', changed)
+    const loop = (now: number) => {
+      id = requestAnimationFrame(loop)
+      if (!shouldDraw(now, last, busyUntil, idleFps)) return
+      last = now
+      invalidate()
+    }
+    id = requestAnimationFrame(loop)
+    return () => {
+      cancelAnimationFrame(id)
+      for (const off of offs) off()
+      for (const e of events) target.removeEventListener(e, touched)
+      window.removeEventListener('resize', changed)
+    }
+  }, [gl, invalidate, idleFps])
+  return null
 }
 
 /** Les ombres coûtent cher et changent peu : on ne les recalcule que pendant les mouvements. */
@@ -90,7 +153,9 @@ function ShadowSaver({ layout }: { layout: SceneLayout }) {
   const wake = useRef(6)
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
-    const off = useWorkspace.subscribe(() => {
+    const off = useWorkspace.subscribe((now, before) => {
+      // Le tiroir ou le panneau qui recadre la caméra ne déplace aucune ombre : sur téléphone, c'était 2,6 s d'ombres recalculées à chaque lâcher.
+      if (now.insets !== before.insets && (Object.keys(now) as (keyof typeof now)[]).every((k) => k === 'insets' || now[k] === before[k])) return
       wake.current = Math.max(wake.current, 2.6)
     })
     return () => {
@@ -114,14 +179,17 @@ function ShadowSaver({ layout }: { layout: SceneLayout }) {
 /** Garde l'image de la pièce : le bouton appareil photo envoie l'ordre, on capture juste après le dessin. */
 function Photo() {
   const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
   const wanted = useRef(false)
   useEffect(() => {
     const go = () => {
       wanted.current = true
+      // Image à la demande : au repos, rien ne dessinerait la photo.
+      invalidate()
     }
     window.addEventListener('etabli:photo', go)
     return () => window.removeEventListener('etabli:photo', go)
-  }, [])
+  }, [invalidate])
   useFrame(() => {
     if (!wanted.current) return
     wanted.current = false

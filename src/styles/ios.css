@@ -455,6 +455,11 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 @media (max-width: 22.5rem) {
   .mark span { display: none; }
 }
+/* Doigt (téléphone, tablette) : le flou se recalcule à chaque image de la 3D, un rayon court coûte bien moins cher. Le verre y est déjà presque opaque. */
+@media (pointer: coarse) {
+  .glass { -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }
+  .tag { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+}
 @media (prefers-reduced-transparency: reduce) {
   .glass, .tag { background: var(--color-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
