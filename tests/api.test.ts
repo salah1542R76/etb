@@ -24,7 +24,7 @@ describe('API', () => {
 
   test('dit si Claude est branché', async () => {
     expect(await (await offline.request('/api/status')).json()).toEqual({ ai: false, payments: false })
-    expect(await (await online().request('/api/status')).json()).toEqual({ ai: true, payments: false })
+    expect(await (await online().request('/api/status')).json()).toEqual({ ai: true, prices: ['Recherche web (Claude)'], payments: false })
   })
 
   test('sans clé, répond 503 en français', async () => {

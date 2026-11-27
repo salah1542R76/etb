@@ -5,6 +5,7 @@ import type { Line } from '../core/model'
 import { euros, signedEuros } from '../core/money'
 import { useWorkspace } from '../state/workspace'
 import { Button, Price, StoreName, StorePick } from './controls'
+import { TodayPrices } from './purchase'
 import { StorageGauge } from './storage'
 import { LockedRow } from './wallet'
 
@@ -72,6 +73,7 @@ function PartDetail({ line }: { line: Line }) {
       </ul>
       {line.part.kind === 'ssd' && <StorageGauge gb={line.part.gb} />}
       {line.price > 0 && <StorePick item={line.part} store={line.store} />}
+      {line.price > 0 && <TodayPrices itemId={line.part.id} catalog={line.price} />}
       <h3>Remplacer</h3>
       <p className="note">{lesson.look}</p>
       {shown.length === 0 && <p className="note">Aucune autre pièce dans les magasins cochés.</p>}

@@ -156,9 +156,20 @@ Le catalogue a été complété le 25/11/2026 avec une cinquantaine de référen
 
 Les longueurs, hauteurs et puissances du catalogue sont prudentes mais arrondies. Vérifie la fiche avant d'acheter.
 
-## Pourquoi pas de prix en direct automatiques
+## Prix du jour
 
-Leboncoin n'a pas d'accès officiel et bloque les robots. Amazon et AliExpress réservent le leur aux affiliés validés. Le site ne contourne rien : il ouvre la recherche du magasin déjà remplie, et Claude cherche des annonces avec la recherche web, limitée aux magasins cochés. Un lien que la recherche n'a pas renvoyé n'est jamais affiché.
+Le bouton « Vérifier les prix du jour » (sur chaque pièce ouverte, sur chaque ligne de l'étape Achat, et une fois pour toute la liste) demande au serveur les prix actuels chez les magasins cochés. Il montre pour chaque offre le prix, le magasin, le lien, la disponibilité quand la source la donne, et la date et l'heure de la vérification. La moins chère qui n'est pas en rupture est marquée « Meilleur prix ». Ce qui manque s'affiche « non disponible », jamais deviné. Les prix du catalogue restent affichés avec leur date.
+
+Les sources sont dans `server/prices/` : chacune n'est branchée que si ses clés sont là, et le serveur les interroge en même temps (une source en panne ou trop lente n'empêche pas les autres). Une réponse complète est gardée 4 heures en mémoire par article et magasins ; chaque vérification non gardée compte dans les plafonds d'appels de Claude (`AI_CALLS_PER_VISITOR_HOUR`, `AI_CALLS_PER_DAY`).
+
+| Source | À donner | État |
+| --- | --- | --- |
+| Recherche web de Claude (`server/prices/claude.ts`) | `ANTHROPIC_API_KEY` | Marche dès que la clé est là. Claude cherche sur les sites des magasins et recopie le prix écrit dans le résultat ; un lien que la recherche n'a pas renvoyé n'est jamais affiché. Le prix vient d'un résultat de recherche : le site demande de le confirmer sur la page. |
+| API officielle Amazon (`server/prices/amazon.ts`) | `AMAZON_CREATORS_CLIENT_ID`, `AMAZON_CREATORS_CLIENT_SECRET`, `AMAZON_PARTNER_TAG` | Modèle seulement. L'ancienne Product Advertising API a été retirée par Amazon en mai 2026 au profit de la Creators API, réservée aux affiliés validés. Le connecteur reste à écrire avec de vrais identifiants : en attendant, la source reste débranchée même si les clés sont données, et le démarrage le signale. |
+
+Sans aucune source, le site l'écrit : « Prix du jour indisponibles : aucune source de prix n'est branchée. » Workers AI (le chat gratuit) n'est pas une source : il ne navigue pas, il ne pourrait qu'inventer un prix. Leboncoin n'a pas d'accès officiel et bloque les robots ; le site ne contourne rien.
+
+Pour ajouter une source : un fichier dans `server/prices/` qui rend un `PriceProvider` (voir `registry.ts`), branché dans `priceProvidersFrom` (`server/assemble.ts`), avec ses tests dans `tests/prices.test.ts`.
 
 ## Organisation
 

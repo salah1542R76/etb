@@ -5,6 +5,9 @@ import { createGuard, type Guard, type GuardOptions } from './guard'
 import type { Ledger } from './ledger-core'
 import { resendMailer, type Mailer } from './mail'
 import { createPayments, type Payments } from './payments'
+import { amazonPrices } from './prices/amazon'
+import { claudePrices } from './prices/claude'
+import type { PriceProvider } from './prices/registry'
 import { stripeGateway } from './stripe'
 
 /** Les réglages du site : `process.env` sur Node, les variables et secrets du Worker sur Cloudflare. */
@@ -68,11 +71,19 @@ export function paymentsFrom(env: Env, openLedger: () => Ledger, warn: (message:
   })
 }
 
-export const apiFrom = (env: Env, payments: Payments | undefined, makeGuard: GuardMaker = (_name, options) => createGuard(options), ai?: AiBinding) =>
+/**
+ * Sources des prix du jour, chacune seulement si ses clés sont là. Workers AI n'en fait pas partie : il ne navigue pas,
+ * il ne pourrait qu'inventer un prix.
+ */
+export const priceProvidersFrom = (env: Env, client: ReturnType<typeof claudeFromEnv>, warn: (message: string) => void = console.warn): PriceProvider[] =>
+  [client && claudePrices(client), amazonPrices(env, warn)].filter((p): p is PriceProvider => !!p)
+
+export const apiFrom = (env: Env, payments: Payments | undefined, makeGuard: GuardMaker = (_name, options) => createGuard(options), ai?: AiBinding, client = claudeFromEnv()) =>
   createApi({
-    client: claudeFromEnv(),
+    client,
     ai,
     payments,
+    prices: priceProvidersFrom(env, client),
     guard: makeGuard('ai', {
       perIp: number(env.AI_CALLS_PER_VISITOR_HOUR, 25),
       windowMs: 3600_000,

@@ -11,6 +11,8 @@ import { findOffers, type Ask, type FoundOffer } from './finder'
 import { chat, type AiBinding } from './freeai'
 import { visitor, type Guard } from './guard'
 import type { Payments } from './payments'
+import { claudePrices } from './prices/claude'
+import { checkPrices, type PriceCheck, type PriceProvider } from './prices/registry'
 
 export interface ApiOptions {
   client: Anthropic | undefined
@@ -21,6 +23,8 @@ export interface ApiOptions {
   payments?: Payments | undefined
   advise?: (client: Anthropic, question: Question) => Promise<Advice>
   find?: (client: Anthropic, ask: Ask) => Promise<FoundOffer[]>
+  /** Sources des prix du jour. Par défaut : la recherche web de Claude si sa clé est là. */
+  prices?: readonly PriceProvider[]
 }
 
 const QuestionSchema = z.object({
@@ -34,15 +38,20 @@ const OffersSchema = z.object({ id: z.string().max(60), stores: z.array(z.enum(S
 const CACHE_MS = 6 * 3600_000
 const CACHE_MAX = 500
 
-export function createApi({ client, ai, guard,payments, advise = askClaude, find = findOffers }: ApiOptions) {
+// Prix du jour : quelques heures suffisent, et chaque vérification coûte un appel payant.
+const PRICE_CACHE_MS = 4 * 3600_000
+export const NO_PRICE_SOURCE = 'Prix du jour indisponibles : aucune source de prix n’est branchée.'
+
+export function createApi({ client, ai, guard,payments, advise = askClaude, find = findOffers, prices = client ? [claudePrices(client, find)] : [] }: ApiOptions) {
   const app = new Hono()
   const cache = new Map<string, { at: number; offers: Promise<FoundOffer[]> }>()
+  const priceCache = new Map<string, { at: number; check: Promise<PriceCheck> }>()
 
   const small = bodyLimit({ maxSize: 40_000, onError: (c) => c.json({ error: 'Demande trop grosse.' }, 413) })
   // Le webhook de Stripe a sa propre limite, plus large.
   app.use('/api/*', (c, next) => (c.req.path === '/api/stripe/webhook' ? next() : small(c, next)))
 
-  app.get('/api/status', (c) => c.json({ ai: !!client, ...(ai ? { chat: true } : {}), payments: payments?.mode ?? false }))
+  app.get('/api/status', (c) => c.json({ ai: !!client, ...(ai ? { chat: true } : {}), ...(prices.length ? { prices: prices.map((p) => p.label) } : {}), payments: payments?.mode ?? false }))
   if (payments) app.route('/', payments.routes)
 
   const refuse = (c: Context) => {
@@ -124,6 +133,29 @@ export function createApi({ client, ai, guard,payments, advise = askClaude, find
       return down(c, error)
     }
   })
+
+  // ----- Prix du jour (server/prices) -----
+  app.post('/api/prices', async (c) => {
+    if (!prices.length) return c.json({ error: NO_PRICE_SOURCE }, 503)
+    const body = OffersSchema.safeParse(await c.req.json().catch(() => null))
+    const item = body.success ? (findPart(body.data.id) ?? findGear(body.data.id)) : undefined
+    if (!body.success || !item) return c.json({ error: 'Article ou magasin inconnu.' }, 400)
+    const stores = STORES.filter((s) => body.data.stores.includes(s))
+    const key = `${item.id}|${stores.join()}`
+    const hit = priceCache.get(key)
+    if (hit && Date.now() - hit.at < PRICE_CACHE_MS) return c.json(await hit.check)
+    const refused = refuse(c)
+    if (refused) return refused
+    if (priceCache.size >= CACHE_MAX) priceCache.delete(priceCache.keys().next().value!)
+    const price = (bestOffer(item, stores) ?? bestOffer(item, [...STORES]))!.price
+    const check = checkPrices(prices, { id: item.id, name: `${item.brand} ${item.name}`, query: item.query, price, stores })
+    priceCache.set(key, { at: Date.now(), check })
+    const result = await check
+    // On ne garde que les réponses complètes : une source muette ou une liste vide se retente au prochain clic.
+    if (!result.offers.length || result.sources.some((s) => s.status !== 'ok')) priceCache.delete(key)
+    return c.json(result)
+  })
+  // ----- Fin prix du jour -----
 
   app.all('/api/*', (c) => c.json({ error: 'Adresse inconnue.' }, 404))
 
