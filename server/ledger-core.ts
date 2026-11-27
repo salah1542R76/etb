@@ -268,7 +268,8 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
   }
   /**
    * Premier achat payé d'un filleul (appelé dans `grant`, sous le même verrou et la même écriture) : récompense les
-   * deux comptes une seule fois, ou refuse pour toujours si le parrain a atteint son plafond.
+   * deux comptes une seule fois. Parrain au plafond : le filleul reçoit quand même ses crédits promis, le parrain rien
+   * (état `refused`, `referrer` à 0), pour toujours.
    */
   function rewardReferral(wallet: string, ref: string) {
     const email = ownerOf(wallet)
@@ -278,18 +279,16 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
     const t = now()
     // Les récompenses reprises comptent aussi : acheter, se faire rembourser et recommencer ne contourne pas le plafond.
     const recent = [...refLinks.values()].filter((l) => l.by === link.by && (l.state === 'earned' || l.state === 'revoked') && t - (l.done ?? 0) < REFERRAL.windowMs).length
-    Object.assign(link, { ref, done: t })
-    if (recent >= REFERRAL.perMonth) {
-      link.state = 'refused'
-      return
-    }
-    Object.assign(link, { state: 'earned', referrer: REFERRAL.referrer, referee: REFERRAL.referee })
+    const capped = recent >= REFERRAL.perMonth
+    Object.assign(link, { ref, done: t, state: capped ? 'refused' : 'earned', referrer: capped ? 0 : REFERRAL.referrer, referee: REFERRAL.referee })
     bonus(wallet, REFERRAL.referee, `parrainage:filleul:${ref}`)
-    bonus(parent.wallet, REFERRAL.referrer, `parrainage:parrain:${ref}`)
+    if (!capped) bonus(parent.wallet, REFERRAL.referrer, `parrainage:parrain:${ref}`)
   }
+  const rewarded = (l: ReferralLink) => l.state === 'earned' || l.state === 'refused'
   /** L'achat qui a déclenché une récompense est remboursé ou contesté : on reprend les deux récompenses. */
   function revokeReferral(ref: string) {
-    const found = [...refLinks].find(([, l]) => l.ref === ref && l.state === 'earned')
+    // `refused` aussi : le filleul y a reçu son bonus. Une fois repris, ce lien compte dans le plafond (un peu plus strict, sans danger).
+    const found = [...refLinks].find(([, l]) => l.ref === ref && rewarded(l))
     if (!found) return
     const [email, link] = found
     const child = accounts.get(email)
@@ -343,7 +342,8 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
         .map((l) => ({ at: l.done ?? l.at, state: l.state, credits: l.state === 'pending' ? REFERRAL.referrer : (l.referrer ?? 0) }))
         .sort((a, b) => b.at - a.at)
         .slice(0, 50),
-      mine: refLinks.get(email)?.state,
+      // Côté filleul, `refused` veut dire bonus reçu (seul le parrain était au plafond).
+      mine: refLinks.get(email)?.state === 'refused' ? 'earned' : refLinks.get(email)?.state,
     }
   }
   // --- Parrainage (fin) ---
@@ -394,7 +394,7 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
         if (voided.has(paymentIntent)) return 0
         const found = [...grants].find(([, g]) => g.pi === paymentIntent && !g.revoked)
         // Parrainage : si cet achat a déclenché une récompense, état complet gardé pour tout remettre en cas d'échec.
-        const before = found && [...refLinks.values()].some((l) => l.ref === found[0] && l.state === 'earned') ? serialize() : undefined
+        const before = found && [...refLinks.values()].some((l) => l.ref === found[0] && rewarded(l)) ? serialize() : undefined
         // Remboursement vu avant l'achat : on s'en souvient, l'achat qui suit ne donnera rien.
         voided.add(paymentIntent)
         const [ref, grant] = found ?? []
@@ -507,7 +507,8 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
         if (!accounts.has(email)) throw new Error('Compte inconnu')
         let code = refCodes.get(email)
         // On n'écrit que si quelque chose change : ouvrir le panneau ne réécrit pas tout le registre.
-        if (code && (!device || code.devices.includes(device))) return referralView(email)
+        // Liste pleine : on n'écrit plus ici (sinon des identifiants inventés forceraient une écriture à chaque appel) ; la connexion, freinée, la fait tourner.
+        if (code && (!device || code.devices.includes(device) || code.devices.length >= DEVICES_PER_REFERRER)) return referralView(email)
         const before = serialize()
         if (!code) {
           const taken = new Set([...refCodes.values()].map((c) => c.code))

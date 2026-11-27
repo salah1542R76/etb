@@ -259,7 +259,7 @@ describe('anti-abus', () => {
     expect(bad.parrain).toBeUndefined()
   })
 
-  test(`plafond : ${REFERRAL.perMonth} récompenses de parrain par 30 jours, la suivante est refusée pour de bon`, async () => {
+  test(`plafond : ${REFERRAL.perMonth} récompenses de parrain par 30 jours, au-delà seul le filleul reçoit son bonus`, async () => {
     let t = 1_000_000_000
     const ctx = setup({ now: () => t, ledger: openLedgerOn({}, () => t) })
     const p = await referrer(ctx)
@@ -271,14 +271,47 @@ describe('anti-abus', () => {
     expect(await credits(ctx, p.token)).toBe(REFERRAL.perMonth * REFERRAL.referrer)
     const view = await linkOf(ctx, p.token)
     expect(view.rewards.filter((r) => r.state === 'refused')).toHaveLength(1)
-    // Le dernier filleul n'a rien eu non plus, et un deuxième achat ne relance rien.
-    const last = ctx.ledger.session(idOf((await login(ctx, `f${REFERRAL.perMonth}@ex.fr`)).token))!
-    expect(ctx.ledger.view(last.wallet).credits).toBe(1000)
+    expect(view.rewards.find((r) => r.state === 'refused')!.credits).toBe(0)
+    // Le dernier filleul a bien les crédits promis, et un deuxième achat ne relance rien.
+    const lastLogin = await login(ctx, `f${REFERRAL.perMonth}@ex.fr`)
+    const last = ctx.ledger.session(idOf(lastLogin.token))!
+    expect(ctx.ledger.view(last.wallet).credits).toBe(1000 + REFERRAL.referee)
+    expect((await linkOf(ctx, lastLogin.token)).mine).toBe('earned')
+    await buy(ctx, lastLogin.token)
+    expect(ctx.ledger.view(last.wallet).credits).toBe(2000 + REFERRAL.referee)
+    expect(await credits(ctx, p.token)).toBe(REFERRAL.perMonth * REFERRAL.referrer)
     // 30 jours plus tard, le plafond se libère pour les nouveaux filleuls.
     t += REFERRAL.windowMs
     const later = await login(ctx, 'tard@ex.fr', { parrain: p.code })
     await buy(ctx, later.token)
     expect(await credits(ctx, p.token)).toBe((REFERRAL.perMonth + 1) * REFERRAL.referrer)
+  })
+
+  test('plafond atteint puis achat remboursé : le bonus du filleul est repris, le parrain ne perd rien', async () => {
+    let t = 1_000_000_000
+    const ctx = setup({ now: () => t, ledger: openLedgerOn({}, () => t) })
+    const p = await referrer(ctx)
+    let last: { token: string } | undefined
+    let s: PaidSession | undefined
+    for (let i = 0; i <= REFERRAL.perMonth; i++) {
+      t += 61_000
+      last = await login(ctx, `f${i}@ex.fr`, { parrain: p.code })
+      s = await buy(ctx, last.token)
+    }
+    await hook(ctx, { kind: 'refunded', paymentIntent: s!.paymentIntent! })
+    await hook(ctx, { kind: 'refunded', paymentIntent: s!.paymentIntent! })
+    expect(await credits(ctx, last!.token)).toBe(0)
+    expect(await credits(ctx, p.token)).toBe(REFERRAL.perMonth * REFERRAL.referrer)
+    expect((await linkOf(ctx, last!.token)).mine).toBe('revoked')
+  })
+
+  test("des identifiants d'appareil inventés ne forcent pas une écriture du registre à chaque ouverture", async () => {
+    let writes = 0
+    const ctx = setup({ ledger: openLedgerOn({ write: async () => void writes++ }) })
+    const { token } = await login(ctx, 'p@ex.fr')
+    const before = writes
+    for (let i = 0; i < 30; i++) await linkOf(ctx, token, i.toString(16).padStart(40, 'c'))
+    expect(writes - before).toBeLessThanOrEqual(10)
   })
 })
 

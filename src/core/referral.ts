@@ -16,7 +16,7 @@ export const REFERRAL = {
 export const REFERRAL_CODE = /^[a-hjkmnp-z2-9]{8}$/
 export const REFERRAL_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 
-/** En attente du premier achat, gagné, repris (achat remboursé ou contesté), refusé (plafond du parrain atteint). */
+/** En attente du premier achat, gagné, repris (achat remboursé ou contesté), refusé (plafond du parrain atteint : le filleul a son bonus, pas le parrain). */
 export type ReferralState = 'pending' | 'earned' | 'revoked' | 'refused'
 
 /** Le parrainage d'un compte, tel que le navigateur a le droit de le voir (aucune adresse de filleul). */

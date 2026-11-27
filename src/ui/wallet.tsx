@@ -103,7 +103,7 @@ const REWARD_LABEL: Record<ReferralState, string> = {
   pending: 'En attente de son premier achat',
   earned: 'Gagné',
   revoked: 'Repris : achat remboursé',
-  refused: 'Plafond du mois atteint',
+  refused: 'Plafond atteint : rien pour toi',
 }
 const day = (at: number) => new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 
@@ -164,7 +164,7 @@ function Referral() {
       ) : (
         <div className="recover">
           <p className="note">
-            Quand une personne invitée crée son compte avec ton lien et fait son premier achat, tu gagnes {creditsText(referral.referrer)} et elle {creditsText(referral.referee)}. Rien à l’inscription seule. Si cet achat est remboursé, les deux bonus sont repris.
+            Quand une personne invitée crée son compte avec ton lien et fait son premier achat, tu gagnes {creditsText(referral.referrer)} et elle {creditsText(referral.referee)}. Rien à l’inscription seule. Au-delà de {REFERRAL.perMonth} récompenses en 30 jours, seule la personne invitée reçoit son bonus. Si cet achat est remboursé, les deux bonus sont repris.
           </p>
           <label className="referral__label" htmlFor="referral-link">
             Ton lien
@@ -199,9 +199,7 @@ function Referral() {
                 ? `Tu as été invité : ton premier achat te donnera ${creditsText(referral.referee)} de plus.`
                 : referral.mine === 'earned'
                   ? `Ton parrainage t’a rapporté ${creditsText(referral.referee)}.`
-                  : referral.mine === 'revoked'
-                    ? 'Ton bonus de parrainage a été repris avec le remboursement.'
-                    : 'Ton parrain avait atteint son plafond du mois : pas de bonus cette fois.'}
+                  : 'Ton bonus de parrainage a été repris avec le remboursement.'}
             </p>
           )}
         </div>
