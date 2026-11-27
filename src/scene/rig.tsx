@@ -2,6 +2,7 @@ import { CameraControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useAssembly } from '../state/assembly'
 import { useWorkspace } from '../state/workspace'
 import { shotFor, type SceneLayout } from './layout'
 
@@ -18,6 +19,8 @@ export function Rig({ layout, calm }: { layout: SceneLayout; calm: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const first = useRef(true)
   const shift = useRef({ x: 0, y: 0, ready: false })
+  // Pendant le montage en 3D, c'est la scène du montage qui cadre.
+  const assembling = useAssembly((s) => s.active)
 
   // Le panneau couvre un côté : on décale l'image, sans la déformer.
   useFrame((_, dt) => {
@@ -34,7 +37,7 @@ export function Rig({ layout, calm }: { layout: SceneLayout; calm: boolean }) {
 
   useEffect(() => {
     const controls = ref.current
-    if (!controls) return
+    if (!controls || assembling) return
     const { target, from, radius, span } = shotFor(focus, layout, exploded)
     const half = Math.tan((FOV * Math.PI) / 360)
     const w = Math.max(240, width - left) / height
@@ -47,7 +50,7 @@ export function Rig({ layout, calm }: { layout: SceneLayout; calm: boolean }) {
     const eye = new THREE.Vector3(...target).add(dir)
     void controls.setLookAt(eye.x, Math.max(eye.y, -5.6), eye.z, ...target, !first.current && !calm)
     first.current = false
-  }, [focus, exploded, layout, width, height, calm, left, bottom, top])
+  }, [focus, exploded, layout, width, height, calm, left, bottom, top, assembling])
 
   return (
     <CameraControls

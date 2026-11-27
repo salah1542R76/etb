@@ -4,7 +4,9 @@ import { useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { LESSONS } from '../core/lessons'
 import type { Gpu, Kind } from '../core/model'
+import { useAssembly } from '../state/assembly'
 import { isPartFocus, useWorkspace } from '../state/workspace'
+import { AssemblyScene } from './assembly/scene'
 import { Chassis, PowerSupply } from './chassis'
 import { AirCooler, LiquidCooler } from './cooling'
 import { Merge, idOf } from './fused'
@@ -119,6 +121,14 @@ export function Tower({ layout }: { layout: SceneLayout }) {
   const overview = !open
   const sig = idOf(parts.case, parts.board, parts.cpu, parts.cooler, parts.ram, parts.ssd, parts.gpu, parts.psu)
   useCursor(overview && hover === 'pc')
+  // Montage en 3D : la tour laisse la place à la scène du montage, au même endroit.
+  const assembling = useAssembly((s) => s.active)
+  if (assembling)
+    return (
+      <group position={[layout.pc.pos[0], layout.pc.pos[1] + 0.14, layout.pc.pos[2]]} rotation={[0, layout.pc.turn, 0]}>
+        <AssemblyScene layout={layout} />
+      </group>
+    )
 
   return (
     <group

@@ -5,6 +5,7 @@ import { KINDS, isCategory, type Category, type Kind } from '../core/model'
 import { STORE_INFO, searchUrl } from '../core/stores'
 import { useReveal } from '../state/access'
 import { isPartFocus, useWorkspace, type Focus } from '../state/workspace'
+import { AssemblyEntry } from './assembly'
 import { Button, Price } from './controls'
 import { Glyph, type GlyphName } from './glyphs'
 import { StorageGauge } from './storage'
@@ -101,6 +102,7 @@ export function Explore() {
               </li>
             ))}
           </ul>
+          <AssemblyEntry />
         </>
       )}
       {(focus === 'pc' || focus === 'case') && <TowerSheet />}
@@ -149,6 +151,7 @@ function TowerSheet() {
       ) : (
         <Unlock focus={['pc']} title="Débloque ton PC" />
       )}
+      <AssemblyEntry />
     </>
   )
 }

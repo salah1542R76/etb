@@ -5,6 +5,7 @@ import { euros } from '../core/money'
 import { STORE_INFO } from '../core/stores'
 import { useReveal } from '../state/access'
 import { useWorkspace } from '../state/workspace'
+import { AssemblyEntry } from './assembly'
 import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
 import { FpsPanel } from './fpspanel'
@@ -73,6 +74,8 @@ export function PcStep() {
           Revenir à la proposition d’Établi
         </Button>
       )}
+
+      <AssemblyEntry />
 
       {prefs.usage !== 'bureau' && <FpsPanel />}
 
