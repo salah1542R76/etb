@@ -181,6 +181,8 @@ export interface Prefs {
   quiet: boolean
   compact: boolean
   wifi: boolean
+  /** Refroidissement voulu : liquide (watercooling, AIO) ou à air. */
+  cooling: 'indifferent' | 'liquide' | 'air'
   minRam: 16 | 32 | 64
   minStorage: 500 | 1000 | 2000
   stores: Store[]
@@ -217,6 +219,7 @@ export const DEFAULT_PREFS: Prefs = {
   quiet: false,
   compact: false,
   wifi: false,
+  cooling: 'indifferent',
   minRam: 16,
   minStorage: 1000,
   stores: [...STORES],

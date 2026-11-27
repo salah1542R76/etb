@@ -257,3 +257,16 @@ describe('blend', () => {
     expect(blend(now, { brands: {}, avoidBrands: [] })).toMatchObject({ brands: {}, avoidBrands: [] })
   })
 })
+
+describe('refroidissement liquide', () => {
+  test.each([
+    ['mets un watercooling', 'liquide'],
+    ['je veux un water cooling', 'liquide'],
+    ['un AIO 360', 'liquide'],
+    ['refroidissement liquide stp', 'liquide'],
+    ['pas de watercooling', 'air'],
+    ['un bon ventirad', 'air'],
+  ])('%s', (text, cooling) => {
+    expect(parseWishes(text).prefs.cooling).toBe(cooling)
+  })
+})

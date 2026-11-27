@@ -234,7 +234,7 @@ function pools(prefs: Prefs): Pools {
     ssds: brand(ifAny(priced('ssd', prefs), (x) => x.p.gb >= prefs.minStorage)),
     psus: brand(priced('psu', prefs)),
     cases: brand(cases),
-    coolers: brand(priced('cooler', prefs)),
+    coolers: brand(prefs.cooling === 'indifferent' ? priced('cooler', prefs) : ifAny(priced('cooler', prefs), (x) => (x.p.type === 'aio') === (prefs.cooling === 'liquide'))),
   }
 }
 
@@ -401,7 +401,7 @@ export function compose(input: Prefs, choice: StoreChoice = {}): Build {
   // Trop cher ou introuvable : on relâche les goûts, puis les marques, jamais les magasins.
   const looser: Partial<Prefs>[] = [
     { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16 },
-    { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16, cpuBrand: 'indifferent', gpuBrand: 'indifferent', wifi: false, brands: {}, avoidBrands: [], gpuChip: '' },
+    { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16, cpuBrand: 'indifferent', gpuBrand: 'indifferent', wifi: false, cooling: 'indifferent', brands: {}, avoidBrands: [], gpuChip: '' },
   ]
   for (const patch of looser) {
     if (found.best) break
@@ -550,6 +550,7 @@ export function unmet(parts: BuildParts, prefs: Prefs): string[] {
   if (parts.ram.gb < prefs.minRam) out.push(`${prefs.minRam} Go de mémoire`)
   if (parts.ssd.gb < prefs.minStorage) out.push(prefs.minStorage === 2000 ? '2 To de stockage' : '1 To de stockage')
   if (prefs.gpuChip && prefs.usage !== 'bureau' && parts.gpu.chip !== prefs.gpuChip) out.push(prefs.gpuChip)
+  if (prefs.cooling === 'liquide' && parts.cooler.type !== 'aio') out.push('refroidissement liquide')
   for (const k of KINDS) {
     const named = prefs.brands?.[k] ?? []
     if (named.length && !named.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} ${named.join(' ou ')}`)

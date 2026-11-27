@@ -41,6 +41,7 @@ const CHOICES = [
   ['q', 'quiet', [false, true]],
   ['k', 'compact', [false, true]],
   ['w', 'wifi', [false, true]],
+  ['wc', 'cooling', ['indifferent', 'liquide', 'air']],
 ] as const
 
 const pairs = (map: Record<string, string | number>) =>

@@ -78,6 +78,17 @@ export function PcStep() {
 
       <Assistant label="Changer quelque chose" example="Plus silencieux, et 32 Go de mémoire" />
 
+      {/* Publicité pour un autre site du même éditeur : signalée comme telle. */}
+      <a className="promo" href="https://tikwave.fr/?utm_source=etbpc" target="_blank" rel="noopener">
+        <img src="/tikwave.jpg" alt="Page d’accueil de TikWave : les sons TikTok, sans la vidéo" width={390} height={560} loading="lazy" decoding="async" />
+        <span className="promo__text">
+          <span className="promo__tag">Publicité</span>
+          <strong>TikWave</strong>
+          <span>Tes sons TikTok en playlist, sans la vidéo, même écran éteint.</span>
+          <span className="promo__go">L’obtenir maintenant</span>
+        </span>
+      </a>
+
       <div className="step__foot">
         <Button kind="primary" onClick={() => setStep('setup')}>
           Choisir le setup

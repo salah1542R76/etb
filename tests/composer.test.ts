@@ -422,3 +422,19 @@ describe('marques et modèles demandés', () => {
     if (cheap.parts.gpu.brand !== 'Asus') expect(unmet(cheap.parts, q)).toContain('carte graphique Asus')
   })
 })
+
+describe('refroidissement demandé', () => {
+  test('watercooling demandé : la config en a un, sinon elle le dit', () => {
+    for (const budget of [1000, 1600, 3000]) {
+      const p = prefs({ budget, cooling: 'liquide' })
+      const build = compose(p)
+      if (build.parts.cooler.type !== 'aio') expect(unmet(build.parts, p), `${budget}`).toContain('refroidissement liquide')
+      else expect(build.missing, `${budget}`).toBe(0)
+    }
+    expect(compose(prefs({ budget: 1600, cooling: 'liquide' })).parts.cooler.type).toBe('aio')
+  })
+
+  test('à air demandé : jamais de liquide', () => {
+    expect(compose(prefs({ budget: 3000, cooling: 'air' })).parts.cooler.type).not.toBe('aio')
+  })
+})

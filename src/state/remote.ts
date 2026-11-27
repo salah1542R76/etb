@@ -102,7 +102,9 @@ export const useRemote = create<Remote>()((set, get) => {
     }
     if (answer) {
       const unmet = missed.length ? ` Pas pris en compte : ${missed.join(', ')}.` : ''
-      say('assistant', `${answer.reply}${unmet}`, { understood, missed, lead: answer.reply })
+      // L'IA ne doit jamais annoncer un changement que le site n'a pas fait.
+      const reply = answer.command && !understood.length ? 'Je n’ai rien pu changer dans ta config avec cette demande. Essaie avec d’autres mots, par exemple « watercooling » ou « plus de mémoire ».' : answer.reply
+      say('assistant', `${reply}${unmet}`, { understood, missed, lead: reply })
       return
     }
     const lead = why ? `${why} ` : ''

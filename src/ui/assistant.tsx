@@ -13,6 +13,7 @@ function retained(prefs: Prefs): { label: string; clear: Partial<Prefs> }[] {
       out.push({ label: slot === 'all' ? brand : `${slotLabel(slot)} ${brand}`, clear: { brands: { ...prefs.brands, [slot]: list.filter((b) => b !== brand) } } })
   for (const brand of prefs.avoidBrands ?? []) out.push({ label: `sans ${brand}`, clear: { avoidBrands: prefs.avoidBrands.filter((b) => b !== brand) } })
   if (prefs.gpuChip) out.push({ label: prefs.gpuChip, clear: { gpuChip: '' } })
+  if (prefs.cooling !== 'indifferent') out.push({ label: prefs.cooling === 'liquide' ? 'refroidissement liquide' : 'refroidissement à air', clear: { cooling: 'indifferent' } })
   const { inches, oled, ultrawide, curved } = prefs.screen ?? {}
   if (inches) out.push({ label: `écran ${inches} pouces`, clear: { screen: { ...prefs.screen, inches: undefined } } })
   if (oled) out.push({ label: 'écran OLED', clear: { screen: { ...prefs.screen, oled: false } } })
@@ -118,7 +119,7 @@ export function Assistant({ label, example }: { label: string; example: string }
         {ai
           ? 'Claude ajuste la config pour toi.'
           : chat
-          ? 'Parle à l’IA avec tes mots : elle répond et le site ajuste la config. Ton message est traité par Cloudflare Workers AI, n’y mets rien de personnel.'
+          ? 'N’écris pas d’informations personnelles dans tes messages.'
           : `Marque, modèle, jeu, budget, couleur, magasins, ou un changement comme « plus de mémoire ». Par exemple « ${EXAMPLES[messages.length % EXAMPLES.length]} ».`}
       </p>
     </form>

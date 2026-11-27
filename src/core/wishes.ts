@@ -691,6 +691,15 @@ export function parseWishes(input: string, current?: Now): Wishes {
     prefs.compact = true
     say('compact')
   }
+  // Watercooling, AIO, refroidissement liquide : un réglage à part, sinon le moteur ne peut pas l'appliquer.
+  const LIQUID = String.raw`water ?cool\w*|\baio\b|all[- ]in[- ]one|refroidi\w* (?:a l'|par )?(?:eau|liquide)|\bliquide\b|\bwc\b`
+  if (has(LIQUID)) {
+    prefs.cooling = refuses(LIQUID) ? 'air' : 'liquide'
+    say(prefs.cooling === 'liquide' ? 'refroidissement liquide' : 'refroidissement à air')
+  } else if (has(String.raw`ventirad|refroidi\w* (?:a|par) (?:l')?air|air ?cool\w*`) && !refuses('ventirad')) {
+    prefs.cooling = 'air'
+    say('refroidissement à air')
+  }
   if (has('wifi|bluetooth')) {
     prefs.wifi = !refuses('wifi')
     say(prefs.wifi ? 'wifi' : 'sans wifi')
