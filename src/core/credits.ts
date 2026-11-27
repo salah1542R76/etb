@@ -1,4 +1,4 @@
-import type { Category, Kind, Prefs } from './model'
+import { isCategory, isKind, type Category, type Kind, type Prefs } from './model'
 
 /**
  * Tout ce qui touche aux crédits et qui doit être pareil dans le navigateur et sur le serveur :
@@ -118,7 +118,11 @@ export const GEAR_FIELDS = ['gearBudget', 'stores', 'color', 'rgb', 'usage', 're
 export function fingerprint(prefs: Prefs, section: Section): string {
   const fields = section === 'pc' ? PC_FIELDS : GEAR_FIELDS
   const values = fields.map((k) => (k === 'stores' ? [...prefs.stores].sort() : prefs[k]))
-  return hash(JSON.stringify([PRINT_VERSION, ...values]))
+  // --- Déjà à toi : ajouté seulement s'il y en a, pour que les empreintes déjà payées ne bougent pas.
+  const mine = Object.entries(prefs.owned ?? {})
+    .filter(([k, id]) => id && (section === 'pc' ? isKind(k) : isCategory(k)))
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+  return hash(JSON.stringify(mine.length ? [PRINT_VERSION, ...values, mine] : [PRINT_VERSION, ...values]))
 }
 
 /** Clé d'un déblocage : la section et l'empreinte de la config qu'on a payée. */

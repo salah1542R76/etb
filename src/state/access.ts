@@ -22,6 +22,7 @@ export function useReveal() {
   const access = useAccess()
   const build = useWorkspace((s) => s.build)
   const gear = useWorkspace((s) => s.gear)
+  const owned = useWorkspace((s) => s.prefs.owned)
   return useMemo(() => {
     const pc = revealed('pc', access.has('pc'), build.lines.map((l) => l.part.kind))
     const gearShown = new Set<string>()
@@ -29,6 +30,7 @@ export function useReveal() {
       const here = gear.lines.filter((l) => SECTION_OF[l.category] === section).map((l) => l.category)
       for (const id of revealed(section, access.has(section), here)) gearShown.add(id)
     }
-    return { ...access, sees: (id: Kind | Category) => (isCategory(id) ? gearShown.has(id) : pc.has(id)) }
-  }, [access, build, gear])
+    // Ce qu'on a déjà est à soi : toujours visible.
+    return { ...access, sees: (id: Kind | Category) => !!owned?.[id] || (isCategory(id) ? gearShown.has(id) : pc.has(id)) }
+  }, [access, build, gear, owned])
 }

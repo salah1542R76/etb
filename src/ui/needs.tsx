@@ -5,6 +5,7 @@ import { STORE_INFO } from '../core/stores'
 import { useWorkspace } from '../state/workspace'
 import { Assistant } from './assistant'
 import { Button, Choice, Money, Toggle } from './controls'
+import { OwnedEditor } from './owned'
 
 export function Needs() {
   const prefs = useWorkspace((s) => s.prefs)
@@ -153,6 +154,9 @@ export function Needs() {
           ]}
         />
       </details>
+
+      {/* Déjà à toi */}
+      <OwnedEditor />
 
       <section className="group">
         <fieldset className="field">

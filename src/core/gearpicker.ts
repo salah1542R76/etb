@@ -1,6 +1,7 @@
 import { bestOffer, type StoreChoice } from './composer'
 import { findGear, gearOf } from './gear'
-import type { Basis, Category, Gear, Prefs, Store } from './model'
+import { STORES, type Basis, type Category, type Gear, type Prefs, type Store } from './model'
+import { ownedGearOf } from './owned'
 
 type GearOffer = { store: Store; price: number; basis: Basis }
 
@@ -14,6 +15,8 @@ export interface GearPick {
 export interface GearLine extends GearOffer {
   category: Category
   item: Gear
+  /** Déjà à la personne : 0 €, hors liste d'achat. */
+  owned?: boolean
 }
 
 export interface GearBuild {
@@ -120,8 +123,11 @@ export interface GearRequest {
 export function composeGear(prefs: Prefs, { categories, caps = {}, custom = {}, choice = {} }: GearRequest): GearBuild {
   const unavailable: Category[] = []
   const chosen = new Map<Category, { now: Sold; locked: boolean; options: Sold[] }>()
+  // Déjà à toi : rien à acheter, tout le budget va au reste.
+  const mine = ownedGearOf(prefs)
 
   for (const category of categories) {
+    if (mine[category]) continue
     const sold = onSale(category, prefs, choice)
     const wanted = custom[category] ? findGear(custom[category]!) : undefined
     const imposed = wanted?.category === category ? sold.find((x) => x.item.id === wanted.id) : undefined
@@ -156,6 +162,8 @@ export function composeGear(prefs: Prefs, { categories, caps = {}, custom = {}, 
   }
 
   const lines: GearLine[] = categories.flatMap((category) => {
+    const own = mine[category]
+    if (own) return [{ category, item: own, store: STORES[0], price: 0, basis: 'releve' as const, owned: true }]
     const slot = chosen.get(category)
     return slot ? [{ category, item: slot.now.item, ...slot.now.offer }] : []
   })

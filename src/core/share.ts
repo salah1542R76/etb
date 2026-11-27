@@ -1,6 +1,7 @@
 import { findGear } from './gear'
 import { DEFAULT_PREFS, STORES, isCategory, isKind, isStore, type Category, type Kind, type Prefs, type Store } from './model'
 import { findPart } from './parts'
+import { isOwnedKey, validOwned } from './owned'
 
 export const STEPS = ['besoin', 'pc', 'setup', '3d', 'achat'] as const
 export type Step = (typeof STEPS)[number]
@@ -64,6 +65,7 @@ export function encodeState(state: SharedState): string {
   if (state.categories.join() !== DEFAULT_CATEGORIES.join()) q.set('g', state.categories.join(','))
   if (Object.keys(state.gearCustom).length) q.set('gp', pairs(state.gearCustom as Record<string, string>))
   if (Object.keys(state.caps).length) q.set('gc', pairs(state.caps as Record<string, number>))
+  if (Object.keys(prefs.owned ?? {}).length) q.set('o', pairs(prefs.owned as Record<string, string>))
   if (Object.keys(state.choice).length) q.set('st', pairs(Object.fromEntries(Object.entries(state.choice).map(([id, s]) => [id, STORE_CODE[s]]))))
   return q.toString()
 }
@@ -92,6 +94,11 @@ export function decodeState(query: string): SharedState {
   }
   const stores = STORES.filter((s) => (q.get('s') ?? 'alx').includes(STORE_CODE[s]))
   prefs.stores = stores.length ? stores : [...STORES]
+
+  // Déjà à toi : seulement des pièces connues, modèle du catalogue ou générique.
+  const owned: NonNullable<Prefs['owned']> = {}
+  for (const [key, id] of readPairs(q.get('o'))) if (isOwnedKey(key) && validOwned(key, id)) owned[key] = id
+  prefs.owned = owned
 
   const custom: SharedState['custom'] = {}
   for (const [kind, id] of readPairs(q.get('p'))) if (isKind(kind) && findPart(id)?.kind === kind) custom[kind] = id

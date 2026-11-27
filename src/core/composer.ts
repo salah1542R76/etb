@@ -23,6 +23,7 @@ import {
 } from './model'
 import { LESSONS } from './lessons'
 import { findPart, partsOf } from './parts'
+import { ownedParts } from './owned'
 
 /** Magasin choisi par la personne pour une pièce donnée. */
 export type StoreChoice = Record<string, Store>
@@ -75,9 +76,9 @@ function taste(p: Part, prefs: Prefs): number {
 }
 
 /** Pièces visibles qui n'ont pas la couleur demandée. */
-export function colorGaps(parts: BuildParts, color: Prefs['color']): Kind[] {
+export function colorGaps(parts: BuildParts, color: Prefs['color'], owned: Partial<BuildParts> = {}): Kind[] {
   if (color === 'indifferent') return []
-  return (['case', 'gpu', 'cooler', 'board', 'ram'] as const).filter((k) => parts[k].look !== color && parts[k].look !== 'neutre')
+  return (['case', 'gpu', 'cooler', 'board', 'ram'] as const).filter((k) => !owned[k] && parts[k].look !== color && parts[k].look !== 'neutre')
 }
 
 // --- Puissance selon l'usage.
@@ -164,8 +165,11 @@ function normalise(prefs: Prefs): Prefs {
 }
 
 function toBuild(parts: BuildParts, prefs: Prefs, choice: StoreChoice = {}): Build {
+  const mine = ownedParts(prefs)
   const lines: Line[] = KINDS.map((kind) => {
     const p = parts[kind]
+    // Déjà à toi : 0 €, hors liste d'achat.
+    if (mine[kind]?.id === p.id) return { part: p, store: STORES[0], price: 0, basis: 'releve', owned: true }
     const offer = bestOffer(p, prefs.stores, choice[p.id]) ?? bestOffer(p, [...STORES])!
     return { part: p, store: offer.store, price: offer.price, basis: offer.basis }
   })
@@ -179,7 +183,7 @@ const stockAllowed = (cpu: Priced<Cpu>, c: Cooler) => c.type !== 'fourni' || (cp
 
 /** Compatible, et refroidi pour de vrai. */
 function sound(p: BuildParts, prefs: Prefs, choice: StoreChoice): boolean {
-  if (issues(p).length) return false
+  if (issues(p).some((i) => !stuck(i, prefs))) return false
   return p.cooler.type !== 'fourni' || bestOffer(p.cpu, prefs.stores, choice[p.cpu.id])?.store !== 'aliexpress'
 }
 
@@ -226,7 +230,7 @@ function pools(prefs: Prefs): Pools {
     const none = gpus.filter((x) => x.p.vendor === 'integre')
     if (apus.length && none.length) [cpus, gpus] = [apus, none]
   }
-  return {
+  return keepOwned(prefs, {
     cpus: brand(cpus),
     gpus: brand(gpus),
     boards: brand(boards),
@@ -235,8 +239,57 @@ function pools(prefs: Prefs): Pools {
     psus: brand(priced('psu', prefs)),
     cases: brand(cases),
     coolers: brand(prefs.cooling === 'indifferent' ? priced('cooler', prefs) : ifAny(priced('cooler', prefs), (x) => (x.p.type === 'aio') === (prefs.cooling === 'liquide'))),
-  }
+  })
 }
+
+// --- Déjà à toi : début. Une pièce qu'on a déjà est la seule proposée pour sa place, à 0 €.
+
+const POOL_OF = { cpu: 'cpus', gpu: 'gpus', board: 'boards', ram: 'rams', ssd: 'ssds', psu: 'psus', case: 'cases', cooler: 'coolers' } as const satisfies Record<Kind, keyof Pools>
+
+function keepOwned(prefs: Prefs, pool: Pools): Pools {
+  const mine = ownedParts(prefs)
+  const out = { ...pool }
+  for (const kind of KINDS) {
+    const p = mine[kind]
+    if (p) Object.assign(out, { [POOL_OF[kind]]: [{ p, price: 0, store: STORES[0], cost: 0 }] })
+  }
+  // Au bureau on retire les cartes graphiques ; un processeur à soi sans puce graphique en a pourtant besoin.
+  if (mine.cpu && !mine.gpu && !mine.cpu.igpu && out.gpus.every((x) => x.p.vendor === 'integre')) out.gpus = priced('gpu', prefs, (g) => g.vendor !== 'integre')
+  return out
+}
+
+/** La puissance demandée dépend aussi du processeur, même si l’alerte ne cite que carte graphique et alimentation. */
+const deps = (i: Issue): Kind[] => (i.code === 'watts' ? [...i.kinds, 'cpu'] : i.kinds)
+
+/** Conflit entre pièces qu'on a déjà toutes les deux : rien à réparer ici, il est signalé à part (ownedcheck.ts). */
+const stuck = (i: Issue, prefs: Prefs) => {
+  const mine = ownedParts(prefs)
+  return i.kinds.every((k) => mine[k])
+}
+
+/** Sans combinaison possible autour des pièces à soi : la config la plus proche qui les garde. */
+function withOwned(parts: BuildParts, prefs: Prefs, choice: StoreChoice): BuildParts {
+  const mine = ownedParts(prefs)
+  const draft = { ...parts, ...mine }
+  return repair(draft, new Set(KINDS.filter((k) => mine[k])), prefs, choice) ?? draft
+}
+
+/**
+ * Deux pièces à soi qui ne vont pas ensemble : on compose comme si l'une d'elles manquait, puis on la remet.
+ * Le reste profite du budget au lieu de tomber sur la config la moins chère, et le conflit reste signalé.
+ */
+function aroundConflict(prefs: Prefs, choice: StoreChoice): BuildParts | undefined {
+  const mine = ownedParts(prefs)
+  for (const kind of REPAIR_ORDER) {
+    if (!mine[kind]) continue
+    const owned = { ...prefs.owned }
+    delete owned[kind]
+    const next = compose({ ...prefs, owned }, choice)
+    if (next.missing === 0) return withOwned(next.parts, prefs, choice)
+  }
+  return undefined
+}
+// --- Déjà à toi : fin
 
 interface Candidate {
   parts: BuildParts
@@ -410,7 +463,7 @@ export function compose(input: Prefs, choice: StoreChoice = {}): Build {
     found = { best: next.best, cheapest: patch.cpuBrand ? (found.cheapest ?? next.cheapest) : (next.cheapest ?? found.cheapest) }
   }
   if (found.best) return toBuild(spendLeftover(found.best.parts, prefs, pool, prefs.budget), prefs, choice)
-  const parts = found.cheapest?.parts ?? lastResort(prefs)
+  const parts = found.cheapest?.parts ?? aroundConflict(prefs, choice) ?? withOwned(lastResort(prefs), prefs, choice)
   return toBuild(parts, prefs, choice)
 }
 
@@ -442,9 +495,7 @@ function repair(parts: BuildParts, fixed: Set<Kind>, prefs: Prefs, choice: Store
     memo.set(kind, list)
     return list
   }
-  const free = REPAIR_ORDER.filter((k) => !fixed.has(k))
-  // La puissance demandée dépend aussi du processeur, même si l’alerte ne cite que carte graphique et alimentation.
-  const deps = (i: Issue): Kind[] => (i.code === 'watts' ? [...i.kinds, 'cpu'] : i.kinds)
+  const free = REPAIR_ORDER.filter((k) => !fixed.has(k) && !ownedParts(prefs)[k])
   const involved = new Set<Kind>([...issues(parts).flatMap(deps), 'cooler'])
   for (let size = 1; size <= 4; size++) {
     let best: { parts: BuildParts; cost: number } | undefined
@@ -453,7 +504,7 @@ function repair(parts: BuildParts, fixed: Set<Kind>, prefs: Prefs, choice: Store
       const walk = (index: number, acc: BuildParts, cost: number) => {
         // Un conflit entre pièces déjà arrêtées ne se réparera plus : inutile d'essayer la suite.
         const open = combo.slice(index)
-        if (issues(acc).some((i) => !deps(i).some((k) => open.includes(k)))) return
+        if (issues(acc).some((i) => !stuck(i, prefs) && !deps(i).some((k) => open.includes(k)))) return
         if (index === combo.length) {
           if (sound(acc, prefs, choice)) best = { parts: acc, cost }
           return
@@ -479,7 +530,7 @@ function subsets(list: Kind[], size: number): Kind[][] {
 export function swap(build: Build, input: Prefs, id: string, choice: StoreChoice = {}, keep: Kind[] = []): Build {
   const prefs = normalise(input)
   const chosen = findPart(id)
-  if (!chosen || !bestOffer(chosen, prefs.stores)) return build
+  if (!chosen || !bestOffer(chosen, prefs.stores) || ownedParts(prefs)[chosen.kind]) return build
   const draft = { ...build.parts, [chosen.kind]: chosen } as BuildParts
   const parts = repair(draft, new Set([chosen.kind, ...keep]), prefs, choice) ?? repair(draft, new Set([chosen.kind]), prefs, choice)
   return parts ? toBuild(parts, prefs, choice) : build
@@ -524,7 +575,7 @@ export function customise(input: Prefs, custom: Custom, choice: StoreChoice = {}
   let build = compose(input, choice)
   const pins = (Object.entries(custom) as [Kind, string][]).flatMap(([kind, id]) => {
     const p = findPart(id)
-    return p?.kind === kind && bestOffer(p, prefs.stores) ? [p] : []
+    return p?.kind === kind && bestOffer(p, prefs.stores) && !ownedParts(prefs)[kind] ? [p] : []
   })
   const direct = { ...build.parts } as BuildParts
   for (const p of pins) Object.assign(direct, { [p.kind]: p })
@@ -542,16 +593,19 @@ export function customise(input: Prefs, custom: Custom, choice: StoreChoice = {}
 /** Réglages demandés que la config ne respecte pas, en clair. */
 export function unmet(parts: BuildParts, prefs: Prefs): string[] {
   const brand = { amd: 'AMD', intel: 'Intel', nvidia: 'Nvidia' } as const
+  // Une pièce déjà à toi ne se rachète pas : ce qu'elle ne respecte pas n'est pas un manque du budget.
+  const mine = ownedParts(prefs)
+  const free = (k: Kind) => !mine[k]
   const out: string[] = []
-  if (prefs.cpuBrand !== 'indifferent' && parts.cpu.vendor !== prefs.cpuBrand) out.push(`processeur ${brand[prefs.cpuBrand]}`)
-  if (prefs.gpuBrand !== 'indifferent' && prefs.usage !== 'bureau' && parts.gpu.vendor !== prefs.gpuBrand) out.push(`carte graphique ${brand[prefs.gpuBrand]}`)
-  if (prefs.wifi && !parts.board.wifi) out.push('wifi')
-  if (prefs.compact && parts.case.fits.length > 1) out.push('format compact')
-  if (parts.ram.gb < prefs.minRam) out.push(`${prefs.minRam} Go de mémoire`)
-  if (parts.ssd.gb < prefs.minStorage) out.push(prefs.minStorage === 2000 ? '2 To de stockage' : '1 To de stockage')
-  if (prefs.gpuChip && prefs.usage !== 'bureau' && parts.gpu.chip !== prefs.gpuChip) out.push(prefs.gpuChip)
-  if (prefs.cooling === 'liquide' && parts.cooler.type !== 'aio') out.push('refroidissement liquide')
-  for (const k of KINDS) {
+  if (free('cpu') && prefs.cpuBrand !== 'indifferent' && parts.cpu.vendor !== prefs.cpuBrand) out.push(`processeur ${brand[prefs.cpuBrand]}`)
+  if (free('gpu') && prefs.gpuBrand !== 'indifferent' && prefs.usage !== 'bureau' && parts.gpu.vendor !== prefs.gpuBrand) out.push(`carte graphique ${brand[prefs.gpuBrand]}`)
+  if (free('board') && prefs.wifi && !parts.board.wifi) out.push('wifi')
+  if (free('case') && prefs.compact && parts.case.fits.length > 1) out.push('format compact')
+  if (free('ram') && parts.ram.gb < prefs.minRam) out.push(`${prefs.minRam} Go de mémoire`)
+  if (free('ssd') && parts.ssd.gb < prefs.minStorage) out.push(prefs.minStorage === 2000 ? '2 To de stockage' : '1 To de stockage')
+  if (free('gpu') && prefs.gpuChip && prefs.usage !== 'bureau' && parts.gpu.chip !== prefs.gpuChip) out.push(prefs.gpuChip)
+  if (free('cooler') && prefs.cooling === 'liquide' && parts.cooler.type !== 'aio') out.push('refroidissement liquide')
+  for (const k of KINDS.filter(free)) {
     const named = prefs.brands?.[k] ?? []
     if (named.length && !named.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} ${named.join(' ou ')}`)
     if (prefs.avoidBrands?.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} autre que ${parts[k].brand}`)
