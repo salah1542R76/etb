@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { visitor, type Guard } from './guard'
 import type { Ledger } from './ledger-core'
 import type { Mailer } from './mail'
+import { REFERRAL_CODE } from '../src/core/referral'
 
 /**
  * Connexion par code à usage unique envoyé par e-mail. Pas de mot de passe : posséder la boîte mail suffit.
@@ -35,8 +36,16 @@ export const EMAIL = z
   .max(254)
   // Stricte : pas de nom affiché ni de chevrons, sinon plusieurs « adresses » mèneraient à la même boîte.
   .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/)
+/** Identifiant d'appareil du parrainage, tiré au hasard par le navigateur et gardé même après déconnexion. */
+export const DEVICE_ID = /^[A-Za-z0-9_-]{32,64}$/
 const StartBody = z.object({ email: EMAIL })
-const VerifyBody = z.object({ email: EMAIL, code: z.string().trim().regex(/^\d{6}$/) })
+const VerifyBody = z.object({
+  email: EMAIL,
+  code: z.string().trim().regex(/^\d{6}$/),
+  // Parrainage : un code ou un identifiant d'appareil mal formé est ignoré, il ne bloque jamais la connexion.
+  parrain: z.string().trim().toLowerCase().regex(REFERRAL_CODE).optional().catch(undefined),
+  appareil: z.string().regex(DEVICE_ID).optional().catch(undefined),
+})
 
 /**
  * Fautes de frappe courantes dans le domaine. Sans ce filet, l'e-mail rebondit, le service d'envoi bloque ensuite
@@ -57,6 +66,8 @@ export function intended(email: string): string | undefined {
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
+/** Empreinte de l'identifiant d'appareil (parrainage) : préfixée pour ne jamais ressembler à celle d'un jeton. */
+export const deviceHash = (id: string) => hash(`appareil:${id}`)
 // Web Crypto : la même chose sur Node et sur Cloudflare.
 const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 /** Six chiffres tirés sans biais : on rejette la fin de l'intervalle qui ne fait pas un multiple d'un million. */
@@ -114,7 +125,7 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
   routes.post('/api/auth/verify', async (c) => {
     const body = VerifyBody.safeParse(await c.req.json().catch(() => null))
     if (!body.success) return c.json({ error: 'Le code fait 6 chiffres.' }, 400)
-    const { email, code } = body.data
+    const { email, code, parrain, appareil } = body.data
     const entry = pending.get(email)
     if (!entry || entry.until < now()) return c.json({ error: 'Ce code a expiré. Demande-en un nouveau.' }, 400)
     entry.tries++
@@ -132,13 +143,15 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
     // Les crédits d'un appareil non connecté rejoignent le compte ; une autre session ne se mélange jamais.
     const from = currentHash && !ledger.session(currentHash) ? currentHash : undefined
     const token = newToken()
+    let referral: string | undefined
     try {
-      await ledger.login(email, hash(token), from)
+      // Parrainage : rattaché seulement à la création du compte, refusé si l'appareil ou la boîte mail est celle du parrain.
+      referral = (await ledger.login(email, hash(token), from, { invite: parrain, device: appareil && deviceHash(appareil), current: currentHash })).referral
     } catch (error) {
       console.error('[connexion]', error instanceof Error ? `${error.name}: ${error.message}` : error)
       return c.json({ error: 'La connexion n’a pas pu être enregistrée. Réessaie dans un instant.' }, 502)
     }
-    return c.json({ token, ...describe(token) })
+    return c.json({ token, ...describe(token), ...(referral ? { parrain: referral } : {}) })
   })
 
   routes.post('/api/auth/logout', async (c) => {

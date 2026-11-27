@@ -491,3 +491,17 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .promo__text strong { font-size: var(--text-lg); color: var(--color-ink); }
 .promo__tag { font-size: var(--text-xs); color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .promo__go { justify-self: start; margin-top: var(--space-2xs); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-accent-deep); color: var(--color-accent-ink); font-weight: 600; }
+
+/* ===== Parrainage ===== */
+.referral__invite { padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-input); background: var(--well); }
+.referral__label { font-weight: 600; }
+.referral__link { min-height: 44px; width: 100%; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-input); background: var(--well); color: inherit; font: 500 var(--text-sm) / 1 var(--font-mono); }
+.referral__link:focus-visible { outline-offset: -2px; }
+.referral__acts { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.referral__acts .btn { flex: 1 1 8rem; min-height: 44px; }
+.referral__list { display: grid; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.referral__list li { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-xs); align-items: baseline; padding: var(--space-2xs) 0; border-top: 1px solid var(--well); }
+.referral__list span:first-child { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.referral__list li[data-state='revoked'], .referral__list li[data-state='refused'] { color: var(--color-muted); }
+.referral summary { min-height: 44px; line-height: 44px; }
+/* ===== Fin parrainage ===== */

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { PACKS, SECTION_PRICE, creditsText, euroCents, price, type Section } from '../core/credits'
+import { REFERRAL, type ReferralState } from '../core/referral'
 import { useAccess } from '../state/access'
 import { play } from '../state/sound'
 import { useWallet } from '../state/wallet'
@@ -97,6 +98,119 @@ function Account() {
   )
 }
 
+// --- Parrainage (début) ---
+const REWARD_LABEL: Record<ReferralState, string> = {
+  pending: 'En attente de son premier achat',
+  earned: 'Gagné',
+  revoked: 'Repris : achat remboursé',
+  refused: 'Plafond du mois atteint',
+}
+const day = (at: number) => new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+
+/** Le lien de parrainage du compte, à partager, et ce qu'il a rapporté. Les crédits sont donnés par le serveur seul. */
+function Referral() {
+  const login = useWallet((s) => s.login)
+  const email = useWallet((s) => s.email)
+  const invite = useWallet((s) => s.invite)
+  const referral = useWallet((s) => s.referral)
+  const loadReferral = useWallet((s) => s.loadReferral)
+  const [said, setSaid] = useState('')
+  const [tried, setTried] = useState(false)
+
+  useEffect(() => {
+    if (email) void loadReferral().finally(() => setTried(true))
+  }, [email, loadReferral])
+
+  if (!email) {
+    if (!login || !invite) return null
+    return (
+      <p className="note referral__invite">
+        Un ami t’a invité. Connecte-toi avec une nouvelle adresse puis fais ton premier achat : tu reçois {creditsText(REFERRAL.referee)} de plus, et lui aussi est récompensé.
+      </p>
+    )
+  }
+
+  const copy = async () => {
+    if (!referral) return
+    try {
+      await navigator.clipboard.writeText(referral.link)
+      setSaid('Lien copié.')
+    } catch {
+      setSaid('Copie impossible ici : sélectionne le lien et copie-le.')
+    }
+  }
+  // Le partage du téléphone quand il existe ; sinon, ou s'il échoue, on copie le lien.
+  const share = async () => {
+    if (!referral) return
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Établi', text: `Compose ton PC et ton setup sur Établi. Avec mon lien, ton premier achat de crédits t’en donne ${referral.referee} de plus.`, url: referral.link })
+        setSaid('')
+        return
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return
+      }
+    }
+    await copy()
+  }
+
+  return (
+    <details className="more referral">
+      <summary>Parrainage</summary>
+      {!referral ? (
+        <p className="note" role="status">
+          {tried ? 'Le parrainage n’a pas pu être chargé. Rouvre le panneau pour réessayer.' : 'Chargement…'}
+        </p>
+      ) : (
+        <div className="recover">
+          <p className="note">
+            Quand une personne invitée crée son compte avec ton lien et fait son premier achat, tu gagnes {creditsText(referral.referrer)} et elle {creditsText(referral.referee)}. Rien à l’inscription seule. Si cet achat est remboursé, les deux bonus sont repris.
+          </p>
+          <label className="referral__label" htmlFor="referral-link">
+            Ton lien
+          </label>
+          <input id="referral-link" className="referral__link" readOnly value={referral.link} onFocus={(e) => e.currentTarget.select()} />
+          <div className="referral__acts">
+            <Button kind="primary" onClick={() => void share()}>
+              Partager
+            </Button>
+            <Button onClick={() => void copy()}>Copier le lien</Button>
+          </div>
+          <p className="note" role="status">
+            {said}
+          </p>
+          <p>
+            Personnes invitées : <strong>{referral.invited}</strong>
+          </p>
+          {referral.rewards.length > 0 && (
+            <ul className="referral__list" aria-label="Historique du parrainage">
+              {referral.rewards.map((r, i) => (
+                <li key={`${r.at}-${i}`} data-state={r.state}>
+                  <span>{day(r.at)}</span>
+                  <span>{REWARD_LABEL[r.state]}</span>
+                  <strong>{r.state === 'earned' ? `+${r.credits.toLocaleString('fr-FR')}` : r.state === 'pending' ? `+${r.credits.toLocaleString('fr-FR')} à venir` : '0'}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          {referral.mine && (
+            <p className="note">
+              {referral.mine === 'pending'
+                ? `Tu as été invité : ton premier achat te donnera ${creditsText(referral.referee)} de plus.`
+                : referral.mine === 'earned'
+                  ? `Ton parrainage t’a rapporté ${creditsText(referral.referee)}.`
+                  : referral.mine === 'revoked'
+                    ? 'Ton bonus de parrainage a été repris avec le remboursement.'
+                    : 'Ton parrain avait atteint son plafond du mois : pas de bonus cette fois.'}
+            </p>
+          )}
+        </div>
+      )}
+    </details>
+  )
+}
+// --- Parrainage (fin) ---
+
 /** Solde, paquets à acheter et code de récupération. */
 export function CreditsPanel() {
   const credits = useWallet((s) => s.credits)
@@ -186,6 +300,7 @@ export function CreditsPanel() {
       <p className="note" role="status">
         {note}
       </p>
+      <Referral />
       {withdraw && (
         <p className="note">
           <a href="/retractation.html">Renoncer au contrat ici</a>

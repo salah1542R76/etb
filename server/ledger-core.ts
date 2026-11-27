@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SECTIONS, keyOf, price, type Section } from '../src/core/credits'
+import { REFERRAL, REFERRAL_ALPHABET, type ReferralView } from '../src/core/referral'
 
 /** Ce que le navigateur a le droit de savoir d'un portefeuille. */
 export interface WalletView {
@@ -39,9 +40,63 @@ export interface Ledger {
    * Connecte cette session au compte de l'e-mail, créé au besoin. Le portefeuille `from` de l'appareil, s'il n'est
    * celui d'aucun compte, est versé dans le compte, et les paiements qui lui arriveront plus tard aussi.
    */
-  login(email: string, tokenHash: string, from?: string): Promise<{ wallet: string }>
+  login(email: string, tokenHash: string, from?: string, extra?: LoginExtra): Promise<{ wallet: string; referral?: ReferralOutcome }>
   logout(tokenHash: string): Promise<void>
+  // --- Parrainage (début) ---
+  /** Le lien de parrainage du compte (créé au premier appel) et ce qu'il a rapporté. `device` : empreinte de l'appareil. */
+  referral(email: string, device?: string): Promise<ReferralView>
+  // --- Parrainage (fin) ---
 }
+
+// --- Parrainage (début) ---
+/** Ce que l'appareil apporte à la connexion pour le parrainage. Les empreintes sont calculées par le serveur. */
+export interface LoginExtra {
+  /** Code de parrainage gardé par l'appareil depuis le lien d'invitation. */
+  invite?: string | undefined
+  /** Empreinte de l'identifiant d'appareil, qui survit à la déconnexion. */
+  device?: string | undefined
+  /** Empreinte du jeton de l'appareil au moment de la connexion, même s'il ouvre déjà une session. */
+  current?: string | undefined
+}
+/** `ok` : parrainage noté. Sinon pourquoi il ne l'est pas. */
+export type ReferralOutcome = 'ok' | 'inconnu' | 'soi' | 'compte' | 'client'
+
+const ReferralSchema = z.object({
+  /** Lien de chaque parrain, par e-mail. `devices` : appareils qui l'ont ouvert, pour qu'il ne se parraine pas lui-même. */
+  codes: z.record(z.string(), z.object({ code: z.string(), at: z.number(), devices: z.array(z.string()).default([]) })).default({}),
+  /** Filleuls, par e-mail : un seul parrain pour toujours, une seule récompense. `ref` : l'achat qui l'a déclenchée. */
+  links: z
+    .record(
+      z.string(),
+      z.object({
+        by: z.string(),
+        at: z.number(),
+        state: z.enum(['pending', 'earned', 'revoked', 'refused']),
+        ref: z.string().optional(),
+        done: z.number().optional(),
+        referrer: z.number().int().min(0).optional(),
+        referee: z.number().int().min(0).optional(),
+      }),
+    )
+    .default({}),
+})
+type ReferralCode = z.infer<typeof ReferralSchema>['codes'][string]
+type ReferralLink = z.infer<typeof ReferralSchema>['links'][string]
+
+/** Appareils gardés par parrain : assez pour un téléphone, un PC et quelques navigateurs. */
+const DEVICES_PER_REFERRER = 10
+
+/** La même boîte mail sous une autre écriture : `+suffixe` et, chez Gmail, les points ne changent rien. */
+export function sameInbox(a: string, b: string): boolean {
+  const canon = (email: string) => {
+    const [user = '', domain = ''] = email.toLowerCase().split('@')
+    const gmail = domain === 'gmail.com' || domain === 'googlemail.com'
+    const name = user.split('+')[0]!
+    return `${gmail ? name.replace(/\./g, '') : name}@${gmail ? 'gmail.com' : domain}`
+  }
+  return canon(a) === canon(b)
+}
+// --- Parrainage (fin) ---
 
 /** Sessions gardées par compte : au-delà, la plus ancienne est oubliée (cet appareil devra se reconnecter). */
 export const SESSIONS_PER_ACCOUNT = 10
@@ -67,6 +122,8 @@ const FileSchema = z.object({
   sessions: z.record(z.string(), z.object({ email: z.string(), at: z.number() })).default({}),
   /** Portefeuilles d'appareil versés dans un compte : un paiement qui leur arrive après va au compte. */
   merged: z.record(z.string(), z.string()).default({}),
+  // --- Parrainage ---
+  referral: ReferralSchema.default({ codes: {}, links: {} }),
 })
 
 interface Wallet {
@@ -102,6 +159,9 @@ function emptyState() {
     accounts: new Map<string, { wallet: string; since: number }>(),
     sessions: new Map<string, { email: string; at: number }>(),
     merged: new Map<string, string>(),
+    // --- Parrainage ---
+    refCodes: new Map<string, ReferralCode>(),
+    refLinks: new Map<string, ReferralLink>(),
   }
 }
 type State = ReturnType<typeof emptyState>
@@ -109,7 +169,7 @@ type State = ReturnType<typeof emptyState>
 /** Remplit `state` (vidé d'abord) avec le texte d'un registre. */
 function fill(state: State, text: string) {
   const data = FileSchema.parse(JSON.parse(text))
-  for (const container of [state.wallets, state.grants, state.voided, state.accounts, state.sessions, state.merged]) container.clear()
+  for (const container of [state.wallets, state.grants, state.voided, state.accounts, state.sessions, state.merged, state.refCodes, state.refLinks]) container.clear()
   state.journal.splice(0)
   for (const [id, w] of Object.entries(data.wallets)) state.wallets.set(id, w)
   for (const [ref, g] of Object.entries(data.grants)) state.grants.set(ref, g)
@@ -118,6 +178,9 @@ function fill(state: State, text: string) {
   for (const [email, a] of Object.entries(data.accounts)) state.accounts.set(email, a)
   for (const [hash, s] of Object.entries(data.sessions)) state.sessions.set(hash, s)
   for (const [from, to] of Object.entries(data.merged)) state.merged.set(from, to)
+  // --- Parrainage ---
+  for (const [email, c] of Object.entries(data.referral.codes)) state.refCodes.set(email, c)
+  for (const [email, l] of Object.entries(data.referral.links)) state.refLinks.set(email, l)
 }
 
 function parse(source: LedgerSource): State {
@@ -142,7 +205,7 @@ const newWalletId = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
  */
 export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date.now): Ledger {
   const state = parse(source)
-  const { wallets, grants, journal, voided, accounts, sessions, merged } = state
+  const { wallets, grants, journal, voided, accounts, sessions, merged, refCodes, refLinks } = state
   let tail: Promise<unknown> = Promise.resolve()
   const serial = <T>(job: () => Promise<T>): Promise<T> => {
     const run = tail.then(job, job)
@@ -151,7 +214,7 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
   }
 
   const serialize = () =>
-    JSON.stringify({ v: 1, wallets: Object.fromEntries(wallets), grants: Object.fromEntries(grants), journal, voided: [...voided], accounts: Object.fromEntries(accounts), sessions: Object.fromEntries(sessions), merged: Object.fromEntries(merged) })
+    JSON.stringify({ v: 1, wallets: Object.fromEntries(wallets), grants: Object.fromEntries(grants), journal, voided: [...voided], accounts: Object.fromEntries(accounts), sessions: Object.fromEntries(sessions), merged: Object.fromEntries(merged), referral: { codes: Object.fromEntries(refCodes), links: Object.fromEntries(refLinks) } })
 
   /** Écrit, et en cas d'échec remet tout comme avant : pour les mouvements qui touchent beaucoup de choses à la fois. */
   async function persistOrUndo(before: string) {
@@ -181,6 +244,110 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
     if (journal.length > JOURNAL_MAX) journal.splice(0, journal.length - JOURNAL_MAX)
   }
 
+  // --- Parrainage (début) ---
+  const ownerOf = (wallet: string) => [...accounts].find(([, a]) => a.wallet === wallet)?.[0]
+  /** Un filleul attend sa récompense sur ce portefeuille : l'achat qui arrive peut la déclencher. */
+  const referralDue = (wallet: string) => {
+    const email = ownerOf(wallet)
+    return !!email && refLinks.get(email)?.state === 'pending'
+  }
+  /** Ajoute des crédits hors achat (récompense), au journal sous `ref`. */
+  const bonus = (wallet: string, credits: number, ref: string) => {
+    const w = wallets.get(wallet) ?? { credits: 0, unlocks: [], since: now() }
+    wallets.set(wallet, w)
+    w.credits += credits
+    record({ at: now(), wallet, kind: 'grant', delta: credits, ref })
+  }
+  /** Reprend une récompense, sans passer sous zéro. Renvoie ce qui a vraiment été retiré. */
+  const takeBack = (wallet: string, credits: number, ref: string) => {
+    const w = wallets.get(wallet)
+    const removed = Math.min(w?.credits ?? 0, credits)
+    if (w) w.credits -= removed
+    record({ at: now(), wallet, kind: 'revoke', delta: -removed, ref })
+    return removed
+  }
+  /**
+   * Premier achat payé d'un filleul (appelé dans `grant`, sous le même verrou et la même écriture) : récompense les
+   * deux comptes une seule fois, ou refuse pour toujours si le parrain a atteint son plafond.
+   */
+  function rewardReferral(wallet: string, ref: string) {
+    const email = ownerOf(wallet)
+    const link = email ? refLinks.get(email) : undefined
+    const parent = link && accounts.get(link.by)
+    if (!link || link.state !== 'pending' || !parent) return
+    const t = now()
+    // Les récompenses reprises comptent aussi : acheter, se faire rembourser et recommencer ne contourne pas le plafond.
+    const recent = [...refLinks.values()].filter((l) => l.by === link.by && (l.state === 'earned' || l.state === 'revoked') && t - (l.done ?? 0) < REFERRAL.windowMs).length
+    Object.assign(link, { ref, done: t })
+    if (recent >= REFERRAL.perMonth) {
+      link.state = 'refused'
+      return
+    }
+    Object.assign(link, { state: 'earned', referrer: REFERRAL.referrer, referee: REFERRAL.referee })
+    bonus(wallet, REFERRAL.referee, `parrainage:filleul:${ref}`)
+    bonus(parent.wallet, REFERRAL.referrer, `parrainage:parrain:${ref}`)
+  }
+  /** L'achat qui a déclenché une récompense est remboursé ou contesté : on reprend les deux récompenses. */
+  function revokeReferral(ref: string) {
+    const found = [...refLinks].find(([, l]) => l.ref === ref && l.state === 'earned')
+    if (!found) return
+    const [email, link] = found
+    const child = accounts.get(email)
+    const parent = accounts.get(link.by)
+    link.state = 'revoked'
+    if (child) link.referee = (link.referee ?? 0) - takeBack(child.wallet, link.referee ?? 0, `parrainage:filleul:${ref}`)
+    if (parent) link.referrer = (link.referrer ?? 0) - takeBack(parent.wallet, link.referrer ?? 0, `parrainage:parrain:${ref}`)
+  }
+  /** Note l'appareil d'un parrain. `true` quand il était nouveau (il faut écrire). */
+  const noteDevice = (code: ReferralCode, device: string | undefined) => {
+    if (!device || code.devices.includes(device)) return false
+    code.devices.push(device)
+    code.devices.splice(0, Math.max(0, code.devices.length - DEVICES_PER_REFERRER))
+    return true
+  }
+  /** Rattache un compte qui vient d'être créé au parrain du code, si rien ne montre que c'est la même personne. */
+  function attachReferral(email: string, target: string, created: boolean, from: string | undefined, extra: LoginExtra): ReferralOutcome | undefined {
+    if (!extra.invite) return undefined
+    // Seule la première connexion compte : un compte existant ne se fait jamais parrainer après coup.
+    if (!created || refLinks.has(email)) return 'compte'
+    const [by, code] = [...refCodes].find(([, c]) => c.code === extra.invite) ?? []
+    const parent = by ? accounts.get(by) : undefined
+    if (!by || !code || !parent) return 'inconnu'
+    const self =
+      sameInbox(by, email) ||
+      (!!extra.device && code.devices.includes(extra.device)) ||
+      (!!from && resolve(from) === parent.wallet) ||
+      (!!extra.current && (sessions.get(extra.current)?.email === by || resolve(extra.current) === parent.wallet))
+    if (self) return 'soi'
+    // Déjà client avant l'invitation (achats de l'appareil versés dans le compte) : ce n'est pas un nouveau client.
+    if ([...grants.values()].some((g) => g.wallet === target)) return 'client'
+    refLinks.set(email, { by, at: now(), state: 'pending' })
+    return 'ok'
+  }
+  const newCode = () => {
+    const box = new Uint8Array(1)
+    let code = ''
+    while (code.length < 8) {
+      crypto.getRandomValues(box)
+      // 248 = 8 × 31 : on rejette la fin pour que chaque caractère ait la même chance.
+      if (box[0]! < 248) code += REFERRAL_ALPHABET[box[0]! % 31]
+    }
+    return code
+  }
+  const referralView = (email: string): ReferralView => {
+    const mine = [...refLinks.values()].filter((l) => l.by === email)
+    return {
+      code: refCodes.get(email)!.code,
+      invited: mine.length,
+      rewards: mine
+        .map((l) => ({ at: l.done ?? l.at, state: l.state, credits: l.state === 'pending' ? REFERRAL.referrer : (l.referrer ?? 0) }))
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 50),
+      mine: refLinks.get(email)?.state,
+    }
+  }
+  // --- Parrainage (fin) ---
+
   const view = (wallet: string): WalletView => {
     const w = wallets.get(wallet)
     return { exists: !!w, credits: w?.credits ?? 0, unlocks: [...(w?.unlocks ?? [])] }
@@ -196,15 +363,22 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
       return serial(async () => {
         if (grants.has(ref) || (paymentIntent && voided.has(paymentIntent))) return false
         const wallet = resolve(paidTo)
+        // Parrainage : état complet gardé avant tout mouvement, pour tout remettre si l'écriture échoue.
+        const before = referralDue(wallet) ? serialize() : undefined
         const fresh = !wallets.has(wallet)
         const w = wallets.get(wallet) ?? { credits: 0, unlocks: [], since: now() }
         wallets.set(wallet, w)
         w.credits += credits
         grants.set(ref, { wallet, credits, pi: paymentIntent })
         record({ at: now(), wallet, kind: 'grant', delta: credits, ref })
+        if (before) rewardReferral(wallet, ref)
         try {
           await persist()
         } catch (error) {
+          if (before) {
+            fill(state, before)
+            throw error
+          }
           journal.pop()
           grants.delete(ref)
           w.credits -= credits
@@ -219,6 +393,8 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
       serial(async () => {
         if (voided.has(paymentIntent)) return 0
         const found = [...grants].find(([, g]) => g.pi === paymentIntent && !g.revoked)
+        // Parrainage : si cet achat a déclenché une récompense, état complet gardé pour tout remettre en cas d'échec.
+        const before = found && [...refLinks.values()].some((l) => l.ref === found[0] && l.state === 'earned') ? serialize() : undefined
         // Remboursement vu avant l'achat : on s'en souvient, l'achat qui suit ne donnera rien.
         voided.add(paymentIntent)
         const [ref, grant] = found ?? []
@@ -227,9 +403,14 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
         if (w) w.credits -= removed
         if (grant) grant.revoked = true
         if (grant) record({ at: now(), wallet: grant.wallet, kind: 'revoke', delta: -removed, ref: ref! })
+        if (before) revokeReferral(ref!)
         try {
           await persist()
         } catch (error) {
+          if (before) {
+            fill(state, before)
+            throw error
+          }
           voided.delete(paymentIntent)
           if (grant) {
             journal.pop()
@@ -272,11 +453,12 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
       return s && account ? { email: s.email, wallet: account.wallet } : undefined
     },
 
-    login: (email, tokenHash, from) =>
+    login: (email, tokenHash, from, extra = {}) =>
       serial(async () => {
         const before = serialize()
         const t = now()
         let account = accounts.get(email)
+        const created = !account
         if (!account) {
           account = { wallet: newWalletId(), since: t }
           accounts.set(email, account)
@@ -299,12 +481,16 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
             record({ at: t, wallet: target, kind: 'merge', delta: source.credits, ref: from })
           }
         }
+        // Parrainage : après le versement des achats de l'appareil, pour voir si le filleul était déjà client.
+        const referral = attachReferral(email, target, created, from, extra)
+        const code = refCodes.get(email)
+        if (code) noteDevice(code, extra.device)
         for (const [hash, s] of sessions) if (t - s.at > SESSION_TTL) sessions.delete(hash)
         sessions.set(tokenHash, { email, at: t })
         const mine = [...sessions].filter(([, s]) => s.email === email).sort((a, b) => a[1].at - b[1].at)
         for (const [hash] of mine.slice(0, Math.max(0, mine.length - SESSIONS_PER_ACCOUNT))) sessions.delete(hash)
         await persistOrUndo(before)
-        return { wallet: target }
+        return { wallet: target, ...(referral ? { referral } : {}) }
       }),
 
     logout: (tokenHash) =>
@@ -314,5 +500,26 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
         sessions.delete(tokenHash)
         await persistOrUndo(before)
       }),
+
+    // --- Parrainage (début) ---
+    referral: (email, device) =>
+      serial(async () => {
+        if (!accounts.has(email)) throw new Error('Compte inconnu')
+        let code = refCodes.get(email)
+        // On n'écrit que si quelque chose change : ouvrir le panneau ne réécrit pas tout le registre.
+        if (code && (!device || code.devices.includes(device))) return referralView(email)
+        const before = serialize()
+        if (!code) {
+          const taken = new Set([...refCodes.values()].map((c) => c.code))
+          let made = newCode()
+          while (taken.has(made)) made = newCode()
+          code = { code: made, at: now(), devices: [] }
+          refCodes.set(email, code)
+        }
+        noteDevice(code, device)
+        await persistOrUndo(before)
+        return referralView(email)
+      }),
+    // --- Parrainage (fin) ---
   }
 }
