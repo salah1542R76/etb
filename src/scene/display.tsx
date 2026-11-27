@@ -9,7 +9,8 @@ import type { ScreenPlan } from './layout'
 import { aluminium, diffuserMaterial, rubber, shell, shellDeep, shellSoft, solid, steel } from './materials'
 import { bentPanel, cylinder, plane, roundedBox, slab, torus, tube } from './shapes'
 import { getSim } from './simhost'
-import { wallpaper } from './textures'
+import { Tag } from './labels'
+import { TIKWAVE_URL, tikwaveAd } from './tikwave'
 
 const RADIUS = 15
 
@@ -19,8 +20,9 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
   const white = gear.look === 'blanc'
   const night = useWorkspace((s) => s.night)
   const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: 0.9, roughness: 0.25 }), [])
-  const day = useMemo(() => wallpaper(false, w / h), [w, h])
-  const dark = useMemo(() => wallpaper(true, w / h), [w, h])
+  // Hors partie, l'écran montre l'encart TikWave ; ses textures sont gardées en cache, pas à libérer ici.
+  const day = useMemo(() => tikwaveAd(false, w / h), [w, h])
+  const dark = useMemo(() => tikwaveAd(true, w / h), [w, h])
   // Un jeu choisi : l'écran montre la mini-simulation, redessinée à chaque image produite.
   const onScreen = useWorkspace((s) => s.focus === 'ecran')
   const chosen = usePlay((s) => s.game !== null)
@@ -67,6 +69,12 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
       <mesh geometry={glassGeometry} position={[0, 0.015, curved ? 0.08 : 0.073]} material={material} />
       {/* Bloc arrière */}
       <mesh geometry={roundedBox(Math.min(w * 0.46, 3), h * 0.5, 0.28, 0.1)} position={[0, 0, -0.16 + (curved ? 0.02 : 0)]} material={shellSoft(white)} castShadow />
+      {/* Écran regardé de près, sans partie : le lien de l'encart, à toucher exprès plutôt que tout l'écran. */}
+      {onScreen && !chosen && (
+        <Tag at={[0, -h / 2 - 0.3, 0.2]} href={TIKWAVE_URL} strong>
+          Obtenir sur tikwave.fr
+        </Tag>
+      )}
       {stand && (
         <group position={[0, -plan.y, 0]}>
           <mesh geometry={roundedBox(0.34, plan.y + 0.1, 0.16, 0.07)} position={[0, plan.y / 2 + 0.05, -0.42]} material={shell(white)} castShadow />
@@ -81,7 +89,8 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
 export function ScreenArm({ gear, plan, deskD }: { gear: Gear; plan: ScreenPlan; deskD: number }) {
   const white = gear.look === 'blanc'
   const m = shell(white)
-  const z = -deskD / 2 + 0.25 - plan.z
+  const edge = -deskD / 2 - plan.z
+  const z = edge + 0.25
   const y = -plan.y
   return (
     <group>
@@ -90,6 +99,11 @@ export function ScreenArm({ gear, plan, deskD }: { gear: Gear; plan: ScreenPlan;
       <mesh geometry={tube([[0, 0, -0.55], [0.5, -0.1, (z - 0.55) / 2], [0.1, -0.45, z]], 0.13, 40)} material={m} castShadow />
       <mesh geometry={cylinder(0.16, 0.2, plan.y - 0.35, 32)} position={[0.1, (y - 0.35) / 2, z]} material={m} castShadow />
       <mesh geometry={slab(0.95, 0.75, 0.1, 0.14)} position={[0.1, y, z]} material={steel(white)} castShadow />
+      {/* Pince en C : mâchoire derrière le bord, plaque dessous, vis à molette. Le plateau fait 0,25 d'épaisseur. */}
+      <mesh geometry={roundedBox(0.95, 0.52, 0.07, 0.03)} position={[0.1, y - 0.15, edge - 0.04]} material={steel(white)} castShadow />
+      <mesh geometry={roundedBox(0.95, 0.08, 0.62, 0.03)} position={[0.1, y - 0.37, edge + 0.27]} material={steel(white)} castShadow />
+      <mesh geometry={cylinder(0.04, 0.04, 0.32, 16)} position={[0.1, y - 0.52, edge + 0.32]} material={aluminium} />
+      <mesh geometry={cylinder(0.15, 0.15, 0.07, 24)} position={[0.1, y - 0.68, edge + 0.32]} material={rubber} castShadow />
       <mesh geometry={torus(0.17, 0.03)} rotation={[Math.PI / 2, 0, 0]} position={[0.1, -0.5, z]} material={aluminium} />
     </group>
   )

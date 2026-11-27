@@ -7,6 +7,7 @@ interface Entry {
   id: number
   text: string
   strong: boolean
+  href?: string
   anchor: THREE.Object3D
 }
 
@@ -25,18 +26,18 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l)
 }
 
-/** Étiquette accrochée à un point de la scène. Le texte est dessiné hors du canevas par `Labels`. */
-export function Tag({ at, children, strong = false }: { at: V3; children: string; strong?: boolean }) {
+/** Étiquette accrochée à un point de la scène. Le texte est dessiné hors du canevas par `Labels`. Avec `href`, c'est un lien. */
+export function Tag({ at, children, strong = false, href }: { at: V3; children: string; strong?: boolean; href?: string }) {
   const ref = useRef<THREE.Group>(null)
   useEffect(() => {
     const id = next++
-    publish([...entries, { id, text: children, strong, anchor: ref.current! }])
+    publish([...entries, { id, text: children, strong, href, anchor: ref.current! }])
     return () => {
       nodes.delete(id)
       sizes.delete(id)
       publish(entries.filter((e) => e.id !== id))
     }
-  }, [children, strong])
+  }, [children, strong, href])
   return <group ref={ref} position={at} />
 }
 
@@ -81,18 +82,22 @@ export function Labels() {
   useEffect(() => force((n) => n + 1), [list])
   return (
     <div className="labels" aria-hidden="true">
-      {list.map((e) => (
-        <span
-          key={e.id}
-          className={e.strong ? 'tag tag--strong' : 'tag'}
-          style={{ visibility: 'hidden' }}
-          ref={(node) => {
-            if (node) nodes.set(e.id, node)
-          }}
-        >
-          {e.text}
-        </span>
-      ))}
+      {list.map((e) => {
+        const className = e.strong ? 'tag tag--strong' : 'tag'
+        const ref = (node: HTMLElement | null) => {
+          if (node) nodes.set(e.id, node)
+        }
+        // La couche est cachée aux lecteurs d'écran : le lien hors focus clavier, son double accessible vit dans l'interface.
+        return e.href ? (
+          <a key={e.id} className={`${className} tag--link`} href={e.href} target="_blank" rel="noopener" tabIndex={-1} style={{ visibility: 'hidden' }} ref={ref}>
+            {e.text}
+          </a>
+        ) : (
+          <span key={e.id} className={className} style={{ visibility: 'hidden' }} ref={ref}>
+            {e.text}
+          </span>
+        )
+      })}
     </div>
   )
 }

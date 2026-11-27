@@ -201,42 +201,6 @@ export const textTexture = (text: string, color: string, w = 512, h = 96, size =
     c.fillText(text, align === 'center' ? w / 2 : 6, h / 2, w - 12)
   })
 
-/** Fond d'écran : collines au petit matin. */
-export const wallpaper = (night: boolean, aspect: number) =>
-  paint(`wall:${night}:${aspect.toFixed(2)}`, 1280, Math.round(1280 / aspect), (c, w, h) => {
-    const sky = c.createLinearGradient(0, 0, 0, h)
-    if (night) {
-      sky.addColorStop(0, '#0c1f2a')
-      sky.addColorStop(0.65, '#1f4a52')
-      sky.addColorStop(1, '#5a8a80')
-    } else {
-      sky.addColorStop(0, '#9ec9c0')
-      sky.addColorStop(0.55, '#d8e6cf')
-      sky.addColorStop(1, '#f6ead0')
-    }
-    c.fillStyle = sky
-    c.fillRect(0, 0, w, h)
-    const sun = c.createRadialGradient(w * 0.66, h * 0.4, 4, w * 0.66, h * 0.4, h * 0.36)
-    sun.addColorStop(0, night ? 'rgba(236,244,234,.95)' : 'rgba(255,250,226,1)')
-    sun.addColorStop(0.16, night ? 'rgba(214,232,224,.35)' : 'rgba(255,244,206,.75)')
-    sun.addColorStop(1, 'rgba(255,255,255,0)')
-    c.fillStyle = sun
-    c.fillRect(0, 0, w, h)
-    const layers = night ? ['#23545a', '#1a4147', '#123036', '#0b2126'] : ['#a9cdb0', '#7fb293', '#4f9274', '#2c6f57']
-    layers.forEach((color, i) => {
-      c.fillStyle = color
-      c.beginPath()
-      c.moveTo(0, h)
-      const baseY = h * (0.52 + i * 0.11)
-      for (let x = 0; x <= w; x += 8) {
-        const u = x / w
-        c.lineTo(x, baseY + Math.sin(u * (3.1 + i * 1.4) + i * 2.2) * h * 0.06 + Math.sin(u * (8 + i * 2) + i) * h * 0.014)
-      }
-      c.lineTo(w, h)
-      c.fill()
-    })
-  })
-
 /** Petit écran rond de pompe. */
 export const pumpScreen = () =>
   paint('pump', 256, 256, (c) => {
