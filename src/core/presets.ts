@@ -1,3 +1,5 @@
+import { localizeFields, t, type Key } from '../i18n'
+import { PRESET_EN } from '../i18n/content-en'
 import { estimate } from './fps'
 import { game, type Quality } from './games'
 import { DEFAULT_PREFS, STORES, type BuildParts, type Prefs, type Resolution } from './model'
@@ -26,7 +28,7 @@ const fresh: Partial<Prefs> = {
 }
 
 /** Points de départ en un geste. Chacun repart de zéro pour tenir sa promesse. */
-export const PRESETS: Preset[] = [
+const PRESETS_FR: Preset[] = [
   // Configs prêtes de jeu. Budgets choisis là où la config composée tient l'objectif d'après fps.ts (voir tests/presets.test.ts).
   { id: 'fortnite', label: 'PC Fortnite compétitif 240 FPS', hint: '1100 €, 1080p, écran 240 Hz', prefs: { ...fresh, budget: 1100, gearBudget: 700, usage: 'esport', resolution: '1080p', screen: { hz: 240 } }, claim: { game: 'fortnite', res: '1080p', quality: 'bas', target: 240 } },
   { id: 'cs2', label: 'PC CS2 compétitif', hint: '1200 €, 1080p, écran 240 Hz', prefs: { ...fresh, budget: 1200, gearBudget: 700, usage: 'esport', resolution: '1080p', screen: { hz: 240 } }, claim: { game: 'cs2', res: '1080p', quality: 'bas', target: 240 } },
@@ -45,7 +47,10 @@ export const PRESETS: Preset[] = [
   { id: 'bureau', label: 'Études', hint: '500 €, simple', prefs: { ...fresh, budget: 500, gearBudget: 400, usage: 'bureau', minStorage: 500 } },
 ]
 
-const QUALITY_TEXT: Record<Quality, string> = { bas: 'réglages bas', moyen: 'réglages moyens', eleve: 'réglages élevés', ultra: 'réglages ultra' }
+/** Nom et description dans la langue de l'interface. */
+export const PRESETS: Preset[] = PRESETS_FR.map((p) => localizeFields(p, PRESET_EN[p.id]))
+
+const QUALITY_TEXT: Record<Quality, Key> = { bas: 'quality.text.bas', moyen: 'quality.text.moyen', eleve: 'quality.text.eleve', ultra: 'quality.text.ultra' }
 const RES_TEXT: Record<Resolution, string> = { '1080p': '1080p', '1440p': '1440p', '4k': '4K' }
 
 /**
@@ -54,14 +59,14 @@ const RES_TEXT: Record<Resolution, string> = { '1080p': '1080p', '1440p': '1440p
  */
 export function claimText(claim: Claim, parts: BuildParts): string {
   const g = game(claim.game)
-  const head = `${g.name}, ${RES_TEXT[claim.res]}, ${QUALITY_TEXT[claim.quality]}`
-  const goal = claim.target ? `objectif ${claim.target} FPS` : ''
-  if (g.noData) return `${head} : pas de mesure récente, FPS non chiffrés${goal ? ` ; ${goal} impossible à vérifier` : ''}.`
+  const head = `${g.name}, ${RES_TEXT[claim.res]}, ${t(QUALITY_TEXT[claim.quality])}`
+  const goal = claim.target ? t('claim.goal', { n: claim.target }) : ''
+  if (g.noData) return goal ? t('claim.noDataGoal', { head, goal }) : t('claim.noData', { head })
   const e = estimate(g, parts, claim.res, claim.quality)
-  if (!e) return `${head} : donnée indisponible pour cette carte graphique${goal ? ` ; ${goal} impossible à vérifier` : ''}.`
-  const text = `${head} : environ ${e.low}-${e.high} FPS, estimation${e.upscaled ? ' (mesures avec upscaling)' : ''}.`
+  if (!e) return goal ? t('claim.noEstimateGoal', { head, goal }) : t('claim.noEstimate', { head })
+  const text = t(e.upscaled ? 'claim.estimateUp' : 'claim.estimate', { head, low: e.low, high: e.high })
   if (!claim.target) return text
-  if (e.low >= claim.target) return `${text} Objectif ${claim.target} FPS atteint.`
-  if (e.fps >= claim.target) return `${text} Objectif ${claim.target} FPS atteint d’après l’estimation, sans marge : le bas de la fourchette est en dessous.`
-  return `${text} Objectif ${claim.target} FPS pas atteint par cette config.`
+  if (e.low >= claim.target) return `${text} ${t('claim.reached', { n: claim.target })}`
+  if (e.fps >= claim.target) return `${text} ${t('claim.almost', { n: claim.target })}`
+  return `${text} ${t('claim.missed', { n: claim.target })}`
 }

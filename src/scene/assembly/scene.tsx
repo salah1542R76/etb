@@ -6,6 +6,8 @@ import { assemblySteps, type AssemblyStepId } from '../../core/assembly'
 import type { BuildParts, Kind } from '../../core/model'
 import { useAssembly } from '../../state/assembly'
 import { useWorkspace } from '../../state/workspace'
+import { t } from '../../i18n'
+import { useLang } from '../../i18n/react'
 import { Chassis, PowerSupply } from '../chassis'
 import { AirCooler, LiquidCooler } from '../cooling'
 import { Merge, idOf } from '../fused'
@@ -32,6 +34,8 @@ const brass = solid('laiton', { color: '#c9a64a', roughness: 0.35, metalness: 0.
 
 /** Le montage en 3D : la scène suit l'étape du panneau, les pièces arrivent de l'extérieur jusqu'à leur place. */
 export function AssemblyScene({ layout }: { layout: SceneLayout }) {
+  // Abonné à la langue : les étiquettes des pièces se redessinent quand elle change.
+  useLang()
   const parts = useWorkspace((s) => s.build.parts)
   const plan = layout.tower
   const steps = useMemo(() => assemblySteps(parts), [parts])
@@ -96,7 +100,7 @@ export function AssemblyScene({ layout }: { layout: SceneLayout }) {
       )}
       {aio && current === 'refroidissement' && (
         <>
-          <Spot at={[plan.pump - 0.05, plan.cpu[1], plan.cpu[2]]} size={[0.12, 0.62, 0.62]} label="Pompe" />
+          <Spot at={[plan.pump - 0.05, plan.cpu[1], plan.cpu[2]]} size={[0.12, 0.62, 0.62]} label={t('spot.pump')} />
           <Spot at={[plan.tray - 0.05, plan.board.top - 0.1, plan.board.back + 1.62]} size={[0.08, 0.08, 0.16]} label="AIO_PUMP" />
         </>
       )}
@@ -390,7 +394,7 @@ function IoShield({ plan, current }: { plan: TowerPlan; current: boolean }) {
       <Mover id="carte" base={at} keys={[{ at: 0, off: [-2.8, 0.2, 1.2] }, { at: 0.18, off: [0, 0, 0.3] }, { at: 0.24, off: [0, 0, 0] }]}>
         <mesh geometry={roundedBox(0.48, 1.74, 0.02, 0.01, 1)} material={brushed} />
       </Mover>
-      {current && <Spot at={at} size={[0.5, 1.8, 0.04]} label="Cache arrière" />}
+      {current && <Spot at={at} size={[0.5, 1.8, 0.04]} label={t('spot.ioShield')} />}
     </>
   )
 }
@@ -436,7 +440,7 @@ function PsuScrews({ plan, current }: { plan: TowerPlan; current: boolean }) {
           <mesh geometry={cylinder(0.04, 0.04, 0.02, 12)} material={brushed} />
         </Mover>
       ))}
-      {current && <Spot at={[x, y, z + 0.02]} size={[1.55, 0.8, 0.04]} label="4 vis" />}
+      {current && <Spot at={[x, y, z + 0.02]} size={[1.55, 0.8, 0.04]} label={t('spot.screws4')} />}
     </group>
   )
 }
@@ -464,7 +468,7 @@ function Graphics({ plan, parts, sig, current }: { plan: TowerPlan; parts: Build
       {current && (
         <>
           <Spot at={[tray - 0.08, board.top - 1.8, board.back + 0.9]} size={[0.12, 0.12, 1.2]} label="PCIe x16" />
-          <Spot at={[-0.02, (slotY(plan, covers[0]!) + slotY(plan, covers.at(-1)!)) / 2, z]} size={[1.26, 0.26 * covers.length, 0.05]} label="Caches" />
+          <Spot at={[-0.02, (slotY(plan, covers[0]!) + slotY(plan, covers.at(-1)!)) / 2, z]} size={[1.26, 0.26 * covers.length, 0.05]} label={t('spot.covers')} />
         </>
       )}
     </group>
@@ -533,8 +537,8 @@ function PowerCables({ plan, parts, white, current }: { plan: TowerPlan; parts: 
       ))}
       {current && (
         <>
-          <Spot at={[tray - 0.07, board.top - 1.15, front - 0.09]} size={[0.16, 0.58, 0.13]} label="24 broches" />
-          <Spot at={[tray - 0.05, board.top - 0.09, board.back + 1.95]} size={[0.12, 0.12, 0.25]} label="CPU 8 broches" />
+          <Spot at={[tray - 0.07, board.top - 1.15, front - 0.09]} size={[0.16, 0.58, 0.13]} label={t('spot.pin24')} />
+          <Spot at={[tray - 0.05, board.top - 0.09, board.back + 1.95]} size={[0.12, 0.12, 0.25]} label={t('spot.cpu8')} />
           {g && <Spot at={gpu[0]!.at(-1)!} size={[0.16, 0.16, 0.25 * gpu.length + 0.05]} label={gpu.length > 1 ? `PCIe ×${gpu.length}` : 'PCIe'} />}
         </>
       )}
@@ -628,15 +632,15 @@ function Checks({ plan, parts }: { plan: TowerPlan; parts: BuildParts }) {
   const { tray, board, base, D } = plan
   const gpu = plan.discrete ? gpuCables(plan, parts.gpu) : []
   const list: { at: V3; size: V3; label: string }[] = [
-    { at: [tray - 0.07, board.top - 1.15, board.back + board.w - 0.09], size: [0.16, 0.58, 0.13], label: '24 broches' },
-    { at: [tray - 0.05, board.top - 0.09, board.back + 1.95], size: [0.12, 0.12, 0.25], label: 'CPU 8 broches' },
+    { at: [tray - 0.07, board.top - 1.15, board.back + board.w - 0.09], size: [0.16, 0.58, 0.13], label: t('spot.pin24') },
+    { at: [tray - 0.05, board.top - 0.09, board.back + 1.95], size: [0.12, 0.12, 0.25], label: t('spot.cpu8') },
     ...(gpu.length ? [{ at: gpu[0]!.at(-1)!, size: [0.16, 0.16, 0.3] as V3, label: 'PCIe' }] : []),
-    { at: [tray - 0.08, base.ram[1], base.ram[2] + 0.05], size: [0.08, 1.45, 0.3], label: 'Mémoire' },
-    { at: [base.cooler[0] - 0.05, plan.cpu[1], plan.cpu[2]], size: [0.1, 0.6, 0.6], label: 'Refroidissement' },
+    { at: [tray - 0.08, base.ram[1], base.ram[2] + 0.05], size: [0.08, 1.45, 0.3], label: t('spot.memory') },
+    { at: [base.cooler[0] - 0.05, plan.cpu[1], plan.cpu[2]], size: [0.1, 0.6, 0.6], label: t('spot.cooling') },
     plan.discrete
-      ? { at: [base.gpu[0], base.gpu[1], -D / 2], size: [1.2, 0.3, 0.05], label: 'Écran ici' }
-      : { at: [tray - 0.24, board.top - 0.98, -D / 2], size: [0.4, 1.6, 0.05], label: 'Écran ici' },
-    { at: [base.psu[0], base.psu[1], -D / 2 - 0.02], size: [0.5, 0.4, 0.05], label: 'Interrupteur I' },
+      ? { at: [base.gpu[0], base.gpu[1], -D / 2], size: [1.2, 0.3, 0.05], label: t('spot.screenHere') }
+      : { at: [tray - 0.24, board.top - 0.98, -D / 2], size: [0.4, 1.6, 0.05], label: t('spot.screenHere') },
+    { at: [base.psu[0], base.psu[1], -D / 2 - 0.02], size: [0.5, 0.4, 0.05], label: t('spot.switch') },
   ]
   const phase = usePhase()
   const [shown, setShown] = useState(0)

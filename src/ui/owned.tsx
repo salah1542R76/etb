@@ -7,6 +7,8 @@ import { ownedIssues, ownedLimits } from '../core/ownedcheck'
 import { search, type Found } from '../core/search'
 import { useWorkspace } from '../state/workspace'
 import { Button, Toggle } from './controls'
+import { t as tr, type Key } from '../i18n'
+import { useLang, useT } from '../i18n/react'
 
 /** Mode « J'ai déjà des composants » : ce qu'on coche ici coûte 0 € et sort de la liste d'achat. */
 
@@ -14,17 +16,17 @@ const title = (key: OwnedKey) => (isKind(key) ? LESSONS[key].title : GEAR_LESSON
 const named = (x: { brand: string; name: string }) => [x.brand, x.name].filter(Boolean).join(' ')
 const resolve = (key: OwnedKey, id: string) => (isKind(key) ? ownedPart(key, id) : ownedGear(key, id))
 
-const EXAMPLE: Record<OwnedKey, string> = {
-  cpu: 'Ryzen 5 5600, i5-12400F…',
-  cooler: 'Ventirad double tour, watercooling 240…',
-  board: 'B550 micro-ATX, B650 DDR5…',
-  ram: '16 Go DDR4, 32 Go DDR5…',
-  gpu: 'RTX 3060 12 Go, RX 6700 XT…',
-  ssd: 'SSD 1 To, 500 Go…',
-  psu: 'Alimentation 650 W…',
-  case: 'Boîtier ATX, micro-ATX…',
-  ecran: '27 pouces 1440p, 24 pouces…',
-  ...(Object.fromEntries(CATEGORIES.filter((c) => c !== 'ecran').map((c) => [c, 'Marque ou modèle'])) as Record<Exclude<Category, 'ecran'>, string>),
+const EXAMPLE: Record<OwnedKey, Key> = {
+  cpu: 'owned.ex.cpu',
+  cooler: 'owned.ex.cooler',
+  board: 'owned.ex.board',
+  ram: 'owned.ex.ram',
+  gpu: 'owned.ex.gpu',
+  ssd: 'owned.ex.ssd',
+  psu: 'owned.ex.psu',
+  case: 'owned.ex.case',
+  ecran: 'owned.ex.ecran',
+  ...(Object.fromEntries(CATEGORIES.filter((c) => c !== 'ecran').map((c) => [c, 'owned.ex.brand'])) as Record<Exclude<Category, 'ecran'>, Key>),
 }
 
 /** Les cases à cocher, à l'étape Besoin. Ouvert d'office quand on a déjà coché quelque chose. */
@@ -32,6 +34,7 @@ export function OwnedEditor() {
   const owned = useWorkspace((s) => s.prefs.owned) ?? {}
   const setOwned = useWorkspace((s) => s.setOwned)
   const count = Object.keys(owned).length
+  const t = useT()
   const group = (keys: readonly OwnedKey[], legend: string) => (
     <fieldset className="field">
       <legend>{legend}</legend>
@@ -47,10 +50,13 @@ export function OwnedEditor() {
   )
   return (
     <details className="group more mine" open={count > 0 || undefined}>
-      <summary>J’ai déjà des pièces{count ? ` (${count})` : ''}</summary>
-      <p className="note">Coche ce que tu as déjà. Établi construit le reste autour et vérifie que tout va ensemble. Ces pièces comptent 0 € et sortent de la liste d’achat.</p>
-      {group(KINDS, 'Pour le PC')}
-      {group(CATEGORIES, 'Pour le setup')}
+      <summary>
+        {t('owned.title')}
+        {count ? ` (${count})` : ''}
+      </summary>
+      <p className="note">{t('owned.note')}</p>
+      {group(KINDS, t('owned.forPc'))}
+      {group(CATEGORIES, t('owned.forSetup'))}
     </details>
   )
 }
@@ -64,6 +70,7 @@ function OwnedPick({ ownedKey, id }: { ownedKey: OwnedKey; id: string }) {
   const now = resolve(ownedKey, id)
   const generic = isGeneric(id)
   const options = genericOptions(ownedKey)
+  const t = useT()
   const found = useMemo(() => {
     if (!query.trim()) return []
     const same = (x: Found) => ('category' in x ? x.category === ownedKey : x.kind === ownedKey)
@@ -84,9 +91,9 @@ function OwnedPick({ ownedKey, id }: { ownedKey: OwnedKey; id: string }) {
       </p>
       {options.length > 1 && (
         <label className="mine__field">
-          <span>Type</span>
+          <span>{t('owned.type')}</span>
           <select value={generic ? id : ''} onChange={(e) => e.target.value && pick(e.target.value)}>
-            {!generic && <option value="">Modèle exact choisi</option>}
+            {!generic && <option value="">{t('owned.exactChosen')}</option>}
             {options.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.label}
@@ -96,17 +103,17 @@ function OwnedPick({ ownedKey, id }: { ownedKey: OwnedKey; id: string }) {
         </label>
       )}
       <label className="mine__field" htmlFor={field}>
-        <span>Modèle exact ou description</span>
+        <span>{t('owned.exactOrDesc')}</span>
       </label>
-      <input id={field} className="mine__input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} placeholder={EXAMPLE[ownedKey]} value={text} onChange={(e) => setText(e.target.value)} />
+      <input id={field} className="mine__input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} placeholder={t(EXAMPLE[ownedKey])} value={text} onChange={(e) => setText(e.target.value)} />
       {query.trim() && (
-        <ul className="swaps" aria-label={`Propositions pour ${title(ownedKey).toLowerCase()}`}>
+        <ul className="swaps" aria-label={t('owned.suggestions', { title: title(ownedKey).toLowerCase() })}>
           {guessed && guess !== id && (
             <li>
               <button type="button" onClick={() => pick(guess!)}>
                 <span>
                   {named(guessed)}
-                  <small>D’après ta description</small>
+                  <small>{t('owned.fromDesc')}</small>
                 </span>
               </button>
             </li>
@@ -116,14 +123,14 @@ function OwnedPick({ ownedKey, id }: { ownedKey: OwnedKey; id: string }) {
               <button type="button" aria-current={x.id === id || undefined} onClick={() => pick(x.id)}>
                 <span>
                   {named(x)}
-                  <small>Modèle exact</small>
+                  <small>{t('owned.exact')}</small>
                 </span>
               </button>
             </li>
           ))}
           {!guessed && !found.length && (
             <li className="note" role="status">
-              Rien de reconnu. Choisis le type le plus proche dans la liste, ou écris la marque et le modèle.
+              {t('owned.nothing')}
             </li>
           )}
         </ul>
@@ -140,21 +147,21 @@ export function OwnedNotes() {
   const mine = KINDS.filter((k) => ownedParts(prefs)[k])
   const problems = useMemo(() => ownedIssues(build, prefs), [build, prefs])
   const [tips, setTips] = useState<string[]>([])
+  const t = useT()
+  const lang = useLang()
   // Recompose une config par pièce testée : après l'affichage, et seulement si les réglages ne bougent plus.
   useEffect(() => {
     setTips([])
-    const t = setTimeout(() => setTips(ownedLimits(prefs)), 400)
-    return () => clearTimeout(t)
-  }, [prefs])
+    const id = setTimeout(() => setTips(ownedLimits(prefs)), 400)
+    return () => clearTimeout(id)
+  }, [prefs, lang])
   if (!mine.length) return null
   return (
-    <section className="mine__notes" aria-label="Pièces déjà à toi">
-      <p className="note">
-        {mine.length === 1 ? 'Une pièce est déjà à toi' : `${mine.length} pièces sont déjà à toi`} : comptée{mine.length > 1 ? 's' : ''} 0 €, hors budget et hors liste d’achat.
-      </p>
+    <section className="mine__notes" aria-label={t('owned.notesLabel')}>
+      <p className="note">{t('owned.count', { n: mine.length })}</p>
       {problems.length > 0 && (
         <div className="alert" role="status">
-          <p>Avec tes pièces, il y a un souci :</p>
+          <p>{t('owned.problem')}</p>
           <ul className="mine__list">
             {problems.map((p) => (
               <li key={p}>{p}</li>
@@ -162,13 +169,13 @@ export function OwnedNotes() {
           </ul>
         </div>
       )}
-      {tips.map((t) => (
-        <p key={t} className="note mine__tip">
-          {t}
+      {tips.map((tip) => (
+        <p key={tip} className="note mine__tip">
+          {tip}
         </p>
       ))}
       <Button kind="quiet" onClick={() => setStep('besoin')}>
-        Changer ce que j’ai déjà
+        {t('owned.change')}
       </Button>
     </section>
   )
@@ -178,16 +185,17 @@ export function OwnedNotes() {
 function MineRow({ focus, back, kindTitle, name, why, facts }: { focus: Kind | Category; back: 'pc' | null; kindTitle: string; name: string; why: string; facts: string[] }) {
   const open = useWorkspace((s) => s.focus === focus)
   const look = useWorkspace((s) => s.look)
+  const t = useT()
   return (
     <li className="row row--mine" data-open={open || undefined}>
       <button type="button" className="row__main" aria-expanded={open} onClick={() => look(open ? back : focus)}>
         <span className="row__kind">{kindTitle}</span>
         <span className="row__name">{name}</span>
         <span className="row__why">{why}</span>
-        <span className="row__more">{open ? 'Fermer' : 'Voir'}</span>
+        <span className="row__more">{open ? t('common.close') : t('owned.see')}</span>
       </button>
       <div className="row__side">
-        <span className="price mine__tag">Déjà à toi</span>
+        <span className="price mine__tag">{t('owned.mine')}</span>
       </div>
       {open && (
         <div className="detail">
@@ -198,7 +206,7 @@ function MineRow({ focus, back, kindTitle, name, why, facts }: { focus: Kind | C
               ))}
             </ul>
           )}
-          <p className="note">Pour la changer, modifie « J’ai déjà des pièces » à l’étape Besoin.</p>
+          <p className="note">{t('owned.howChange')}</p>
         </div>
       )}
     </li>
@@ -208,11 +216,11 @@ function MineRow({ focus, back, kindTitle, name, why, facts }: { focus: Kind | C
 export function OwnedRow({ line }: { line: Line }) {
   const parts = useWorkspace((s) => s.build.parts)
   const kind = line.part.kind
-  return <MineRow focus={kind} back="pc" kindTitle={LESSONS[kind].title} name={named(line.part)} why={isGeneric(line.part.id) ? line.part.why : 'Ta pièce.'} facts={partFacts(parts, kind)} />
+  return <MineRow focus={kind} back="pc" kindTitle={LESSONS[kind].title} name={named(line.part)} why={isGeneric(line.part.id) ? line.part.why : tr('owned.yourPart')} facts={partFacts(parts, kind)} />
 }
 
 export function OwnedGearRow({ line }: { line: GearLine }) {
-  return <MineRow focus={line.category} back={null} kindTitle={GEAR_LESSONS[line.category].title} name={named(line.item)} why={isGeneric(line.item.id) ? 'Modèle non précisé.' : 'Ton modèle.'} facts={line.item.facts} />
+  return <MineRow focus={line.category} back={null} kindTitle={GEAR_LESSONS[line.category].title} name={named(line.item)} why={isGeneric(line.item.id) ? tr('owned.unspecified') : tr('owned.yourModel')} facts={line.item.facts} />
 }
 
 /** Tout ce qui est déjà à toi, dans l'ordre de la config : pour l'étape Achat et la liste copiée. */
@@ -227,11 +235,12 @@ export function OwnedList() {
   const build = useWorkspace((s) => s.build)
   const gear = useWorkspace((s) => s.gear)
   const list = ownedList(build, gear)
+  const t = useT()
   if (!list.length) return null
   return (
     <section className="shop">
-      <h2>Déjà à toi</h2>
-      <p className="note">Rien à acheter : ces pièces sont comptées dans la config, pas dans le prix.</p>
+      <h2>{t('owned.mine')}</h2>
+      <p className="note">{t('owned.listNote')}</p>
       <ul className="rows">
         {list.map((x) => (
           <li key={x.role} className="row row--buy row--mine">
@@ -240,7 +249,7 @@ export function OwnedList() {
               <span className="row__name">{x.name}</span>
             </div>
             <div className="row__side">
-              <span className="price mine__tag">Déjà à toi</span>
+              <span className="price mine__tag">{t('owned.mine')}</span>
             </div>
           </li>
         ))}

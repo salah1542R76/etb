@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { issues, type Issue } from './compat'
 import { bestOffer, swap, type StoreChoice } from './composer'
 import { GEAR } from './gear'
@@ -9,28 +10,28 @@ export type Found = Part | Gear
 
 /** Mots qu'on tape pour désigner une pièce sans la nommer. */
 const KIND_WORDS: Record<Kind, string> = {
-  cpu: 'processeur proc proco cpu',
-  cooler: 'refroidissement refroidisseur ventirad ventilateur radiateur watercooling watercool',
+  cpu: 'processeur proc proco cpu processor',
+  cooler: 'refroidissement refroidisseur ventirad ventilateur radiateur watercooling watercool cooler cooling fan',
   board: 'carte mere cm motherboard mobo',
-  ram: 'memoire vive ram barrette',
-  gpu: 'carte graphique gpu cg',
-  ssd: 'ssd disque stockage nvme',
-  psu: 'alimentation alim psu',
-  case: 'boitier tour case',
+  ram: 'memoire vive ram barrette memory',
+  gpu: 'carte graphique gpu cg graphics card',
+  ssd: 'ssd disque stockage nvme drive storage',
+  psu: 'alimentation alim psu power supply',
+  case: 'boitier tour case tower',
 }
 const CATEGORY_WORDS: Record<Category, string> = {
-  ecran: 'ecran moniteur screen',
+  ecran: 'ecran moniteur screen monitor display',
   clavier: 'clavier keyboard',
   souris: 'souris mouse',
-  tapis: 'tapis mousepad',
+  tapis: 'tapis mousepad pad',
   casque: 'casque headset',
   micro: 'micro microphone',
   webcam: 'webcam camera',
-  enceintes: 'enceinte haut parleur speaker',
+  enceintes: 'enceinte haut parleur speaker speakers',
   bureau: 'bureau desk table',
-  chaise: 'chaise fauteuil siege',
-  bras: 'bras support',
-  lampe: 'lampe lumiere eclairage',
+  chaise: 'chaise fauteuil siege chair',
+  bras: 'bras support arm',
+  lampe: 'lampe lumiere eclairage lamp light',
 }
 /** Même mot, autre langue ou autre accord. */
 const SAME: Record<string, string> = { blanche: 'blanc', white: 'blanc', noire: 'noir', black: 'noir', wireless: 'sansfil', geforce: 'nvidia', radeon: 'amd' }
@@ -182,20 +183,20 @@ export function keySpec(item: Found): string {
   if ('category' in item) return item.facts.slice(0, 3).join(', ')
   switch (item.kind) {
     case 'cpu':
-      return `${item.cores} cœurs, ${item.socket}`
+      return `${t('fact.cores', { n: item.cores })}, ${item.socket}`
     case 'gpu':
-      return item.vendor === 'integre' ? 'Sans carte graphique' : `${item.vram} Go de mémoire`
+      return item.vendor === 'integre' ? t('search.noGpu') : t('fact.vram', { n: item.vram })
     case 'board':
-      return `${item.socket}, ${item.ram}, ${item.size}${item.wifi ? ', wifi' : ''}`
+      return `${item.socket}, ${item.ram}, ${item.size}${item.wifi ? t('search.wifi') : ''}`
     case 'ram':
-      return `${item.gb} Go ${item.type}`
+      return `${t('unit.gb', { n: item.gb })} ${item.type}`
     case 'ssd':
-      return `${item.gb >= 1000 ? `${item.gb / 1000} To` : `${item.gb} Go`}, PCIe ${item.gen}`
+      return `${item.gb >= 1000 ? t('unit.tb', { n: item.gb / 1000 }) : t('unit.gb', { n: item.gb })}, PCIe ${item.gen}`
     case 'psu':
-      return `${item.watts} W${item.modular ? ', modulaire' : ''}`
+      return `${item.watts} W${item.modular ? t('search.modular') : ''}`
     case 'case':
-      return `${item.fits.join(' ou ')}, carte graphique jusqu’à ${item.gpuMax} mm`
+      return t('search.case', { fits: item.fits.join(t('common.or')), max: item.gpuMax })
     case 'cooler':
-      return item.type === 'fourni' ? 'Fourni avec le processeur' : item.type === 'aio' ? `Watercooling ${item.rad} mm` : `Ventirad ${item.height} mm`
+      return item.type === 'fourni' ? t('fact.boxed') : item.type === 'aio' ? t('generic.aio', { rad: item.rad }) : t('search.air', { h: item.height })
   }
 }

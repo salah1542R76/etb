@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { visitor, type Guard } from './guard'
 import type { Ledger } from './ledger-core'
 import type { Mailer } from './mail'
+import { say } from './messages'
 import { REFERRAL_CODE } from '../src/core/referral'
 
 /**
@@ -90,19 +91,19 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
 
   routes.post('/api/auth/start', async (c) => {
     const body = StartBody.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'Écris une adresse e-mail valable.' }, 400)
+    if (!body.success) return c.json({ error: say(c, 'badEmail') }, 400)
     const { email } = body.data
     const meant = intended(email)
-    if (meant) return c.json({ error: `L’adresse semble mal écrite. Voulais-tu dire ${meant} ? Corrige-la puis recommence.` }, 400)
+    if (meant) return c.json({ error: say(c, 'typo', { meant }) }, 400)
     const t = now()
     forget()
     const previous = pending.get(email)
-    if (previous && t - previous.sent < RESEND_AFTER) return c.json({ error: 'Un code vient de partir. Attends une minute avant d’en demander un autre.' }, 429)
-    if (!previous && pending.size >= PENDING_MAX) return c.json({ error: 'Trop de connexions en cours. Réessaie dans quelques minutes.' }, 429)
+    if (previous && t - previous.sent < RESEND_AFTER) return c.json({ error: say(c, 'codeJustSent') }, 429)
+    if (!previous && pending.size >= PENDING_MAX) return c.json({ error: say(c, 'tooManyLogins') }, 429)
     const verdict = guard.take(visitor(c))
     if (!verdict.ok) {
       c.header('retry-after', String(verdict.retryAfter))
-      return c.json({ error: 'Trop de codes demandés. Réessaie plus tard.' }, 429)
+      return c.json({ error: say(c, 'tooManyCodes') }, 429)
     }
     const code = newCode()
     // Réservé avant l'envoi : des demandes simultanées pour la même adresse voient déjà ce code partir.
@@ -111,31 +112,31 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
     try {
       await mailer.send({
         to: email,
-        subject: `Ton code Établi : ${code}`,
-        text: `Ton code de connexion à Établi : ${code}\n\nIl marche 10 minutes. Si tu n'as rien demandé, ignore ce message : personne ne peut se connecter sans ce code.`,
+        subject: say(c, 'mailSubject', { code }),
+        text: say(c, 'mailText', { code }),
       })
     } catch (error) {
       console.error('[connexion:envoi]', error instanceof Error ? error.message : error)
       if (pending.get(email) === entry) pending.delete(email)
-      return c.json({ error: 'L’e-mail n’a pas pu partir. Réessaie dans un instant.' }, 502)
+      return c.json({ error: say(c, 'mailFailed') }, 502)
     }
     return c.json({ sent: true })
   })
 
   routes.post('/api/auth/verify', async (c) => {
     const body = VerifyBody.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'Le code fait 6 chiffres.' }, 400)
+    if (!body.success) return c.json({ error: say(c, 'codeLength') }, 400)
     const { email, code, parrain, appareil } = body.data
     const entry = pending.get(email)
-    if (!entry || entry.until < now()) return c.json({ error: 'Ce code a expiré. Demande-en un nouveau.' }, 400)
+    if (!entry || entry.until < now()) return c.json({ error: say(c, 'codeExpired') }, 400)
     entry.tries++
     if (hash(`${email}:${code}`) !== entry.digest) {
       if (entry.tries >= MAX_TRIES) {
         // Plus de code valable : un nouveau peut être demandé tout de suite.
         pending.delete(email)
-        return c.json({ error: 'Code incorrect, et c’était le dernier essai. Demande un nouveau code.' }, 400)
+        return c.json({ error: say(c, 'codeLast') }, 400)
       }
-      return c.json({ error: 'Code incorrect.' }, 400)
+      return c.json({ error: say(c, 'codeWrong') }, 400)
     }
     pending.delete(email)
     const current = tokenOf(c)
@@ -149,7 +150,7 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
       referral = (await ledger.login(email, hash(token), from, { invite: parrain, device: appareil && deviceHash(appareil), current: currentHash })).referral
     } catch (error) {
       console.error('[connexion]', error instanceof Error ? `${error.name}: ${error.message}` : error)
-      return c.json({ error: 'La connexion n’a pas pu être enregistrée. Réessaie dans un instant.' }, 502)
+      return c.json({ error: say(c, 'loginFailed') }, 502)
     }
     return c.json({ token, ...describe(token), ...(referral ? { parrain: referral } : {}) })
   })
@@ -161,7 +162,7 @@ export function createAuth({ ledger, mailer, guard, tokenOf, describe, now = Dat
         await ledger.logout(hash(token))
       } catch (error) {
         console.error('[déconnexion]', error instanceof Error ? error.message : error)
-        return c.json({ error: 'La déconnexion n’a pas pu être enregistrée. Réessaie.' }, 502)
+        return c.json({ error: say(c, 'logoutFailed') }, 502)
       }
     }
     return c.json({ ok: true })

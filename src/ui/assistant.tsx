@@ -4,22 +4,24 @@ import { slotLabel } from '../core/wishes'
 import { EXAMPLES, useRemote } from '../state/remote'
 import { useWorkspace } from '../state/workspace'
 import { Button } from './controls'
+import { t as tr } from '../i18n'
+import { useT } from '../i18n/react'
 
 /** Demandes écrites qui n'ont pas de réglage à l'écran : on les montre pour pouvoir les retirer. */
 function retained(prefs: Prefs): { label: string; clear: Partial<Prefs> }[] {
   const out: { label: string; clear: Partial<Prefs> }[] = []
   for (const [slot, list] of Object.entries(prefs.brands ?? {}) as [keyof Prefs['brands'], string[]][])
     for (const brand of list)
-      out.push({ label: slot === 'all' ? brand : `${slotLabel(slot)} ${brand}`, clear: { brands: { ...prefs.brands, [slot]: list.filter((b) => b !== brand) } } })
-  for (const brand of prefs.avoidBrands ?? []) out.push({ label: `sans ${brand}`, clear: { avoidBrands: prefs.avoidBrands.filter((b) => b !== brand) } })
+      out.push({ label: slot === 'all' ? brand : tr('wish.slotBrand', { slot: slotLabel(slot), brand }), clear: { brands: { ...prefs.brands, [slot]: list.filter((b) => b !== brand) } } })
+  for (const brand of prefs.avoidBrands ?? []) out.push({ label: tr('wish.without', { brand }), clear: { avoidBrands: prefs.avoidBrands.filter((b) => b !== brand) } })
   if (prefs.gpuChip) out.push({ label: prefs.gpuChip, clear: { gpuChip: '' } })
-  if (prefs.cooling !== 'indifferent') out.push({ label: prefs.cooling === 'liquide' ? 'refroidissement liquide' : 'refroidissement à air', clear: { cooling: 'indifferent' } })
+  if (prefs.cooling !== 'indifferent') out.push({ label: prefs.cooling === 'liquide' ? tr('wish.liquid') : tr('wish.air'), clear: { cooling: 'indifferent' } })
   const { inches, oled, ultrawide, curved } = prefs.screen ?? {}
-  if (inches) out.push({ label: `écran ${inches} pouces`, clear: { screen: { ...prefs.screen, inches: undefined } } })
-  if (oled) out.push({ label: 'écran OLED', clear: { screen: { ...prefs.screen, oled: false } } })
-  if (ultrawide) out.push({ label: 'écran très large', clear: { screen: { ...prefs.screen, ultrawide: false } } })
-  if (curved) out.push({ label: 'écran incurvé', clear: { screen: { ...prefs.screen, curved: false } } })
-  if (prefs.wireless) out.push({ label: 'sans fil', clear: { wireless: false } })
+  if (inches) out.push({ label: tr('wish.inches', { n: inches }), clear: { screen: { ...prefs.screen, inches: undefined } } })
+  if (oled) out.push({ label: tr('wish.oled'), clear: { screen: { ...prefs.screen, oled: false } } })
+  if (ultrawide) out.push({ label: tr('wish.ultrawide'), clear: { screen: { ...prefs.screen, ultrawide: false } } })
+  if (curved) out.push({ label: tr('wish.curved'), clear: { screen: { ...prefs.screen, curved: false } } })
+  if (prefs.wireless) out.push({ label: tr('wish.wireless'), clear: { wireless: false } })
   return out
 }
 
@@ -36,6 +38,8 @@ export function Assistant({ label, example }: { label: string; example: string }
   const field = useRef<HTMLTextAreaElement>(null)
   const last = useRef<HTMLDivElement>(null)
   const kept = retained(prefs)
+  const t = useT()
+  const examples = EXAMPLES()
 
   useEffect(() => {
     last.current?.scrollIntoView({ block: 'nearest' })
@@ -63,24 +67,24 @@ export function Assistant({ label, example }: { label: string; example: string }
         <div className="ask__log" aria-live="polite">
           {messages.slice(-4).map((m, i, list) => (
             <div key={`${messages.length}-${i}`} ref={i === list.length - 1 ? last : undefined} className={`said said--${m.role}`}>
-              <span className="visually-hidden">{m.role === 'user' ? 'Toi : ' : 'Établi : '}</span>
+              <span className="visually-hidden">{m.role === 'user' ? t('asst.you') : t('asst.etabli')}</span>
               {m.understood?.length ? (
                 <>
                   {m.lead && <p>{m.lead}</p>}
-                  <span className="visually-hidden">J’ai compris :</span>
+                  <span className="visually-hidden">{t('asst.understood')}</span>
                   <ul className="ask__chips">
                     {m.understood.map((u) => (
                       <li key={u}>{u}</li>
                     ))}
                   </ul>
-                  {m.missed?.length ? <p className="ask__missed">Pas pris en compte : {m.missed.join(', ')}.</p> : null}
+                  {m.missed?.length ? <p className="ask__missed">{t('asst.missed', { list: m.missed.join(', ') })}</p> : null}
                 </>
               ) : (
                 <p>{m.text}</p>
               )}
             </div>
           ))}
-          {busy && <p className="said said--assistant said--wait">{ai ? 'Claude réfléchit…' : 'L’IA réfléchit…'}</p>}
+          {busy && <p className="said said--assistant said--wait">{ai ? t('asst.claudeThinking') : t('asst.aiThinking')}</p>}
         </div>
       )}
       <div className="ask__row">
@@ -101,26 +105,22 @@ export function Assistant({ label, example }: { label: string; example: string }
           }}
         />
         <Button type="submit" disabled={busy}>
-          {busy ? 'Un instant' : 'Demander'}
+          {busy ? t('asst.wait') : t('asst.ask')}
         </Button>
       </div>
       {kept.length > 0 && (
         <div className="ask__kept">
-          <span className="note">Retenu :</span>
+          <span className="note">{t('asst.kept')}</span>
           {kept.map((w) => (
             <button key={w.label} type="button" className="btn" onClick={() => setPrefs(w.clear)}>
-              <span className="visually-hidden">Retirer </span>
+              <span className="visually-hidden">{t('asst.remove')}</span>
               {w.label} ×
             </button>
           ))}
         </div>
       )}
       <p className="note">
-        {ai
-          ? 'Claude ajuste la config pour toi.'
-          : chat
-          ? 'N’écris pas d’informations personnelles dans tes messages.'
-          : `Marque, modèle, jeu, budget, couleur, magasins, ou un changement comme « plus de mémoire ». Par exemple « ${EXAMPLES[messages.length % EXAMPLES.length]} ».`}
+        {ai ? t('asst.claude') : chat ? t('asst.privacy') : t('asst.hint', { example: examples[messages.length % examples.length]! })}
       </p>
     </form>
   )

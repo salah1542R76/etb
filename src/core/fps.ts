@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { Anchor, Game, Genre, Quality } from './games'
 import type { BuildParts, Gpu, Resolution } from './model'
 import { findPart } from './parts'
@@ -259,8 +260,8 @@ export function estimate(game: Game, parts: BuildParts, res: Resolution, quality
 
 /** En mots : ce que ce nombre d'images par seconde donne à l'œil. */
 export function verdict(fps: number): { label: string; tone: 'top' | 'bon' | 'juste' | 'mauvais' } {
-  if (fps >= 144) return { label: 'Très fluide', tone: 'top' }
-  if (fps >= 60) return { label: 'Fluide', tone: 'bon' }
-  if (fps >= 30) return { label: 'Jouable', tone: 'juste' }
-  return { label: 'Saccadé', tone: 'mauvais' }
+  if (fps >= 144) return { label: t('fps.top'), tone: 'top' }
+  if (fps >= 60) return { label: t('fps.good'), tone: 'bon' }
+  if (fps >= 30) return { label: t('fps.ok'), tone: 'juste' }
+  return { label: t('fps.bad'), tone: 'mauvais' }
 }

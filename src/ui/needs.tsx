@@ -9,12 +9,14 @@ import { AestheticChoice } from './aesthetic'
 import { Assistant } from './assistant'
 import { Button, Choice, Money, Toggle } from './controls'
 import { OwnedEditor } from './owned'
+import { useLang, useT } from '../i18n/react'
 
 export function Needs() {
   const prefs = useWorkspace((s) => s.prefs)
   const setPrefs = useWorkspace((s) => s.setPrefs)
   const setStep = useWorkspace((s) => s.setStep)
   const applyPreset = useWorkspace((s) => s.applyPreset)
+  const t = useT()
   const set =
     <K extends keyof Prefs>(key: K) =>
     (value: Prefs[K]) =>
@@ -29,45 +31,45 @@ export function Needs() {
   return (
     <div className="step">
       <header className="step__head">
-        <h1 tabIndex={-1}>Quel PC te faut-il ?</h1>
-        <p>Un budget, des goûts, des magasins. Établi choisit des pièces qui vont ensemble.</p>
+        <h1 tabIndex={-1}>{t('needs.title')}</h1>
+        <p>{t('needs.lead')}</p>
       </header>
 
       <ReadyConfigs onPick={applyPreset} />
 
       <section className="group">
-        <Money label="Budget du PC" value={prefs.budget} min={300} max={5000} onChange={set('budget')} big />
-        <Money label="Budget du reste (écran, bureau, chaise…)" value={prefs.gearBudget} min={0} max={4000} onChange={set('gearBudget')} />
-        <Money label="Ou un budget total, réparti pour toi" value={prefs.budget + prefs.gearBudget} min={400} max={8000} step={100} onChange={(total) => setPrefs(splitTotal(total, prefs.usage, prefs.resolution))} />
-        <p className="note">Le PC prend la plus grande part ; plus le budget monte, plus l’écran, le bureau et la chaise en reçoivent.</p>
+        <Money label={t('needs.budget')} value={prefs.budget} min={300} max={5000} onChange={set('budget')} big />
+        <Money label={t('needs.gearBudget')} value={prefs.gearBudget} min={0} max={4000} onChange={set('gearBudget')} />
+        <Money label={t('needs.total')} value={prefs.budget + prefs.gearBudget} min={400} max={8000} step={100} onChange={(total) => setPrefs(splitTotal(total, prefs.usage, prefs.resolution))} />
+        <p className="note">{t('needs.split')}</p>
       </section>
 
-      <Assistant label="Dis-le avec tes mots" example="MSI blanc, RTX 5070, 1200 €, pour jouer à CS2" />
+      <Assistant label={t('needs.ask')} example={t('needs.askExample')} />
 
       <section className="group">
         <Choice
-          label="Tu vas surtout"
+          label={t('needs.usage')}
           value={prefs.usage}
           onChange={set('usage')}
           options={[
-            { value: 'jeux', label: 'Jouer' },
-            { value: 'esport', label: 'Esport' },
-            { value: 'stream', label: 'Streamer' },
-            { value: 'creation', label: 'Créer' },
-            { value: 'rendu3d', label: 'Rendu 3D' },
-            { value: 'bureau', label: 'Travailler' },
-            { value: 'ia', label: 'Faire de l’IA' },
+            { value: 'jeux', label: t('usage.jeux') },
+            { value: 'esport', label: t('usage.esport') },
+            { value: 'stream', label: t('usage.stream') },
+            { value: 'creation', label: t('usage.creation') },
+            { value: 'rendu3d', label: t('usage.rendu3d') },
+            { value: 'bureau', label: t('usage.bureau') },
+            { value: 'ia', label: t('usage.ia') },
           ]}
         />
         {games && (
           <Choice
-            label="Netteté visée"
+            label={t('needs.res')}
             value={prefs.resolution}
             onChange={set('resolution')}
             options={[
-              { value: '1080p', label: '1080p', hint: 'net' },
-              { value: '1440p', label: '1440p', hint: 'très net' },
-              { value: '4k', label: '4K', hint: 'ultra net' },
+              { value: '1080p', label: '1080p', hint: t('needs.sharp') },
+              { value: '1440p', label: '1440p', hint: t('needs.verySharp') },
+              { value: '4k', label: '4K', hint: t('needs.ultraSharp') },
             ]}
           />
         )}
@@ -77,76 +79,76 @@ export function Needs() {
         {/* Esthétique (ajout) : avant la couleur, que le style règle. */}
         <AestheticChoice />
         <Choice
-          label="Couleur"
+          label={t('needs.color')}
           value={prefs.color}
           onChange={set('color')}
           options={[
-            { value: 'indifferent', label: 'Peu importe' },
-            { value: 'noir', label: 'Noir' },
-            { value: 'blanc', label: 'Blanc' },
+            { value: 'indifferent', label: t('common.any') },
+            { value: 'noir', label: t('color.noir') },
+            { value: 'blanc', label: t('color.blanc') },
           ]}
         />
         <Choice
-          label="Carte graphique"
+          label={t('needs.gpu')}
           value={prefs.gpuBrand}
           onChange={set('gpuBrand')}
           options={[
-            { value: 'indifferent', label: 'Peu importe' },
+            { value: 'indifferent', label: t('common.any') },
             { value: 'nvidia', label: 'Nvidia' },
             { value: 'amd', label: 'AMD' },
             { value: 'intel', label: 'Intel' },
           ]}
         />
         <fieldset className="field">
-          <legend>En plus</legend>
+          <legend>{t('needs.extras')}</legend>
           <div className="switches">
-            <Toggle label="Silencieux" checked={prefs.quiet} onChange={set('quiet')} />
-            <Toggle label="Compact" checked={prefs.compact} onChange={set('compact')} />
-            <Toggle label="Wifi" checked={prefs.wifi} onChange={set('wifi')} />
+            <Toggle label={t('needs.quiet')} checked={prefs.quiet} onChange={set('quiet')} />
+            <Toggle label={t('needs.compact')} checked={prefs.compact} onChange={set('compact')} />
+            <Toggle label={t('needs.wifi')} checked={prefs.wifi} onChange={set('wifi')} />
           </div>
         </fieldset>
       </section>
 
       <details className="group more">
-        <summary>Plus de réglages</summary>
+        <summary>{t('needs.more')}</summary>
         <Choice
-          label="Processeur"
+          label={t('needs.cpu')}
           value={prefs.cpuBrand}
           onChange={set('cpuBrand')}
           options={[
-            { value: 'indifferent', label: 'Peu importe' },
+            { value: 'indifferent', label: t('common.any') },
             { value: 'amd', label: 'AMD' },
             { value: 'intel', label: 'Intel' },
           ]}
         />
         <Choice
-          label="Lumières"
+          label={t('needs.rgb')}
           value={prefs.rgb}
           onChange={set('rgb')}
           options={[
-            { value: 'indifferent', label: 'Peu importe' },
-            { value: 'oui', label: 'Oui' },
-            { value: 'non', label: 'Non' },
+            { value: 'indifferent', label: t('common.any') },
+            { value: 'oui', label: t('common.yes') },
+            { value: 'non', label: t('common.no') },
           ]}
         />
         <Choice
-          label="Mémoire, au moins"
+          label={t('needs.minRam')}
           value={prefs.minRam}
           onChange={set('minRam')}
           options={[
-            { value: 16, label: '16 Go' },
-            { value: 32, label: '32 Go' },
-            { value: 64, label: '64 Go' },
+            { value: 16, label: t('unit.gb', { n: 16 }) },
+            { value: 32, label: t('unit.gb', { n: 32 }) },
+            { value: 64, label: t('unit.gb', { n: 64 }) },
           ]}
         />
         <Choice
-          label="Stockage, au moins"
+          label={t('needs.minStorage')}
           value={prefs.minStorage}
           onChange={set('minStorage')}
           options={[
-            { value: 500, label: '500 Go' },
-            { value: 1000, label: '1 To' },
-            { value: 2000, label: '2 To' },
+            { value: 500, label: t('unit.gb', { n: 500 }) },
+            { value: 1000, label: t('unit.tb', { n: 1 }) },
+            { value: 2000, label: t('unit.tb', { n: 2 }) },
           ]}
         />
       </details>
@@ -156,19 +158,19 @@ export function Needs() {
 
       <section className="group">
         <fieldset className="field">
-          <legend>Où acheter</legend>
+          <legend>{t('needs.stores')}</legend>
           <div className="switches">
             {STORES.map((store) => (
               <Toggle key={store} label={STORE_INFO[store].label} hint={STORE_INFO[store].kind} checked={prefs.stores.includes(store)} disabled={prefs.stores.length === 1 && prefs.stores.includes(store)} onChange={(on) => toggleStore(store, on)} />
             ))}
           </div>
-          <p className="note">Coche un seul magasin, deux, ou les trois. Il en faut au moins un.</p>
+          <p className="note">{t('needs.storesNote')}</p>
         </fieldset>
       </section>
 
       <div className="step__foot">
         <Button kind="primary" onClick={() => setStep('pc')}>
-          Voir mon PC
+          {t('needs.next')}
         </Button>
       </div>
     </div>
@@ -181,6 +183,8 @@ export function Needs() {
  */
 function ReadyConfigs({ onPick }: { onPick: (prefs: Partial<Prefs>) => void }) {
   const owned = useWorkspace((s) => s.prefs.owned)
+  const t = useT()
+  const lang = useLang()
   const [claims, setClaims] = useState<Record<string, string>>({})
   const key = JSON.stringify(owned ?? {})
   useEffect(() => {
@@ -189,24 +193,25 @@ function ReadyConfigs({ onPick }: { onPick: (prefs: Partial<Prefs>) => void }) {
       setClaims(Object.fromEntries(PRESETS.flatMap((p) => (p.claim ? [[p.id, claimText(p.claim, customise({ ...DEFAULT_PREFS, ...p.prefs, owned: mine }, {}).parts)]] : []))))
     }, 0)
     return () => clearTimeout(id)
-  }, [key])
+    // La langue aussi : le texte de l'estimation est écrit dans la langue courante.
+  }, [key, lang])
   const card = (p: Preset) => (
     <li key={p.id}>
       <button type="button" data-sound="win" onClick={() => onPick(p.prefs)}>
         {p.label}
         <small>{p.hint}</small>
-        {p.claim && <span className="presets__claim">{claims[p.id] ?? 'Estimation en cours…'}</span>}
+        {p.claim && <span className="presets__claim">{claims[p.id] ?? t('ready.loading')}</span>}
       </button>
     </li>
   )
   return (
     <section className="ready" aria-labelledby="ready-title">
-      <h2 id="ready-title">Configs prêtes</h2>
-      <p className="note">Un point de départ que tu ajustes ensuite. Tes pièces déjà à toi restent. Les FPS sont estimés pour la config composée, d’après des tests publiés.</p>
-      <ul className="presets presets--ready" aria-label="Configs prêtes pour jouer">
+      <h2 id="ready-title">{t('ready.title')}</h2>
+      <p className="note">{t('ready.note')}</p>
+      <ul className="presets presets--ready" aria-label={t('ready.gaming')}>
         {PRESETS.filter((p) => p.claim).map(card)}
       </ul>
-      <ul className="presets" aria-label="Autres usages">
+      <ul className="presets" aria-label={t('ready.other')}>
         {PRESETS.filter((p) => !p.claim).map(card)}
       </ul>
     </section>

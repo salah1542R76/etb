@@ -1,6 +1,10 @@
+import { bilingual } from '../i18n'
+import { STORE_EN } from '../i18n/content-en'
 import type { Store } from './model'
 
-export const STORE_INFO: Record<Store, { label: string; kind: string; advice: string; domain: string }> = {
+type StoreInfo = { label: string; kind: string; advice: string; domain: string }
+
+const STORE_FR: Record<Store, StoreInfo> = {
   amazon: {
     label: 'Amazon',
     kind: 'Neuf',
@@ -20,6 +24,13 @@ export const STORE_INFO: Record<Store, { label: string; kind: string; advice: st
     domain: 'aliexpress.com',
   },
 }
+
+/** Magasins, avec leur genre et le conseil d'achat dans la langue de l'interface. */
+export const STORE_INFO: Record<Store, StoreInfo> = bilingual(STORE_FR, {
+  amazon: { ...STORE_FR.amazon, ...STORE_EN.amazon },
+  leboncoin: { ...STORE_FR.leboncoin, ...STORE_EN.leboncoin },
+  aliexpress: { ...STORE_FR.aliexpress, ...STORE_EN.aliexpress },
+})
 
 export function searchUrl(store: Store, query: string, maxPrice?: number): string {
   const max = maxPrice && maxPrice > 0 ? Math.ceil(maxPrice) : undefined

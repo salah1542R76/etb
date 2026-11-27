@@ -11,6 +11,7 @@ import { findOffers, type Ask, type FoundOffer } from './finder'
 import { chat, type AiBinding } from './freeai'
 import { visitor, type Guard } from './guard'
 import type { Payments } from './payments'
+import { langOf, message, say } from './messages'
 import { claudePrices } from './prices/claude'
 import { checkPrices, type PriceCheck, type PriceProvider } from './prices/registry'
 
@@ -39,13 +40,13 @@ const CACHE_MAX = 500
 
 // Prix du jour : quelques heures suffisent, et chaque vérification coûte un appel payant.
 const PRICE_CACHE_MS = 4 * 3600_000
-export const NO_PRICE_SOURCE = 'Prix du jour indisponibles : aucune source de prix n’est branchée.'
+export const NO_PRICE_SOURCE = message('fr', 'noPriceSource')
 
 export function createApi({ client, ai, guard,payments, advise = askClaude, find = findOffers, prices = client ? [claudePrices(client, find)] : [] }: ApiOptions) {
   const app = new Hono()
   const priceCache = new Map<string, { at: number; check: Promise<PriceCheck> }>()
 
-  const small = bodyLimit({ maxSize: 40_000, onError: (c) => c.json({ error: 'Demande trop grosse.' }, 413) })
+  const small = bodyLimit({ maxSize: 40_000, onError: (c) => c.json({ error: say(c, 'tooBig') }, 413) })
   // Le webhook de Stripe a sa propre limite, plus large.
   app.use('/api/*', (c, next) => (c.req.path === '/api/stripe/webhook' ? next() : small(c, next)))
 
@@ -56,46 +57,43 @@ export function createApi({ client, ai, guard,payments, advise = askClaude, find
     const verdict = guard.take(visitor(c))
     if (verdict.ok) return undefined
     c.header('retry-after', String(verdict.retryAfter))
-    const error =
-      verdict.reason === 'jour'
-        ? 'Le conseiller a beaucoup travaillé aujourd’hui. Il revient demain, le reste du site marche toujours.'
-        : 'Trop de demandes d’affilée. Réessaie dans quelques minutes.'
+    const error = say(c, verdict.reason === 'jour' ? 'busyDay' : 'tooMany')
     return c.json({ error }, 429)
   }
 
-  const noKey = (c: Context) => c.json({ error: 'Claude n’est pas branché sur ce site : il manque la clé du serveur.' }, 503)
+  const noKey = (c: Context) => c.json({ error: say(c, 'noKey') }, 503)
 
   const down = (c: Context, error: unknown) => {
     console.error('[claude]', error instanceof Error ? `${error.name}: ${error.message}` : error)
-    return c.json({ error: 'Claude ne répond pas pour le moment. Réessaie dans un instant.' }, 502)
+    return c.json({ error: say(c, 'claudeDown') }, 502)
   }
 
   const ChatSchema = QuestionSchema.pick({ message: true, history: true })
   app.post('/api/chat', async (c) => {
-    if (!ai) return c.json({ error: 'Le chat avec l’IA n’est pas branché ici.' }, 503)
+    if (!ai) return c.json({ error: say(c, 'noChat') }, 503)
     const body = ChatSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'Écris une demande de quelques phrases au plus.' }, 400)
+    if (!body.success) return c.json({ error: say(c, 'shortAsk') }, 400)
     const refused = refuse(c)
     if (refused) return refused
     try {
-      return c.json(await chat(ai, body.data))
+      return c.json(await chat(ai, body.data, langOf(c)))
     } catch (error) {
       // Quota gratuit du jour épuisé ou modèle en panne : le site retombe sur son analyseur.
       console.error('[ia]', error instanceof Error ? `${error.name}: ${error.message}` : error)
-      return c.json({ error: 'L’IA ne répond pas pour le moment.' }, 502)
+      return c.json({ error: say(c, 'aiDown') }, 502)
     }
   })
 
   app.post('/api/advisor', async (c) => {
     if (!client) return noKey(c)
     const body = QuestionSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'Écris une demande de quelques phrases au plus.' }, 400)
+    if (!body.success) return c.json({ error: say(c, 'shortAsk') }, 400)
     const refused = refuse(c)
     if (refused) return refused
     try {
       // Le conseiller ne reçoit que ce que ce visiteur a payé de sa config.
       const unlocked = payments?.unlocked(c.req.header('x-wallet'), body.data.state)
-      return c.json(await advise(client, { ...body.data, ...(unlocked ? { unlocked } : {}) }))
+      return c.json(await advise(client, { ...body.data, lang: langOf(c), ...(unlocked ? { unlocked } : {}) }))
     } catch (error) {
       return down(c, error)
     }
@@ -103,10 +101,10 @@ export function createApi({ client, ai, guard,payments, advise = askClaude, find
 
   // ----- Prix du jour (server/prices) -----
   app.post('/api/prices', async (c) => {
-    if (!prices.length) return c.json({ error: NO_PRICE_SOURCE }, 503)
+    if (!prices.length) return c.json({ error: say(c, 'noPriceSource') }, 503)
     const body = OffersSchema.safeParse(await c.req.json().catch(() => null))
     const item = body.success ? (findPart(body.data.id) ?? findGear(body.data.id)) : undefined
-    if (!body.success || !item) return c.json({ error: 'Article ou magasin inconnu.' }, 400)
+    if (!body.success || !item) return c.json({ error: say(c, 'unknownItem') }, 400)
     const stores = STORES.filter((s) => body.data.stores.includes(s))
     const key = `${item.id}|${stores.join()}`
     const hit = priceCache.get(key)
@@ -124,7 +122,7 @@ export function createApi({ client, ai, guard,payments, advise = askClaude, find
   })
   // ----- Fin prix du jour -----
 
-  app.all('/api/*', (c) => c.json({ error: 'Adresse inconnue.' }, 404))
+  app.all('/api/*', (c) => c.json({ error: say(c, 'unknownPath') }, 404))
 
   return app
 }

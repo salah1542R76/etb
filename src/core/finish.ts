@@ -1,3 +1,5 @@
+import { bilingual } from '../i18n'
+import { STYLE_EN } from '../i18n/content-en'
 import type { BuildParts, ColorWish, Item, Offer, Prefs, Store, Style } from './model'
 
 /**
@@ -77,7 +79,7 @@ export function startStyle(prefs: Prefs): Style {
   return prefs.style
 }
 
-export const STYLE_LABEL: Record<Style, string> = { noir: 'Noir', blanc: 'Blanc', rgb: 'Full RGB', sobre: 'Sobre et minimaliste', gaming: 'Gaming agressif', premium: 'Premium' }
+export const STYLE_LABEL: Record<Style, string> = bilingual({ noir: 'Noir', blanc: 'Blanc', rgb: 'Full RGB', sobre: 'Sobre et minimaliste', gaming: 'Gaming agressif', premium: 'Premium' }, STYLE_EN)
 
 /** Couleur visée : celle choisie, sinon celle du style quand l'esthétique est prioritaire. */
 export const colorOf = (prefs: Prefs): ColorWish => (prefs.color !== 'indifferent' || !prefs.aesthetic ? prefs.color : STYLE_COLOR[prefs.style])

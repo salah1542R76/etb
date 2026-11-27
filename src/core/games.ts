@@ -1,3 +1,5 @@
+import { localizeFields } from '../i18n'
+import { GAME_EN } from '../i18n/content-en'
 import type { Resolution } from './model'
 
 export type Quality = 'bas' | 'moyen' | 'eleve' | 'ultra'
@@ -597,6 +599,9 @@ export const GAMES: Game[] = [
 ]
 
 const BY_ID = new Map(GAMES.map((g) => [g.id, g]))
+
+// Textes des jeux dans la langue de l'interface ; noms et sources restent tels que publiés.
+for (const g of GAMES) localizeFields(g, GAME_EN[g.id])
 
 export const findGame = (id: string): Game | undefined => BY_ID.get(id)
 

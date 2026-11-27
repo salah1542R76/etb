@@ -3,6 +3,9 @@ import { useFrame, type ThreeElements, type ThreeEvent } from '@react-three/fibe
 import { useRef, type ReactNode } from 'react'
 import type { Group } from 'three'
 import { useWorkspace, type Focus } from '../state/workspace'
+import { GEAR_LESSONS, LESSONS } from '../core/lessons'
+import { isCategory, isKind } from '../core/model'
+import { useLang } from '../i18n/react'
 import { Tag } from './labels'
 import type { V3 } from './layout'
 
@@ -22,6 +25,9 @@ export function Hotspot({
   const focused = useWorkspace((s) => s.focus === id)
   const point = useWorkspace((s) => s.point)
   const visit = useWorkspace((s) => s.visit)
+  useLang()
+  // Le nom vient des leçons, dans la langue de l'interface ; `name` reste pour ce qui n'en a pas.
+  const title = isKind(id) ? LESSONS[id].title : isCategory(id) ? GEAR_LESSONS[id].title : name
   useCursor(hovered)
 
   useFrame((_, dt) => {
@@ -46,7 +52,7 @@ export function Hotspot({
       }}
     >
       <group ref={ref}>{children}</group>
-      {hovered && !focused && <Tag at={label}>{name}</Tag>}
+      {hovered && !focused && <Tag at={label}>{title}</Tag>}
     </group>
   )
 }

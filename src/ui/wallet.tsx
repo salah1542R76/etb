@@ -7,8 +7,10 @@ import { useWallet } from '../state/wallet'
 import { stateQuery } from '../state/workspace'
 import { Button } from './controls'
 import { Glyph } from './glyphs'
+import { locale, num, t as tr, type Key } from '../i18n'
+import { useT } from '../i18n/react'
 
-const setups = (credits: number) => `${credits / 1000} setup${credits >= 2000 ? 's' : ''} complet${credits >= 2000 ? 's' : ''}`
+const setups = (credits: number) => tr('wallet.setups', { n: credits / 1000 })
 
 /** Le solde, dans la barre du haut. Absent quand le site ne fait pas payer. */
 export function CreditsButton() {
@@ -19,17 +21,18 @@ export function CreditsButton() {
   const login = useWallet((s) => s.login)
   const email = useWallet((s) => s.email)
   const admin = useWallet((s) => s.admin)
+  const t = useT()
   if (!paywall) return null
   return (
     <>
       {login && !email && (
         <button type="button" className="icon icon--credits icon--login" aria-haspopup="dialog" aria-expanded={panel} data-wallet data-sound="open" onClick={() => open(!panel)}>
-          Se connecter
+          {t('wallet.login')}
         </button>
       )}
-      <button type="button" className="icon icon--credits" aria-label={admin ? 'Crédits illimités (admin)' : `Mes crédits : ${credits}`} title="Mes crédits" aria-haspopup="dialog" aria-expanded={panel} data-wallet data-sound="open" onClick={() => open(!panel)}>
+      <button type="button" className="icon icon--credits" aria-label={admin ? t('wallet.unlimited') : t('wallet.mine', { n: num(credits) })} title={t('wallet.title')} aria-haspopup="dialog" aria-expanded={panel} data-wallet data-sound="open" onClick={() => open(!panel)}>
         <Glyph name="coin" />
-        <span>{admin ? '∞' : credits.toLocaleString('fr-FR')}</span>
+        <span>{admin ? '∞' : num(credits)}</span>
       </button>
     </>
   )
@@ -47,16 +50,19 @@ function Account() {
   const [address, setAddress] = useState('')
   const [code, setCode] = useState('')
   const [step, setStep] = useState<'email' | 'code'>('email')
+  const t = useT()
 
   if (email)
     return (
       <div className="recover">
         <p className="note">
-          Connecté avec <strong>{email}</strong>. Tes crédits te suivent sur tous tes appareils.
+          {t('wallet.signedInBefore')}
+          <strong>{email}</strong>
+          {t('wallet.signedInAfter')}
         </p>
-        {admin && <p className="note">Compte admin : tout se débloque sans dépenser de crédits.</p>}
+        {admin && <p className="note">{t('wallet.admin')}</p>}
         <Button kind="quiet" onClick={() => void logout()} disabled={busy}>
-          Se déconnecter
+          {t('wallet.logout')}
         </Button>
       </div>
     )
@@ -78,34 +84,34 @@ function Account() {
 
   return step === 'email' ? (
     <form className="restore" onSubmit={send}>
-      <label htmlFor="login-email">Se connecter pour retrouver tes crédits sur tous tes appareils</label>
-      <input id="login-email" name="email" type="email" placeholder="toi@exemple.fr" autoComplete="email" inputMode="email" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} />
+      <label htmlFor="login-email">{t('wallet.loginLabel')}</label>
+      <input id="login-email" name="email" type="email" placeholder={t('wallet.emailPlaceholder')} autoComplete="email" inputMode="email" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} />
       <Button type="submit" kind="primary" disabled={busy || address.trim() === ''}>
-        Recevoir un code par e-mail
+        {t('wallet.getCode')}
       </Button>
     </form>
   ) : (
     <form className="restore" onSubmit={check}>
-      <label htmlFor="login-code">Code à 6 chiffres reçu par e-mail</label>
+      <label htmlFor="login-code">{t('wallet.codeLabel')}</label>
       <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
       <Button type="submit" kind="primary" disabled={busy || code.length !== 6}>
-        Se connecter
+        {t('wallet.login')}
       </Button>
       <Button kind="quiet" onClick={() => setStep('email')}>
-        Changer d’adresse
+        {t('wallet.changeEmail')}
       </Button>
     </form>
   )
 }
 
 // --- Parrainage (début) ---
-const REWARD_LABEL: Record<ReferralState, string> = {
-  pending: 'En attente de son premier achat',
-  earned: 'Gagné',
-  revoked: 'Repris : achat remboursé',
-  refused: 'Plafond atteint : rien pour toi',
+const REWARD_LABEL: Record<ReferralState, Key> = {
+  pending: 'wallet.reward.pending',
+  earned: 'wallet.reward.earned',
+  revoked: 'wallet.reward.revoked',
+  refused: 'wallet.reward.refused',
 }
-const day = (at: number) => new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const day = (at: number) => new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 
 /** Le lien de parrainage du compte, à partager, et ce qu'il a rapporté. Les crédits sont donnés par le serveur seul. */
 function Referral() {
@@ -116,6 +122,7 @@ function Referral() {
   const loadReferral = useWallet((s) => s.loadReferral)
   const [said, setSaid] = useState('')
   const [tried, setTried] = useState(false)
+  const t = useT()
 
   useEffect(() => {
     if (email) void loadReferral().finally(() => setTried(true))
@@ -125,7 +132,7 @@ function Referral() {
     if (!login || !invite) return null
     return (
       <p className="note referral__invite">
-        Un ami t’a invité. Connecte-toi avec une nouvelle adresse puis fais ton premier achat : tu reçois {creditsText(REFERRAL.referee)} de plus, et lui aussi est récompensé.
+        {t('wallet.invited', { credits: creditsText(REFERRAL.referee) })}
       </p>
     )
   }
@@ -134,9 +141,9 @@ function Referral() {
     if (!referral) return
     try {
       await navigator.clipboard.writeText(referral.link)
-      setSaid('Lien copié.')
+      setSaid(t('common.linkCopied'))
     } catch {
-      setSaid('Copie impossible ici : sélectionne le lien et copie-le.')
+      setSaid(t('wallet.copyLinkFail'))
     }
   }
   // Le partage du téléphone quand il existe ; sinon, ou s'il échoue, on copie le lien.
@@ -144,7 +151,7 @@ function Referral() {
     if (!referral) return
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'Établi', text: `Compose ton PC et ton setup sur Établi. Avec mon lien, ton premier achat de crédits t’en donne ${referral.referee} de plus.`, url: referral.link })
+        await navigator.share({ title: 'Établi', text: t('wallet.shareText', { n: num(referral.referee) }), url: referral.link })
         setSaid('')
         return
       } catch (error) {
@@ -156,39 +163,40 @@ function Referral() {
 
   return (
     <details className="more referral">
-      <summary>Parrainage</summary>
+      <summary>{t('wallet.referral')}</summary>
       {!referral ? (
         <p className="note" role="status">
-          {tried ? 'Le parrainage n’a pas pu être chargé. Rouvre le panneau pour réessayer.' : 'Chargement…'}
+          {tried ? t('wallet.referralFail') : t('common.loading')}
         </p>
       ) : (
         <div className="recover">
           <p className="note">
-            Quand une personne invitée crée son compte avec ton lien et fait son premier achat, tu gagnes {creditsText(referral.referrer)} et elle {creditsText(referral.referee)}. Rien à l’inscription seule. Au-delà de {REFERRAL.perMonth} récompenses en 30 jours, seule la personne invitée reçoit son bonus. Si cet achat est remboursé, les deux bonus sont repris.
+            {t('wallet.referralRules', { mine: creditsText(referral.referrer), theirs: creditsText(referral.referee), cap: REFERRAL.perMonth })}
           </p>
           <label className="referral__label" htmlFor="referral-link">
-            Ton lien
+            {t('wallet.yourLink')}
           </label>
           <input id="referral-link" className="referral__link" readOnly value={referral.link} onFocus={(e) => e.currentTarget.select()} />
           <div className="referral__acts">
             <Button kind="primary" onClick={() => void share()}>
-              Partager
+              {t('wallet.share')}
             </Button>
-            <Button onClick={() => void copy()}>Copier le lien</Button>
+            <Button onClick={() => void copy()}>{t('wallet.copyLink')}</Button>
           </div>
           <p className="note" role="status">
             {said}
           </p>
           <p>
-            Personnes invitées : <strong>{referral.invited}</strong>
+            {t('wallet.invitedCount')}
+            <strong>{referral.invited}</strong>
           </p>
           {referral.rewards.length > 0 && (
-            <ul className="referral__list" aria-label="Historique du parrainage">
+            <ul className="referral__list" aria-label={t('wallet.history')}>
               {referral.rewards.map((r, i) => (
                 <li key={`${r.at}-${i}`} data-state={r.state}>
                   <span>{day(r.at)}</span>
-                  <span>{REWARD_LABEL[r.state]}</span>
-                  <strong>{r.state === 'earned' ? `+${r.credits.toLocaleString('fr-FR')}` : r.state === 'pending' ? `+${r.credits.toLocaleString('fr-FR')} à venir` : '0'}</strong>
+                  <span>{t(REWARD_LABEL[r.state])}</span>
+                  <strong>{r.state === 'earned' ? `+${num(r.credits)}` : r.state === 'pending' ? t('wallet.pendingCredits', { n: num(r.credits) }) : '0'}</strong>
                 </li>
               ))}
             </ul>
@@ -196,10 +204,10 @@ function Referral() {
           {referral.mine && (
             <p className="note">
               {referral.mine === 'pending'
-                ? `Tu as été invité : ton premier achat te donnera ${creditsText(referral.referee)} de plus.`
+                ? t('wallet.minePending', { n: creditsText(referral.referee) })
                 : referral.mine === 'earned'
-                  ? `Ton parrainage t’a rapporté ${creditsText(referral.referee)}.`
-                  : 'Ton bonus de parrainage a été repris avec le remboursement.'}
+                  ? t('wallet.mineEarned', { n: creditsText(referral.referee) })
+                  : t('wallet.mineRevoked')}
             </p>
           )}
         </div>
@@ -227,6 +235,7 @@ export function CreditsPanel() {
   const [pending, setPending] = useState<{ code: string; credits: number }>()
   const [copied, setCopied] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   useEffect(() => {
     const opener = document.querySelector<HTMLElement>('[data-wallet]')
@@ -252,9 +261,9 @@ export function CreditsPanel() {
     if (!code) return
     try {
       await navigator.clipboard.writeText(code)
-      setCopied('Code copié.')
+      setCopied(t('wallet.codeCopied'))
     } catch {
-      setCopied('Copie impossible ici : sélectionne le code et copie-le.')
+      setCopied(t('wallet.copyCodeFail'))
     }
   }
 
@@ -276,13 +285,16 @@ export function CreditsPanel() {
   }
 
   return (
-    <div ref={box} className="pop pop--credits glass" role="dialog" aria-label="Mes crédits" tabIndex={-1}>
+    <div ref={box} className="pop pop--credits glass" role="dialog" aria-label={t('wallet.title')} tabIndex={-1}>
       <div className="credits">
-        <p className="credits__big">{admin ? 'Illimité' : credits.toLocaleString('fr-FR')}</p>
-        <p className="note">{admin ? 'Accès admin pour tester.' : 'crédits.'} Un setup complet en coûte 1 000, le PC seul 500.</p>
+        <p className="credits__big">{admin ? t('wallet.unlimitedShort') : num(credits)}</p>
+        <p className="note">
+          {admin ? t('wallet.adminNote') : t('wallet.creditsWord')}
+          {t('wallet.prices')}
+        </p>
       </div>
       <Account />
-      <ul className="packs" aria-label="Acheter des crédits">
+      <ul className="packs" aria-label={t('wallet.buy')}>
         {PACKS.map((p) => (
           <li key={p.id}>
             <button type="button" className="pack" data-sound="select" aria-disabled={busy} onClick={() => !busy && void buy(p.id, stateQuery())}>
@@ -301,54 +313,54 @@ export function CreditsPanel() {
       <Referral />
       {withdraw && (
         <p className="note">
-          <a href="/retractation.html">Renoncer au contrat ici</a>
+          <a href="/retractation.html">{t('shell.withdraw')}</a>
         </p>
       )}
       {/* Connecté, le jeton de l'appareil est une session : le montrer comme « code » permettrait d'ouvrir le compte ailleurs. */}
       {!email && (
       <details className="more">
-        <summary>Code de récupération</summary>
+        <summary>{t('wallet.recovery')}</summary>
         <div className="recover">
-          <p className="note">Ce code ouvre tes crédits sur un autre appareil. Garde-le, ne le partage pas.</p>
+          <p className="note">{t('wallet.recoveryNote')}</p>
           {code ? (
             <>
               <code className="code">{code}</code>
-              <Button onClick={() => void copy()}>Copier le code</Button>
+              <Button onClick={() => void copy()}>{t('wallet.copyCode')}</Button>
               <p className="note" role="status">
                 {copied}
               </p>
             </>
           ) : (
-            <p className="note">Il apparaît après ton premier achat.</p>
+            <p className="note">{t('wallet.afterPurchase')}</p>
           )}
           {previous && (
             <>
-              <p className="note">Code de ton portefeuille d’avant, pour y revenir :</p>
+              <p className="note">{t('wallet.previous')}</p>
               <code className="code">{previous}</code>
             </>
           )}
           {pending ? (
             <div className="restore">
               <p>
-                Ce code ouvre un portefeuille de {creditsText(pending.credits)}. Celui de cet appareil, {creditsText(credits)}, sera remplacé. Ne le fais que si ce code est le tien.
+                {t('wallet.replaceWarn', { found: creditsText(pending.credits), here: creditsText(credits) })}
               </p>
               <Button onClick={replace} disabled={busy}>
-                Remplacer
+                {t('wallet.replace')}
               </Button>
               <Button kind="quiet" onClick={() => setPending(undefined)}>
-                Annuler
+                {t('common.cancel')}
               </Button>
             </div>
           ) : (
           <form className="restore" onSubmit={submit}>
-            <label htmlFor="restore-code">Retrouver un portefeuille avec son code</label>
+            <label htmlFor="restore-code">{t('wallet.restoreLabel')}</label>
             <input id="restore-code" name="restore-code" autoComplete="off" spellCheck={false} value={entry} aria-describedby="restore-note" aria-invalid={note !== '' && entry.trim() !== '' ? true : undefined} onChange={(e) => setEntry(e.target.value)} />
             <p id="restore-note" className="note" role="alert">
               {entry.trim() !== '' ? note : ''}
             </p>
-            <p className="note">Cela remplace le portefeuille de cet appareil. S’il lui reste des crédits, copie d’abord son code.</p>
+            <p className="note">{t('wallet.restoreNote')}</p>
             <Button type="submit" disabled={busy || entry.trim() === ''}>
-              Retrouver
+              {t('wallet.restore')}
             </Button>
           </form>
           )}
@@ -359,10 +371,7 @@ export function CreditsPanel() {
   )
 }
 
-const VERB: Record<Section, string> = { pc: 'Débloquer le PC', peripheriques: 'Débloquer écran et périphériques', confort: 'Débloquer bureau et confort' }
-
-const BLURB_PC = 'Tu vois déjà le processeur et la carte graphique. Le reste du PC, avec où l’acheter, se débloque ici.'
-const BLURB_SETUP = 'Tu vois déjà un article de chaque partie. Le reste, avec où l’acheter, se débloque ici.'
+const VERB: Record<Section, Key> = { pc: 'wallet.verb.pc', peripheriques: 'wallet.verb.peripheriques', confort: 'wallet.verb.confort' }
 
 /** Ce qu'il reste à débloquer dans ces sections, et le moyen de le faire. */
 export function Unlock({ focus, title, blurb }: { focus: readonly Section[]; title: string; blurb?: string }) {
@@ -371,10 +380,11 @@ export function Unlock({ focus, title, blurb }: { focus: readonly Section[]; tit
   const busy = useWallet((s) => s.busy)
   const unlock = useWallet((s) => s.unlock)
   const open = useWallet((s) => s.open)
+  const t = useT()
   if (!paywall) return null
 
   const here = focus.filter((s) => locked.includes(s))
-  if (here.length === 0) return <p className="note unlocked" role="status">Débloqué pour ces réglages. Si tu changes le budget, l’usage ou la netteté, c’est une autre config à débloquer.</p>
+  if (here.length === 0) return <p className="note unlocked" role="status">{t('wallet.unlocked')}</p>
 
   const run = async (sections: readonly Section[]) => {
     const keys = Object.fromEntries(sections.map((s) => [s, prints[s]]))
@@ -390,31 +400,32 @@ export function Unlock({ focus, title, blurb }: { focus: readonly Section[]; tit
   const missing = cheapest - credits
 
   return (
-    <section id="debloquer" className="unlock" aria-label="Débloquer" tabIndex={-1}>
+    <section id="debloquer" className="unlock" aria-label={t('wallet.unlock')} tabIndex={-1}>
       <h2>{title}</h2>
-      <p>{blurb ?? (focus.includes('pc') ? BLURB_PC : BLURB_SETUP)}</p>
+      <p>{blurb ?? t(focus.includes('pc') ? 'wallet.blurbPc' : 'wallet.blurbSetup')}</p>
       <div className="unlock__acts">
         {here.map((s) => (
           <button key={s} type="button" className={`btn unlock__btn${together ? '' : ' btn--primary'}`} disabled={busy} data-sound="select" onClick={() => void run([s])}>
-            <span>{VERB[s]}</span>
+            <span>{t(VERB[s])}</span>
             <span className="unlock__cost">{creditsText(SECTION_PRICE[s])}</span>
           </button>
         ))}
         {together > 0 && (
           <button type="button" className="btn btn--primary unlock__btn" disabled={busy} data-sound="select" onClick={() => void run(locked)}>
-            <span>{locked.length === 3 ? 'Débloquer le setup complet' : 'Débloquer tout le reste'}</span>
+            <span>{locked.length === 3 ? t('wallet.unlockFull') : t('wallet.unlockRest')}</span>
             <span className="unlock__cost">
               {creditsText(together)}
-              <small>au lieu de {creditsText(apart)}</small>
+              <small>{t('wallet.insteadOf', { n: creditsText(apart) })}</small>
             </span>
           </button>
         )}
       </div>
       <p className="note">
-        Tu as {creditsText(credits)}.{missing > 0 ? ` Il t’en manque ${missing.toLocaleString('fr-FR')} pour le premier déblocage.` : ''}
+        {t('wallet.youHave', { credits: creditsText(credits) })}
+        {missing > 0 ? t('wallet.missing', { n: num(missing) }) : ''}
       </p>
       <Button kind="quiet" onClick={() => open(true)}>
-        Recharger mes crédits
+        {t('wallet.topUp')}
       </Button>
     </section>
   )
@@ -422,6 +433,7 @@ export function Unlock({ focus, title, blurb }: { focus: readonly Section[]; tit
 
 /** Une ligne de l'aperçu qu'il faut débloquer : le nom de la pièce et son prix restent cachés. */
 export function LockedRow({ label }: { label: string }) {
+  const t = useT()
   const go = () => {
     const card = document.getElementById('debloquer')
     card?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
@@ -432,9 +444,9 @@ export function LockedRow({ label }: { label: string }) {
       <button type="button" className="row__main" onClick={go}>
         <span className="row__kind">{label}</span>
         <span className="masked" aria-hidden="true" style={{ '--w': `${9 + (label.length % 5) * 2}ch` } as CSSProperties} />
-        <span className="visually-hidden">Réservé.</span>
-        <span className="row__why">À débloquer pour la voir.</span>
-        <span className="row__more">Voir comment débloquer</span>
+        <span className="visually-hidden">{t('wallet.reserved')}</span>
+        <span className="row__why">{t('wallet.toUnlock')}</span>
+        <span className="row__more">{t('wallet.how')}</span>
       </button>
       <div className="row__side">
         <span className="lock" aria-hidden="true">

@@ -10,6 +10,7 @@ import { PRICE_DATE, STORES, isStore, type Item, type Prefs } from '../src/core/
 import { PARTS, findPart } from '../src/core/parts'
 import { decodeState } from '../src/core/share'
 import { fallbackFor, modelName } from './claude'
+import { message } from './messages'
 
 export interface Advice {
   reply: string
@@ -27,6 +28,8 @@ export interface Question {
   state: string
   /** Sections payées par ce visiteur. Absent : tout est ouvert (le site ne fait pas payer). */
   unlocked?: Record<Section, boolean>
+  /** Langue de l'interface : la réponse est écrite dans cette langue. Absent : français. */
+  lang?: 'fr' | 'en'
 }
 
 export const ALL_OPEN: Record<Section, boolean> = { pc: true, peripheriques: true, confort: true }
@@ -145,13 +148,14 @@ export async function advise(client: Anthropic, question: Question): Promise<Adv
   const response = await client.beta.messages.parse({
     model,
     max_tokens: 6000,
-    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+    // La consigne de langue vient après le bloc en cache : le catalogue reste partagé entre les deux langues.
+    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }, ...(question.lang === 'en' ? [{ type: 'text' as const, text: 'The person uses the site in English: write reply in English, with the same rules (two or three simple sentences, no unexplained jargon, no list). Field names and identifiers stay as they are.' }] : [])],
     output_config: { effort: 'low', format: betaZodOutputFormat(AdviceSchema) },
     messages: [...history, { role: 'user', content: `<etat>\n${describeState(question.state, question.unlocked)}\n</etat>\n<message>\n${question.message}\n</message>` }],
     ...fallbackFor(model),
   })
   if (response.stop_reason === 'refusal' || !response.parsed_output) {
-    return { reply: 'Je n’ai pas pu répondre à cette demande. Essaie de la formuler autrement.', prefs: {}, parts: [], gear: [] }
+    return { reply: message(question.lang ?? 'fr', 'adviceFail'), prefs: {}, parts: [], gear: [] }
   }
   return cleanAdvice(response.parsed_output)
 }

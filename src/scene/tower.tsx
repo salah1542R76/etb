@@ -3,6 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { LESSONS } from '../core/lessons'
+import { t } from '../i18n'
 import type { Gpu, Kind } from '../core/model'
 import { useAssembly } from '../state/assembly'
 import { isPartFocus, useWorkspace } from '../state/workspace'
@@ -184,7 +185,7 @@ export function Tower({ layout }: { layout: SceneLayout }) {
         <Cables plan={plan} white={parts.case.look === 'blanc'} gpu={loose || !plan.discrete ? null : parts.gpu} />
       </Merge>
       <InnerLight plan={plan} rgb={parts.case.rgb || parts.cooler.rgb || parts.ram.rgb} white={parts.case.look === 'blanc'} />
-      {overview && hover === 'pc' && <Tag at={[0, plan.H + 0.35, 0]}>Ouvrir le PC</Tag>}
+      {overview && hover === 'pc' && <Tag at={[0, plan.H + 0.35, 0]}>{t('scene.openPc')}</Tag>}
     </group>
   )
 }

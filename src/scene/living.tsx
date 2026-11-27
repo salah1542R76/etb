@@ -8,6 +8,7 @@ import { breeze, sway } from './breeze'
 import { Cat, Vacuum } from './creature'
 import { backDecor, floorDecor, frontDecor, halo, lampshade, leftDecor, rightDecor, topDecor } from './decor'
 import { Tag } from './labels'
+import { t } from '../i18n'
 import type { V3 } from './layout'
 import { diffuserMaterial, printed, solid } from './materials'
 import { mood, themed } from './palette'
@@ -275,7 +276,7 @@ function LampSwitch({ at }: { at: V3 }) {
           play(night ? 'off' : 'on')
         }}
       />
-      {hover && <Tag at={[0, 1.9, 0]}>{night ? 'Éteindre la lampe' : 'Allumer la lampe'}</Tag>}
+      {hover && <Tag at={[0, 1.9, 0]}>{night ? t('scene.lampOff') : t('scene.lampOn')}</Tag>}
     </group>
   )
 }

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { creditsText, type Section } from '../core/credits'
 import { REFERRAL, REFERRAL_CODE, type ReferralState } from '../core/referral'
+import { lang, t, type Key } from '../i18n'
 
 export type PayMode = 'test' | 'live'
 
@@ -69,7 +70,6 @@ export interface Wallet {
 
 const KEY = 'etabli.portefeuille'
 const TOKEN = /^[A-Za-z0-9_-]{32,64}$/
-const LOST = 'Pas de réponse du serveur. Vérifie ta connexion et réessaie.'
 
 interface Snapshot {
   payments?: unknown
@@ -101,7 +101,8 @@ interface Snapshot {
 async function call(path: string, token: string | undefined, body?: unknown, extra: Record<string, string> = {}): Promise<{ ok: boolean; status: number; data: Snapshot }> {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { 'x-wallet': token } : {}), ...extra },
+    // x-lang : les erreurs du serveur arrivent dans la langue de l'interface.
+    headers: { 'x-lang': lang(), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { 'x-wallet': token } : {}), ...extra },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     // Une requête qui ne répond jamais ne doit pas laisser le site dans l'incertitude.
     signal: AbortSignal.timeout(6000),
@@ -111,7 +112,8 @@ async function call(path: string, token: string | undefined, body?: unknown, ext
   return { ok: response.ok, status: response.status, data }
 }
 
-const says = (error: unknown) => (error instanceof TypeError ? LOST : error instanceof Error ? error.message : LOST)
+const LOST = () => t('net.lost')
+const says = (error: unknown) => (error instanceof TypeError ? LOST() : error instanceof Error ? error.message : LOST())
 
 const newToken = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -127,12 +129,12 @@ const STATES: readonly ReferralState[] = ['pending', 'earned', 'revoked', 'refus
 const isState = (v: unknown): v is ReferralState => STATES.includes(v as ReferralState)
 
 /** Ce que le serveur a fait du lien d'invitation à la connexion. */
-const INVITE_NOTE: Record<string, string> = {
-  ok: `Parrainage noté : ton premier achat te donnera ${creditsText(REFERRAL.referee)} de plus.`,
-  soi: 'Ce lien de parrainage vient de ton propre compte ou de cet appareil : il ne compte pas.',
-  compte: 'Ce compte existait déjà : le parrainage ne vaut que pour un nouveau compte.',
-  client: 'Tu avais déjà acheté des crédits sur cet appareil : le parrainage ne vaut que pour un nouveau client.',
-  inconnu: 'Ce lien de parrainage n’existe pas. Tu es connecté, sans parrainage.',
+const INVITE_NOTE: Record<string, Key> = {
+  ok: 'wallet.invite.ok',
+  soi: 'wallet.invite.soi',
+  compte: 'wallet.invite.compte',
+  client: 'wallet.invite.client',
+  inconnu: 'wallet.invite.inconnu',
 }
 
 /** Le code du lien d'invitation (`?parrain=`), lu avant que l'adresse soit réécrite, gardé jusqu'à la première connexion. */
@@ -278,7 +280,7 @@ export function createWallet(retryMs = 1500) {
       requestCode: (email) =>
         working(async () => {
           const { ok, data } = await call('/api/auth/start', undefined, { email })
-          set({ note: ok ? `Code envoyé à ${email.trim()}. Regarde aussi dans les indésirables.` : typeof data.error === 'string' ? data.error : LOST })
+          set({ note: ok ? t('wallet.codeSent', { email: email.trim() }) : typeof data.error === 'string' ? data.error : LOST() })
           return ok
         }, false),
 
@@ -286,10 +288,10 @@ export function createWallet(retryMs = 1500) {
         working(async () => {
           const { ok, data } = await call('/api/auth/verify', stored(), { email, code, parrain: get().invite, appareil: device() })
           if (!ok || typeof data.token !== 'string' || !TOKEN.test(data.token)) {
-            set({ note: typeof data.error === 'string' ? data.error : LOST })
+            set({ note: typeof data.error === 'string' ? data.error : LOST() })
             return false
           }
-          if (!keep(data.token)) set({ note: 'Connecté, mais ton navigateur refuse de garder la connexion (navigation privée ?). Elle sera perdue en fermant la page.' })
+          if (!keep(data.token)) set({ note: t('wallet.noKeep') })
           else set({ note: '' })
           set({ code: data.token, previous: undefined })
           adopt(data)
@@ -297,7 +299,8 @@ export function createWallet(retryMs = 1500) {
           // Le parrainage ne vaut qu'à la première connexion : le code d'invitation est oublié quoi qu'il arrive.
           if (get().invite) {
             forgetInvite()
-            const said = typeof data.parrain === 'string' ? INVITE_NOTE[data.parrain] : undefined
+            const key = typeof data.parrain === 'string' ? INVITE_NOTE[data.parrain] : undefined
+            const said = key && t(key, { n: creditsText(REFERRAL.referee) })
             set({ invite: undefined, ...(said ? { note: said } : {}) })
           }
           return true
@@ -308,11 +311,11 @@ export function createWallet(retryMs = 1500) {
           const { ok, data } = await call('/api/auth/logout', stored(), {})
           // Le serveur garde la session tant qu'il n'a pas enregistré la déconnexion : l'appareil la garde aussi.
           if (!ok) {
-            set({ note: typeof data.error === 'string' ? data.error : LOST })
+            set({ note: typeof data.error === 'string' ? data.error : LOST() })
             return
           }
           drop()
-          set({ email: undefined, admin: false, code: undefined, previous: undefined, credits: 0, unlocks: [], referral: undefined, note: 'Déconnecté. Tes crédits restent sur ton compte.' })
+          set({ email: undefined, admin: false, code: undefined, previous: undefined, credits: 0, unlocks: [], referral: undefined, note: t('wallet.loggedOut') })
         }, undefined),
 
       load: async () => {
@@ -341,23 +344,23 @@ export function createWallet(retryMs = 1500) {
         working(async () => {
           // Stripe refuse de s'afficher dans un cadre, et un cadre ne partage pas toujours son stockage avec l'onglet de retour.
           if (window.self !== window.top) {
-            set({ note: 'Pour acheter, ouvre Établi dans sa propre page : la page de paiement ne marche pas dans un cadre.' })
+            set({ note: t('wallet.framed') })
             return
           }
           const token = stored() ?? newToken()
           if (!keep(token)) {
-            set({ note: 'Ton navigateur refuse de garder ton portefeuille (navigation privée ?). Ouvre le site dans une fenêtre normale pour acheter, sinon tes crédits seraient perdus.' })
+            set({ note: t('wallet.noStorage') })
             return
           }
           set({ code: token })
           const { ok, data } = await call('/api/checkout', token, { pack, back })
           const url = typeof data.url === 'string' ? data.url : ''
           if (!ok) {
-            set({ note: typeof data.error === 'string' ? data.error : LOST })
+            set({ note: typeof data.error === 'string' ? data.error : LOST() })
             return
           }
           if (!url.startsWith('https://checkout.stripe.com/')) {
-            set({ note: 'Le paiement a renvoyé une adresse inattendue. Rien n’a été débité.' })
+            set({ note: t('wallet.badUrl') })
             return
           }
           window.location.assign(url)
@@ -372,8 +375,8 @@ export function createWallet(retryMs = 1500) {
           }
           if (status === 402) {
             adopt(data)
-            set({ panel: true, note: typeof data.error === 'string' ? data.error : 'Il te manque des crédits.' })
-          } else set({ note: typeof data.error === 'string' ? data.error : LOST })
+            set({ panel: true, note: typeof data.error === 'string' ? data.error : t('wallet.notEnough') })
+          } else set({ note: typeof data.error === 'string' ? data.error : LOST() })
           return false
         }, false),
 
@@ -381,17 +384,17 @@ export function createWallet(retryMs = 1500) {
         working(async () => {
           const { ok, status, data } = await call('/api/credits/confirm', stored(), { session })
           if (!ok) {
-            set({ note: typeof data.error === 'string' ? data.error : LOST })
+            set({ note: typeof data.error === 'string' ? data.error : LOST() })
             // Un achat inconnu ne changera pas en réessayant, une panne ou un plafond oui.
             return status === 404 || status === 400
           }
           adopt(data)
           if (typeof data.credited === 'number' && data.credited > 0) {
-            const text = `Merci ! ${creditsText(data.credited)} ajoutés.`
+            const text = t('wallet.thanks', { n: creditsText(data.credited) })
             set({ note: text })
             toast(text)
-          } else if (data.rejected === true) set({ note: 'Ton paiement est bien arrivé, mais il n’a pas pu être crédité automatiquement. Garde ton reçu Stripe et contacte le site.' })
-          else if (data.pending === true) set({ note: 'Paiement en cours de validation par ta banque. Les crédits arrivent dès qu’il est confirmé.' })
+          } else if (data.rejected === true) set({ note: t('wallet.rejected') })
+          else if (data.pending === true) set({ note: t('wallet.pending') })
           return true
         }, false),
 
@@ -399,12 +402,12 @@ export function createWallet(retryMs = 1500) {
         working(async () => {
           const code = raw.trim()
           if (!TOKEN.test(code)) {
-            set({ note: 'Ce code n’est pas valable.' })
+            set({ note: t('wallet.badCode') })
             return undefined
           }
           const { ok, data } = await call('/api/wallet', code)
           if (!ok || data.exists !== true || typeof data.credits !== 'number') {
-            set({ note: 'Aucun portefeuille avec ce code.' })
+            set({ note: t('wallet.noWallet') })
             return undefined
           }
           return data.credits
@@ -420,8 +423,8 @@ export function createWallet(retryMs = 1500) {
           }
           if (status === 402) {
             adopt(data)
-            set({ panel: true, note: typeof data.error === 'string' ? data.error : 'Il te manque des crédits.' })
-          } else set({ note: typeof data.error === 'string' ? data.error : LOST })
+            set({ panel: true, note: typeof data.error === 'string' ? data.error : t('wallet.notEnough') })
+          } else set({ note: typeof data.error === 'string' ? data.error : LOST() })
           return status === 409 ? 'autre' : undefined
         }, undefined),
       // --- Montage en 3D (fin) ---
@@ -430,21 +433,21 @@ export function createWallet(retryMs = 1500) {
         working(async () => {
           const code = raw.trim()
           if (!TOKEN.test(code)) {
-            set({ note: 'Ce code n’est pas valable.' })
+            set({ note: t('wallet.badCode') })
             return false
           }
           const { ok, data } = await call('/api/wallet', code)
           if (!ok || data.exists !== true) {
-            set({ note: 'Aucun portefeuille avec ce code.' })
+            set({ note: t('wallet.noWallet') })
             return false
           }
           if (!keep(code)) {
-            set({ note: 'Ton navigateur refuse de garder ce portefeuille. Ouvre le site dans une fenêtre normale.' })
+            set({ note: t('wallet.noKeepWallet') })
             return false
           }
           set({ previous: get().code && get().code !== code ? get().code : get().previous, code })
           adopt(data)
-          set({ note: 'Portefeuille retrouvé.' })
+          set({ note: t('wallet.restored') })
           return true
         }, false),
     }

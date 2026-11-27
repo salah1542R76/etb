@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { play } from '../state/sound'
 import { ease } from './hotspot'
 import { Tag } from './labels'
+import { t } from '../i18n'
 import { glowMaterial, solid } from './materials'
 import { Kit } from './merge'
 import { ROOM, robotAt } from './roomplan'
@@ -212,7 +213,7 @@ export function Vacuum({ calm }: { calm: boolean }) {
         <mesh geometry={cylinder(0.05, 0.05, 0.03, 12)} position={[0.26, 0, 0]} material={glowMaterial} />
       </group>
       <mesh geometry={plane(4, 4)} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} material={ground} />
-      {hover && <Tag at={[0, 2, 0]}>Robot en ronde</Tag>}
+      {hover && <Tag at={[0, 2, 0]}>{t('scene.robot')}</Tag>}
     </group>
   )
 }

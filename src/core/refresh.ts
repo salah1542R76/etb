@@ -1,3 +1,4 @@
+import { t, type Key } from '../i18n'
 import { estimate, type Estimate } from './fps'
 import { findGame, type Game, type Quality } from './games'
 import { hzStep } from './gearpicker'
@@ -38,19 +39,19 @@ export function screenFit(parts: BuildParts, hz: number, res: Resolution, games:
   })
 }
 
-const QUALITY: Record<Quality, string> = { bas: 'bas', moyen: 'moyen', eleve: 'élevé', ultra: 'ultra' }
+const QUALITY: Record<Quality, Key> = { bas: 'quality.short.bas', moyen: 'quality.short.moyen', eleve: 'quality.short.eleve', ultra: 'quality.short.ultra' }
 const RES: Record<Resolution, string> = { '1080p': '1080p', '1440p': '1440p', '4k': '4K' }
 
 /** Une phrase : « 240 Hz : ton PC fait environ 190 à 230 images par seconde sur Counter-Strike 2 en 1080p bas. » */
 export function fitText(f: ScreenFit): { line: string; verdict: string } {
-  const where = `sur ${f.game.name} en ${RES[f.res]} ${QUALITY[f.quality]}`
-  if (!f.est) return { line: `${f.game.name} : donnée indisponible`, verdict: f.game.noData ? 'Pas de mesure publiée fiable pour ce jeu.' : 'Pas de mesure publiée assez proche de ce PC.' }
+  const where = t('fit.where', { game: f.game.name, res: RES[f.res], quality: t(QUALITY[f.quality]) })
+  if (!f.est) return { line: t('fit.noData', { game: f.game.name }), verdict: f.game.noData ? t('fit.noReliable') : t('fit.noClose') }
   const { low, high } = f.est
-  const line = `${f.hz} Hz : ton PC fait environ ${low} à ${high} images par seconde ${where}.`
+  const line = t('fit.line', { hz: f.hz, low, high, where })
   // Le jeu se bride lui-même sous la fréquence de l'écran : ni le PC ni l'écran n'y peuvent rien.
-  if (f.game.fpsCap && f.game.fpsCap < f.hz) return { line, verdict: `Le jeu plafonne à ${f.game.fpsCap} images par seconde : l’écran ne servira pas en entier ici.` }
-  if (f.uses === 'oui') return { line, verdict: 'Il exploite tout l’écran.' }
-  if (f.uses === 'presque') return { line, verdict: 'Il l’exploite presque, selon les scènes.' }
+  if (f.game.fpsCap && f.game.fpsCap < f.hz) return { line, verdict: t('fit.capped', { cap: f.game.fpsCap }) }
+  if (f.uses === 'oui') return { line, verdict: t('fit.all') }
+  if (f.uses === 'presque') return { line, verdict: t('fit.almost') }
   const enough = hzStep(high)
-  return { line, verdict: enough >= 60 ? `Il n’exploite pas tout l’écran dans ce jeu : un ${enough} Hz suffirait.` : 'Il n’exploite pas tout l’écran dans ce jeu.' }
+  return { line, verdict: enough >= 60 ? t('fit.notAllHz', { hz: enough }) : t('fit.notAll') }
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { SAMPLE, SECTION_OF, fingerprint, keyOf, type Section } from '../core/credits'
 import { isCategory, type Category, type Prefs, type Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
+import { lang, t } from '../i18n'
 import { blend, parseWishes } from '../core/wishes'
 import { usePlay } from './play'
 import { useWallet } from './wallet'
@@ -38,7 +39,7 @@ export interface Said {
 }
 
 /** Demandes que le comprend-tout local sait lire, pour donner des idées. */
-export const EXAMPLES = [
+export const EXAMPLES_FR = [
   'MSI blanc, RTX 5070, 1200 €',
   'plus de mémoire, pas plus cher',
   'CS2 en 240 Hz, pas de RGB',
@@ -50,6 +51,22 @@ export const EXAMPLES = [
   'entre 800 et 1000 €, pas de Nvidia',
   '+200 € et une carte graphique plus puissante',
 ]
+
+/** Les mêmes idées en anglais : la couche anglaise de wishes.ts les comprend (vérifié par les tests). */
+export const EXAMPLES_EN = [
+  'white MSI, RTX 5070, 1200 euros',
+  'more RAM, not more expensive',
+  'CS2 at 240 Hz, no RGB',
+  'keep the graphics card, switch to white',
+  'quiet Lian Li case',
+  'Ryzen 7 9800X3D and 32 GB of RAM',
+  'mechanical keyboard, add a webcam',
+  'wireless Logitech mouse under 60 euros',
+  'between 800 and 1000 euros, no Nvidia',
+  '+200 euros and a more powerful graphics card',
+]
+
+export const EXAMPLES = () => (lang() === 'en' ? EXAMPLES_EN : EXAMPLES_FR)
 
 interface Remote {
   /** Claude est-il branché sur le serveur ? `undefined` tant qu'on ne sait pas. */
@@ -67,16 +84,15 @@ interface Remote {
   checkAll(itemIds: string[], stores: Store[]): Promise<void>
 }
 
-const LOST = 'Pas de réponse du serveur. Vérifie ta connexion et réessaie.'
-
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  // x-lang : le serveur répond (erreurs, IA) dans la langue de l'interface.
+  const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-lang': lang() }, body: JSON.stringify(body) })
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null
-  if (!response.ok || !data) throw new Error(data?.error ?? LOST)
+  if (!response.ok || !data) throw new Error(data?.error ?? t('net.lost'))
   return data
 }
 
-const says = (error: unknown) => (error instanceof TypeError ? LOST : error instanceof Error ? error.message : LOST)
+const says = (error: unknown) => (error instanceof TypeError ? t('net.lost') : error instanceof Error ? error.message : t('net.lost'))
 
 export const priceKey = (itemId: string, stores: Store[]) => `${itemId}|${[...stores].sort().join()}`
 
@@ -120,18 +136,19 @@ export const useRemote = create<Remote>()((set, get) => {
       if (game) usePlay.getState().pick(game)
     }
     if (answer) {
-      const unmet = missed.length ? ` Pas pris en compte : ${missed.join(', ')}.` : ''
+      const unmet = missed.length ? ` ${t('asst.missed', { list: missed.join(', ') })}` : ''
       // L'IA ne doit jamais annoncer un changement que le site n'a pas fait.
-      const reply = answer.command && !understood.length ? 'Je n’ai rien pu changer dans ta config avec cette demande. Essaie avec d’autres mots, par exemple « watercooling » ou « plus de mémoire ».' : answer.reply
+      const reply = answer.command && !understood.length ? t('asst.nothingChanged') : answer.reply
       say('assistant', `${reply}${unmet}`, { understood, missed, lead: reply })
       return
     }
     const lead = why ? `${why} ` : ''
-    const heard = understood.length ? `J’ai compris : ${understood.join(', ')}.` : missed.length ? 'Rien que je puisse appliquer.' : 'Je n’ai reconnu aucun réglage.'
-    const left = missed.length ? ` Pas pris en compte : ${missed.join(', ')}.` : ''
+    const heard = understood.length ? t('asst.heard', { list: understood.join(', ') }) : missed.length ? t('asst.nothingApplicable') : t('asst.nothingRecognized')
+    const left = missed.length ? ` ${t('asst.missed', { list: missed.join(', ') })}` : ''
     // Deux idées différentes à chaque fois, pour montrer l'étendue de ce qu'on peut écrire.
     const n = get().messages.length
-    const tip = understood.length ? '' : ` Essaie par exemple « ${EXAMPLES[n % EXAMPLES.length]} » ou « ${EXAMPLES[(n + 3) % EXAMPLES.length]} ».`
+    const examples = EXAMPLES()
+    const tip = understood.length ? '' : ` ${t('asst.tip', { a: examples[n % examples.length]!, b: examples[(n + 3) % examples.length]! })}`
     say('assistant', `${lead}${heard}${left}${tip}`, { understood, missed, lead: why })
   }
 

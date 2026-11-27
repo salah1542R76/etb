@@ -10,28 +10,32 @@ import { useReveal } from '../state/access'
 import { usePlay } from '../state/play'
 import { useWorkspace } from '../state/workspace'
 import { Button, Choice } from './controls'
+import { locale, t as tr, type Key } from '../i18n'
+import { useT } from '../i18n/react'
 
-const QUALITY_LABELS: Record<Quality, string> = { bas: 'Bas', moyen: 'Moyen', eleve: 'Élevé', ultra: 'Ultra' }
+const QUALITY_LABELS: Record<Quality, Key> = { bas: 'quality.label.bas', moyen: 'quality.label.moyen', eleve: 'quality.label.eleve', ultra: 'quality.label.ultra' }
 const RES_LABELS: Record<Resolution, string> = { '1080p': '1080p', '1440p': '1440p', '4k': '4K' }
-const SHORT_LIMITS = { carte: '', processeur: 'limite processeur', plafond: 'plafond du jeu' } as const
-const one = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
-const euro1 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2, minimumFractionDigits: 2 })
+const SHORT_LIMITS = { processeur: 'fpsp.shortCpu', plafond: 'fpsp.shortCap' } as const
+const one = { format: (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }
+const euro1 = { format: (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 2, minimumFractionDigits: 2 }) }
+const PRICE_LABEL = { neuf: 'gpu.label.neuf', occasion: 'gpu.label.occasion', estimation: 'gpu.label.estimation' } as const
 
 type Side = 'a' | 'b'
 
 /** Le bouton du PC qui ouvre le comparateur. Le panneau n'est monté qu'ouvert : rien à calculer sinon. */
 export function GpuCompareButton() {
   const [open, setOpen] = useState(false)
+  const t = useT()
   return (
     <div className="gpucmp-open">
-      <Button onClick={() => setOpen(true)}>Comparer deux cartes graphiques</Button>
+      <Button onClick={() => setOpen(true)}>{t('gpu.title')}</Button>
       {open && <GpuCompare onClose={() => setOpen(false)} />}
     </div>
   )
 }
 
 /** Nom court pour les graphiques : la puce et sa mémoire ; la marque s'ajoute si les deux cartes ont la même puce. */
-const short = (g: Gpu, other: Gpu) => (g.chip === other.chip && g.vram === other.vram && g.id !== other.id ? `${g.brand} ${g.chip}` : `${g.chip} ${g.vram} Go`)
+const short = (g: Gpu, other: Gpu) => (g.chip === other.chip && g.vram === other.vram && g.id !== other.id ? `${g.brand} ${g.chip}` : `${g.chip} ${tr('unit.gb', { n: g.vram })}`)
 
 function GpuCompare({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null)
@@ -49,6 +53,7 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
   const [quality, setQuality] = useState<Quality>(playQuality)
   // Le processeur verrouillé ne doit pas se deviner : sans lui, on prend le processeur de test.
   const { cpu, own } = compareCpu(parts, sees('cpu'))
+  const t = useT()
 
   useEffect(() => {
     const d = box.current
@@ -64,20 +69,20 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
     <dialog ref={box} className="gpucmp" aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === e.currentTarget && box.current?.close()}>
       <div className="gpucmp__in">
         <header className="gpucmp__head">
-          <h2 id={titleId}>Comparer deux cartes graphiques</h2>
+          <h2 id={titleId}>{t('gpu.title')}</h2>
           <button type="button" className="gpucmp__close" onClick={() => box.current?.close()}>
-            Fermer
+            {t('common.close')}
           </button>
         </header>
-        <p className="note">Deux cartes du catalogue, côte à côte : prix, consommation et images par seconde estimées, avec le même processeur.</p>
+        <p className="note">{t('gpu.lead')}</p>
 
         <div className="gpucmp__pick">
-          <CardPicker side="a" label="Première carte" value={a} onChange={setA} />
-          <CardPicker side="b" label="Deuxième carte" value={b} onChange={setB} />
+          <CardPicker side="a" label={t('gpu.first')} value={a} onChange={setA} />
+          <CardPicker side="b" label={t('gpu.second')} value={b} onChange={setB} />
         </div>
 
         <table className="gpucmp__specs">
-          <caption className="visually-hidden">Caractéristiques des deux cartes</caption>
+          <caption className="visually-hidden">{t('gpu.specs')}</caption>
           <thead>
             <tr>
               <td />
@@ -86,56 +91,53 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
             </tr>
           </thead>
           <tbody>
-            <Spec label="Nom complet" a={`${a.brand} ${a.name}`} b={`${b.brand} ${b.name}`} />
-            <Spec label="Génération" a={a.arch ?? 'donnée indisponible'} b={b.arch ?? 'donnée indisponible'} />
-            <Spec label="Mémoire" a={`${a.vram} Go`} b={`${b.vram} Go`} />
-            <Spec label="Consommation" a={`${a.watts} W`} b={`${b.watts} W`} />
-            <Spec label="Prix" a={priceText(price.a)} b={priceText(price.b)} />
+            <Spec label={t('gpu.fullName')} a={`${a.brand} ${a.name}`} b={`${b.brand} ${b.name}`} />
+            <Spec label={t('gpu.generation')} a={a.arch ?? t('common.unavailable')} b={b.arch ?? t('common.unavailable')} />
+            <Spec label={t('gpu.memory')} a={t('unit.gb', { n: a.vram })} b={t('unit.gb', { n: b.vram })} />
+            <Spec label={t('gpu.power')} a={`${a.watts} W`} b={`${b.watts} W`} />
+            <Spec label={t('gpu.price')} a={priceText(price.a)} b={priceText(price.b)} />
           </tbody>
         </table>
-        <p className="note">
-          Consommation : puissance annoncée pour la puce, en jeu. Prix : meilleure offre dans tes magasins cochés, vue le {PRICE_DATE} ; l’occasion et les prix sans relevé sont des estimations.
-        </p>
+        <p className="note">{t('gpu.specNote', { date: PRICE_DATE })}</p>
 
-        <Choice<Resolution> label="Netteté de l’écran" value={res} onChange={setRes} options={(['1080p', '1440p', '4k'] as Resolution[]).map((r) => ({ value: r, label: RES_LABELS[r] }))} />
-        <Choice<Quality> label="Qualité des images" value={quality} onChange={setQuality} options={(Object.keys(QUALITY_LABELS) as Quality[]).map((q) => ({ value: q, label: QUALITY_LABELS[q] }))} />
+        <Choice<Resolution> label={t('fpsp.res')} value={res} onChange={setRes} options={(['1080p', '1440p', '4k'] as Resolution[]).map((r) => ({ value: r, label: RES_LABELS[r] }))} />
+        <Choice<Quality> label={t('fpsp.quality')} value={quality} onChange={setQuality} options={(Object.keys(QUALITY_LABELS) as Quality[]).map((q) => ({ value: q, label: t(QUALITY_LABELS[q]) }))} />
 
         <section className="gpucmp__block" aria-labelledby={`${titleId}-value`}>
-          <h3 id={`${titleId}-value`}>Pour le prix</h3>
+          <h3 id={`${titleId}-value`}>{t('gpu.value')}</h3>
           {worth.a && worth.b ? (
             <>
-              <p className="note">
-                Moyenne sur les {worth.a.games} jeux chiffrés pour les deux cartes, en {RES_LABELS[res]}, réglage {QUALITY_LABELS[quality]}. Ce sont des estimations.
-              </p>
+              <p className="note">{t('gpu.avg', { n: worth.a.games, res: RES_LABELS[res], quality: t(QUALITY_LABELS[quality]) })}</p>
               <Bars
-                title="Images par seconde en moyenne"
-                items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: worth[s]!.fps, text: `${Math.round(worth[s]!.fps)} images/s` }))}
+                title={t('gpu.avgFps')}
+                items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: worth[s]!.fps, text: t('unit.fps', { n: Math.round(worth[s]!.fps) }) }))}
               />
               <Bars
-                title="Prix par image par seconde, moins c’est mieux"
-                items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: worth[s]!.perFps ?? 0, text: worth[s]!.perFps ? euro1.format(worth[s]!.perFps!) : 'prix indisponible' }))}
+                title={t('gpu.perFps')}
+                items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: worth[s]!.perFps ?? 0, text: worth[s]!.perFps ? euro1.format(worth[s]!.perFps!) : t('gpu.noPrice') }))}
               />
               <Bars
-                title="Images par seconde pour 100 €"
-                items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: worth[s]!.per100 ?? 0, text: worth[s]!.per100 ? `${one.format(worth[s]!.per100!)} images/s` : 'prix indisponible' }))}
+                title={t('gpu.per100')}
+                items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: worth[s]!.per100 ?? 0, text: worth[s]!.per100 ? t('unit.fps', { n: one.format(worth[s]!.per100!) }) : t('gpu.noPrice') }))}
               />
             </>
           ) : (
-            <p className="note">Pas assez de jeux chiffrés pour les deux cartes à ce réglage pour comparer ce qu’elles rapportent.</p>
+            <p className="note">{t('gpu.notEnough')}</p>
           )}
           <Bars
-            title="Prix"
-            items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: price[s]?.price ?? 0, text: price[s] ? euros(price[s]!.price) : 'donnée indisponible' }))}
+            title={t('gpu.price')}
+            items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: price[s]?.price ?? 0, text: price[s] ? euros(price[s]!.price) : t('common.unavailable') }))}
           />
-          <Bars title="Consommation, moins c’est mieux" items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: (s === 'a' ? a : b).watts, text: `${(s === 'a' ? a : b).watts} W` }))} />
+          <Bars title={t('gpu.powerLess')} items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: (s === 'a' ? a : b).watts, text: `${(s === 'a' ? a : b).watts} W` }))} />
         </section>
 
         <section className="gpucmp__block" aria-labelledby={`${titleId}-fps`}>
           <h3 id={`${titleId}-fps`}>
-            Images par seconde, {RES_LABELS[res]}, réglage {QUALITY_LABELS[quality]}
+            {t('gpu.fpsTitle', { res: RES_LABELS[res], quality: t(QUALITY_LABELS[quality]) })}
           </h3>
           <p className="note">
-            {own ? `Avec le processeur de ton PC, ${cpu.name}.` : `Avec un ${cpu.name}, le processeur de la plupart des tests : celui de ton PC est verrouillé.`} Le chiffre est l’estimation la plus probable, la fourchette ce qu’on peut attendre.
+            {own ? t('gpu.ownCpu', { cpu: cpu.name }) : t('gpu.testCpu', { cpu: cpu.name })}
+            {t('gpu.figure')}
           </p>
           <ul className="gpucmp__games">
             {rows.map((r) => (
@@ -145,16 +147,14 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
         </section>
 
         <details className="more">
-          <summary>D’où viennent ces chiffres</summary>
-          <p className="note">
-            Les images par seconde sont les mêmes estimations que dans « Combien d’images par seconde ? » : une mesure publiée par un testeur reconnu quand la carte a été testée à ce réglage, sinon les cartes testées les plus proches en puissance, chez le même testeur. Quand aucune mesure n’est assez proche, on n’affiche pas de chiffre.
-          </p>
+          <summary>{t('fpsp.sources')}</summary>
+          <p className="note">{t('gpu.method')}</p>
           <ul className="sources">
             {rows
               .filter((r) => r.game.anchors.length > 0)
               .map(({ game }) => (
                 <li key={game.id}>
-                  {game.name} :{' '}
+                  {t('fpsp.gameSources', { game: game.name })}{' '}
                   {[...new Map([...game.anchors.map((x) => x.source), ...(game.cpuCap?.source ? [game.cpuCap.source] : [])].map((s) => [s.url, s])).values()].map((s, i) => (
                     <span key={s.url}>
                       {i > 0 && ', '}
@@ -173,9 +173,9 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
 }
 
 function priceText(p: CardPrice | undefined): string {
-  if (!p) return 'donnée indisponible'
-  const where = `${STORE_INFO[p.store].label}, ${p.label}`
-  return `${euros(p.price)} (${where}${p.outside ? ', hors de tes magasins' : ''})`
+  if (!p) return tr('common.unavailable')
+  const where = `${STORE_INFO[p.store].label}, ${tr(PRICE_LABEL[p.label])}`
+  return `${euros(p.price)} (${where}${p.outside ? tr('gpu.outside') : ''})`
 }
 
 function Spec({ label, a, b }: { label: string; a: string; b: string }) {
@@ -195,14 +195,15 @@ function CardPicker({ side, label, value, onChange }: { side: Side; label: strin
   const found = useMemo(() => findCards(query), [query])
   // La carte choisie reste dans la liste, même quand la recherche l'écarte.
   const list = found.some((g) => g.id === value.id) ? found : [value, ...found]
+  const t = useT()
   return (
     <div className="gpucmp__card" data-side={side}>
       <label htmlFor={`${id}-q`} className="gpucmp__label">
         <span className="gpucmp__swatch" aria-hidden="true" />
         {label}
       </label>
-      <input id={`${id}-q`} type="search" className="gpucmp__search" placeholder="Chercher : 5070, RX 9070…" value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby={`${id}-n`} />
-      <select aria-label={`${label} : carte choisie`} value={value.id} onChange={(e) => {
+      <input id={`${id}-q`} type="search" className="gpucmp__search" placeholder={t('gpu.search')} value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby={`${id}-n`} />
+      <select aria-label={t('gpu.chosen', { label })} value={value.id} onChange={(e) => {
         const p = findPart(e.target.value)
         if (p?.kind === 'gpu') onChange(p)
       }}>
@@ -213,7 +214,7 @@ function CardPicker({ side, label, value, onChange }: { side: Side; label: strin
         ))}
       </select>
       <small id={`${id}-n`} className="note" aria-live="polite">
-        {query.trim() ? (found.length ? `${found.length} carte${found.length > 1 ? 's' : ''} trouvée${found.length > 1 ? 's' : ''}` : 'Aucune carte trouvée') : ''}
+        {query.trim() ? (found.length ? t('gpu.found', { n: found.length }) : t('gpu.noneFound')) : ''}
       </small>
     </div>
   )
@@ -233,7 +234,7 @@ function Bars({ title, items }: { title: string; items: Bar[] }) {
   return (
     <figure className="gpucmp__chart">
       <figcaption>{title}</figcaption>
-      <svg role="img" aria-label={`${title} : ${items.map((i) => `${i.label}, ${i.text}`).join(' ; ')}`} width="100%" height={items.length * LINE}>
+      <svg role="img" aria-label={tr('gpu.chartLabel', { title, items: items.map((i) => `${i.label}, ${i.text}`).join(' ; ') })} width="100%" height={items.length * LINE}>
         {items.map((it, n) => (
           <g key={it.side} transform={`translate(0 ${n * LINE})`}>
             <text x="0" y="13" className="gpucmp__lbl">
@@ -251,28 +252,29 @@ function Bars({ title, items }: { title: string; items: Bar[] }) {
   )
 }
 
-const fpsText = (e: Estimate) => `${e.fps} images/s (${e.low} à ${e.high})`
+const fpsText = (e: Estimate) => tr('gpu.fpsText', { fps: e.fps, low: e.low, high: e.high })
 
 /** Un jeu : deux barres sur la même échelle, ou pourquoi il n'y a pas de chiffre. */
 function GameRow({ row, names }: { row: FpsRow; names: Record<Side, string> }) {
   const { game } = row
+  const t = useT()
   if (!row.a && !row.b) {
     return (
       <li className="gpucmp__game">
         <h4>{game.name}</h4>
-        <p className="note">{game.noData ? `Pas de données fiables. ${game.noData}` : 'Pas de données fiables pour ces deux cartes à ce réglage.'}</p>
+        <p className="note">{game.noData ? t('gpu.noDataGame', { text: game.noData }) : t('gpu.noData')}</p>
       </li>
     )
   }
   const limits = (['a', 'b'] as Side[]).flatMap((s) => {
     const e = row[s]
-    return e && e.limit !== 'carte' ? [`${names[s]} : ${SHORT_LIMITS[e.limit]}${e.estimatedCap ? ' (ordre de grandeur)' : ''}`] : []
+    return e && e.limit !== 'carte' ? [`${t('gpu.limit', { name: names[s], limit: t(SHORT_LIMITS[e.limit]) })}${e.estimatedCap ? t('gpu.rough') : ''}`] : []
   })
   return (
     <li className="gpucmp__game">
       <Bars
         title={game.name}
-        items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: row[s]?.fps ?? 0, text: row[s] ? fpsText(row[s]!) : 'pas de mesure proche' }))}
+        items={(['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: row[s]?.fps ?? 0, text: row[s] ? fpsText(row[s]!) : t('gpu.noClose') }))}
       />
       {limits.length > 0 && <p className="note">{limits.join(' ; ')}.</p>}
     </li>

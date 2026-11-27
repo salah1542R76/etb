@@ -9,6 +9,8 @@ import { createGuard, visitor, type Guard } from './guard'
 import { isHttps } from './headers'
 import type { Ledger } from './ledger'
 import type { Mailer } from './mail'
+import { langOf, say } from './messages'
+import { num, type Lang } from '../src/i18n'
 import { createReferral } from './referral'
 import { createWithdrawal } from './withdrawal'
 
@@ -36,7 +38,8 @@ export interface Gateway {
   mode: 'test' | 'live'
   /** Le secret de signature des webhooks est-il donné ? */
   webhook: boolean
-  createCheckout(order: { pack: Pack; wallet: string; success: string; cancel: string }): Promise<{ id: string; url: string }>
+  /** `lang` : langue de la page de paiement et du nom du paquet (français par défaut). */
+  createCheckout(order: { pack: Pack; wallet: string; success: string; cancel: string; lang?: Lang }): Promise<{ id: string; url: string }>
   retrieve(sessionId: string): Promise<PaidSession | undefined>
   /** Lit un webhook en vérifiant sa signature. Lève une erreur si elle ne correspond pas. */
   verify(raw: string, signature: string | undefined): Promise<StripeEvent>
@@ -129,7 +132,7 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
     const verdict = guard.take(visitor(c))
     if (verdict.ok) return undefined
     c.header('retry-after', String(verdict.retryAfter))
-    return c.json({ error: 'Trop de demandes de paiement d’affilée. Réessaie dans quelques minutes.' }, 429)
+    return c.json({ error: say(c, 'payBusy') }, 429)
   }
 
   /** Les erreurs de disque ou de Stripe ne doivent jamais sortir en détail. */
@@ -138,7 +141,7 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
       return await handler(c)
     } catch (error) {
       console.error(`[paiement:${name}]`, error instanceof Error ? `${error.name}: ${error.message}` : error)
-      return c.json({ error: 'Le paiement ne répond pas pour le moment. Réessaie dans un instant.' }, 502)
+      return c.json({ error: say(c, 'payDown') }, 502)
     }
   }
 
@@ -176,10 +179,10 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
     '/api/checkout',
     safely('achat', async (c) => {
       const token = tokenOf(c)
-      if (!token) return c.json({ error: 'Portefeuille manquant. Recharge la page.' }, 401)
+      if (!token) return c.json({ error: say(c, 'noWallet') }, 401)
       const body = CheckoutBody.safeParse(await c.req.json().catch(() => null))
       const pack = body.success ? packOf(body.data.pack) : undefined
-      if (!body.success || !pack) return c.json({ error: 'Paquet de crédits inconnu.' }, 400)
+      if (!body.success || !pack) return c.json({ error: say(c, 'unknownPack') }, 400)
       const refused = slow(c)
       if (refused) return refused
       const back = cleanBack(body.data.back)
@@ -191,11 +194,12 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
           wallet: identify(token).wallet,
           success: `${here}achat=ok&session_id={CHECKOUT_SESSION_ID}`,
           cancel: `${here}achat=annule`,
+          lang: langOf(c),
         })
         return c.json({ url: made.url })
       } catch (error) {
         console.error('[paiement:achat]', error instanceof Error ? `${error.name}: ${error.message}` : error)
-        return c.json({ error: 'Le paiement ne répond pas pour le moment. Réessaie dans un instant.' }, 502)
+        return c.json({ error: say(c, 'payDown') }, 502)
       }
     }),
   )
@@ -204,11 +208,11 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
     '/api/credits/confirm',
     safely('retour', async (c) => {
       const body = ConfirmBody.safeParse(await c.req.json().catch(() => null))
-      if (!body.success) return c.json({ error: 'Achat inconnu.' }, 400)
+      if (!body.success) return c.json({ error: say(c, 'unknownPurchase') }, 400)
       const refused = slow(c)
       if (refused) return refused
       const session = await gateway.retrieve(body.data.session)
-      if (!session) return c.json({ error: 'Achat introuvable.' }, 404)
+      if (!session) return c.json({ error: say(c, 'purchaseNotFound') }, 404)
       const { credited, rejected } = await credit(session)
       const token = tokenOf(c)
       // Le « merci » ne s'adresse qu'au propriétaire de l'achat : un lien de retour ouvert ailleurs crédite le bon portefeuille sans rien promettre à celui-ci.
@@ -221,9 +225,9 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
     '/api/wallet/unlock',
     safely('déblocage', async (c) => {
       const token = tokenOf(c)
-      if (!token) return c.json({ error: 'Portefeuille manquant. Recharge la page.' }, 401)
+      if (!token) return c.json({ error: say(c, 'noWallet') }, 401)
       const body = UnlockBody.safeParse(await c.req.json().catch(() => null))
-      if (!body.success) return c.json({ error: 'Demande de déblocage invalide.' }, 400)
+      if (!body.success) return c.json({ error: say(c, 'badUnlock') }, 400)
       const who = identify(token)
       // L'admin teste : tout s'ouvre sans dépenser (le navigateur traite déjà un admin comme tout débloqué).
       if (who.admin) {
@@ -231,7 +235,7 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
         return c.json({ paid: 0, credits: view.credits, unlocks: view.unlocks, admin: true })
       }
       const done = await ledger.unlock(who.wallet, body.data.keys)
-      if (!done.ok) return c.json({ error: `Il te manque ${done.need - done.wallet.credits} crédits.`, need: done.need, credits: done.wallet.credits }, 402)
+      if (!done.ok) return c.json({ error: say(c, 'missingCredits', { n: done.need - done.wallet.credits }), need: done.need, credits: done.wallet.credits }, 402)
       return c.json({ paid: done.paid, credits: done.wallet.credits, unlocks: done.wallet.unlocks })
     }),
   )
@@ -245,9 +249,9 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
     '/api/assembly/start',
     safely('montage', async (c) => {
       const token = tokenOf(c)
-      if (!token) return c.json({ error: 'Portefeuille manquant. Recharge la page.' }, 401)
+      if (!token) return c.json({ error: say(c, 'noWallet') }, 401)
       const body = AssemblyBody.safeParse(await c.req.json().catch(() => null))
-      if (!body.success) return c.json({ error: 'Demande de montage invalide.' }, 400)
+      if (!body.success) return c.json({ error: say(c, 'badAssembly') }, 400)
       const { launchId, print } = body.data
       const who = identify(token)
       if (who.admin) {
@@ -256,8 +260,8 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
       }
       const done = await ledger.spend(who.wallet, ASSEMBLY_PRICE, `montage:${launchId}`, [keyOf('pc', print)])
       if (!done.ok && done.reason === 'credits')
-        return c.json({ error: `Le montage en 3D coûte ${creditsText(ASSEMBLY_PRICE)}. Il t’en manque ${(done.need - done.wallet.credits).toLocaleString('fr-FR')}.`, need: done.need, credits: done.wallet.credits }, 402)
-      if (!done.ok) return c.json({ error: 'Ce lancement appartient à un autre portefeuille. Relance le montage.' }, 409)
+        return c.json({ error: say(c, 'assemblyCost', { price: creditsText(ASSEMBLY_PRICE, langOf(c)), n: num(done.need - done.wallet.credits, langOf(c)) }), need: done.need, credits: done.wallet.credits }, 402)
+      if (!done.ok) return c.json({ error: say(c, 'otherWallet') }, 409)
       // Rejoué : on rend l'empreinte payée la première fois, pas celle demandée, pour ne rien débloquer de plus.
       const paidPrint = done.keys[0]?.split(':')[1] ?? print
       return c.json({ launchId, print: paidPrint, paid: done.paid, replay: done.replay, at: done.at, credits: done.wallet.credits, unlocks: done.wallet.unlocks })
@@ -266,14 +270,14 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
   // --- Montage en 3D (fin) ---
 
   // Les événements Stripe peuvent dépasser la limite des autres routes : on leur laisse de la place.
-  routes.post('/api/stripe/webhook', bodyLimit({ maxSize: 1_000_000, onError: (c) => c.json({ error: 'Événement trop gros.' }, 413) }), async (c) => {
-    if (!gateway.webhook) return c.json({ error: 'Le secret du webhook Stripe n’est pas donné au serveur.' }, 503)
+  routes.post('/api/stripe/webhook', bodyLimit({ maxSize: 1_000_000, onError: (c) => c.json({ error: say(c, 'eventTooBig') }, 413) }), async (c) => {
+    if (!gateway.webhook) return c.json({ error: say(c, 'noWebhookSecret') }, 503)
     const raw = await c.req.text()
     let event: StripeEvent
     try {
       event = await gateway.verify(raw, c.req.header('stripe-signature'))
     } catch {
-      return c.json({ error: 'Signature invalide.' }, 400)
+      return c.json({ error: say(c, 'badSignature') }, 400)
     }
     try {
       if (event.kind === 'paid') await credit(event.session)

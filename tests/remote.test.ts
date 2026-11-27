@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import { DEFAULT_STATE } from '../src/core/share'
-import { EXAMPLES, useRemote } from '../src/state/remote'
+import { EXAMPLES_FR, useRemote } from '../src/state/remote'
 import { useWallet } from '../src/state/wallet'
 import { findPart } from '../src/core/parts'
 import { stateQuery, useWorkspace } from '../src/state/workspace'
@@ -52,7 +52,7 @@ test('config masquée : la mémoire qu’on ne voit pas ne sert pas de départ',
 })
 
 test('chaque exemple proposé est compris en entier', async () => {
-  for (const example of EXAMPLES) {
+  for (const example of EXAMPLES_FR) {
     useWorkspace.getState().restart()
     const said = await ask(example)
     expect(said.understood?.length, example).toBeGreaterThan(0)

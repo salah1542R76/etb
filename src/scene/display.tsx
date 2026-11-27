@@ -11,6 +11,8 @@ import { bentPanel, cylinder, plane, roundedBox, slab, torus, tube } from './sha
 import { getSim } from './simhost'
 import { Tag } from './labels'
 import { TIKWAVE_URL, tikwaveAd } from './tikwave'
+import { t } from '../i18n'
+import { useLang } from '../i18n/react'
 
 const RADIUS = 15
 
@@ -21,8 +23,10 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
   const night = useWorkspace((s) => s.night)
   const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: 0.9, roughness: 0.25 }), [])
   // Hors partie, l'écran montre l'encart TikWave ; ses textures sont gardées en cache, pas à libérer ici.
-  const day = useMemo(() => tikwaveAd(false, w / h), [w, h])
-  const dark = useMemo(() => tikwaveAd(true, w / h), [w, h])
+  // L'encart est dessiné dans la langue de l'interface.
+  const lang = useLang()
+  const day = useMemo(() => tikwaveAd(false, w / h), [w, h, lang])
+  const dark = useMemo(() => tikwaveAd(true, w / h), [w, h, lang])
   // Un jeu choisi : l'écran montre la mini-simulation, redessinée à chaque image produite.
   const onScreen = useWorkspace((s) => s.focus === 'ecran')
   const chosen = usePlay((s) => s.game !== null)
@@ -72,7 +76,7 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
       {/* Écran regardé de près, sans partie : le lien de l'encart, à toucher exprès plutôt que tout l'écran. */}
       {onScreen && !chosen && (
         <Tag at={[0, -h / 2 - 0.3, 0.2]} href={TIKWAVE_URL} strong>
-          Obtenir sur tikwave.fr
+          {t('tikwave.getOn')}
         </Tag>
       )}
       {stand && (

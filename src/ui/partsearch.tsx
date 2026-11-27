@@ -5,6 +5,8 @@ import { fit, keySpec, kindLabel, priceOf, search, type Found } from '../core/se
 import { useReveal } from '../state/access'
 import { useWorkspace } from '../state/workspace'
 import { Price, StoreName } from './controls'
+import { t as tr } from '../i18n'
+import { useT } from '../i18n/react'
 
 /** Chercher une pièce ou un accessoire par son nom, voir son prix, la mettre dans la config d'un geste. */
 export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
@@ -18,6 +20,7 @@ export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
   const setGear = useWorkspace((s) => s.setGear)
   const typed = query.trim()
   const field = useRef<HTMLInputElement>(null)
+  const t = useT()
 
   // Sur téléphone le clavier cache le bas du volet : le champ monte en haut pour laisser voir les premiers résultats.
   useEffect(() => {
@@ -27,13 +30,13 @@ export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
   const pick = (item: Found) => {
     if ('category' in item) setGear(item.id)
     else setPart(item.id)
-    setSaid(`${item.brand} ${item.name} est dans ta config.`)
+    setSaid(t('search.added', { name: `${item.brand} ${item.name}` }))
   }
 
   return (
     <section className="seek" aria-labelledby={`${id}-t`}>
       <label id={`${id}-t`} htmlFor={id}>
-        {first === 'pc' ? 'Chercher une pièce' : 'Chercher un article'}
+        {first === 'pc' ? t('search.part') : t('search.item')}
       </label>
       <input
         ref={field}
@@ -44,7 +47,7 @@ export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
         autoCorrect="off"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder={first === 'pc' ? 'RTX 5070, 9800X3D, Corsair 32 Go…' : 'Souris Logitech, écran 27 OLED…'}
+        placeholder={first === 'pc' ? t('search.partExample') : t('search.itemExample')}
         aria-describedby={`${id}-h`}
         value={text}
         onChange={(e) => {
@@ -53,21 +56,21 @@ export function PartSearch({ first }: { first: 'pc' | 'setup' }) {
         }}
       />
       <p id={`${id}-h`} className="note">
-        Par marque, modèle ou type. Prix dans tes magasins cochés{first === 'pc' ? ', compatibilité vérifiée avec ta config' : ''}.
+        {first === 'pc' ? t('search.hintPc') : t('search.hint')}
       </p>
       <p className="visually-hidden" role="status">
-        {said || (typed ? (result.items.length ? `${result.count} résultat${result.count > 1 ? 's' : ''}` : 'Aucun résultat') : '')}
+        {said || (typed ? (result.items.length ? t('search.count', { n: result.count }) : t('search.none')) : '')}
       </p>
-      {typed && result.items.length === 0 && <p className="note">Rien trouvé pour « {typed} ». Essaie une marque ou un modèle, par exemple « RTX 5060 », « Ryzen 7 » ou « Corsair ».</p>}
-      {typed && result.items.length > 0 && !result.exact && <p className="note">Rien ne correspond à tous les mots de « {typed} ». Les plus proches :</p>}
+      {typed && result.items.length === 0 && <p className="note">{t('search.nothing', { q: typed })}</p>}
+      {typed && result.items.length > 0 && !result.exact && <p className="note">{t('search.closest', { q: typed })}</p>}
       {result.items.length > 0 && (
-        <ul className="swaps seek__list" aria-label="Résultats">
+        <ul className="swaps seek__list" aria-label={t('search.results')}>
           {result.items.map((item) => (
             <Result key={item.id} item={item} onPick={pick} />
           ))}
         </ul>
       )}
-      {result.count > result.items.length && <p className="note">{result.count} articles trouvés, les {result.items.length} plus proches sont affichés. Précise pour voir les autres.</p>}
+      {result.count > result.items.length && <p className="note">{t('search.more', { n: result.count, shown: result.items.length })}</p>}
     </section>
   )
 }
@@ -87,7 +90,7 @@ function Result({ item, onPick }: { item: Found; onPick: (item: Found) => void }
             {kindLabel(item)}, {keySpec(item)}
           </small>
           <small className="seek__fit" data-bad={off || undefined}>
-            {outside ? 'Pas vendu dans tes magasins cochés.' : status.text}
+            {outside ? tr('search.outside') : status.text}
           </small>
         </span>
         {offer && (
@@ -114,22 +117,22 @@ function useStatus(item: Found): { text: string; here?: boolean; blocked?: boole
   const result = useMemo(() => ('category' in item ? undefined : fit(build, prefs, item, choice)), [item, build, prefs, choice])
 
   if ('category' in item) {
-    if (prefs.owned?.[item.category]) return { text: 'Tu as déjà cet accessoire. Pour en changer, modifie « J’ai déjà des pièces » à l’étape Besoin.', blocked: true }
+    if (prefs.owned?.[item.category]) return { text: tr('search.ownedItem'), blocked: true }
     const line = gear.lines.find((l) => l.category === item.category)
     // Un article choisi à la main se montre, celui proposé par Établi reste masqué tant que la section l'est.
-    if (line?.item.id === item.id && (sees(item.category) || gearCustom[item.category] === item.id)) return { text: 'Déjà dans ton setup.', here: true }
-    if (!categories.includes(item.category)) return { text: `Ajoute la catégorie ${GEAR_LESSONS[item.category].title} à ton setup.` }
-    return { text: 'Remplace l’article actuel de cette catégorie.' }
+    if (line?.item.id === item.id && (sees(item.category) || gearCustom[item.category] === item.id)) return { text: tr('search.inSetup'), here: true }
+    if (!categories.includes(item.category)) return { text: tr('search.addCategory', { name: GEAR_LESSONS[item.category].title }) }
+    return { text: tr('search.replaces') }
   }
   const kind = item.kind
   // Déjà à toi : Établi ne la remplace pas.
-  if (prefs.owned?.[kind]) return { text: 'Tu as déjà cette pièce. Pour en changer, modifie « J’ai déjà des pièces » à l’étape Besoin.', blocked: true }
-  if (!result || result.state === 'non') return { text: 'Impossible avec tes réglages actuels.', blocked: true }
-  if (result.state === 'ici') return sees(kind) || custom[kind] === item.id ? { text: 'Déjà dans ta config.', here: true } : { text: 'Compatible avec ta config.' }
-  const total = sees(kind) ? ` Ta config passe à ${euros(result.build.total)}.` : ''
-  if (result.state === 'ok') return { text: `Compatible avec ta config.${total}` }
+  if (prefs.owned?.[kind]) return { text: tr('search.ownedPart'), blocked: true }
+  if (!result || result.state === 'non') return { text: tr('search.impossible'), blocked: true }
+  if (result.state === 'ici') return sees(kind) || custom[kind] === item.id ? { text: tr('search.inBuild'), here: true } : { text: tr('search.compatible') }
+  const total = sees(kind) ? tr('search.newTotal', { total: euros(result.build.total) }) : ''
+  if (result.state === 'ok') return { text: `${tr('search.compatible')}${total}` }
   const also = result.also.map((k) => LESSONS[k].title.toLowerCase()).join(', ')
   // Le message nomme l'autre pièce : seulement si elle est déjà visible.
   const why = result.issue && result.issue.kinds.every((k) => sees(k)) ? `${result.issue.message} ` : ''
-  return { text: `${why}Établi change aussi : ${also}.${total}` }
+  return { text: `${why}${tr('search.alsoChanges', { list: also })}${total}` }
 }

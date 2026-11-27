@@ -8,6 +8,7 @@ import { Button, Price, StoreName, StorePick } from './controls'
 import { TodayPrices } from './purchase'
 import { StorageGauge } from './storage'
 import { LockedRow } from './wallet'
+import { useT } from '../i18n/react'
 
 const CLOSE = 6
 
@@ -26,6 +27,7 @@ function OpenPartRow({ line }: { line: Line }) {
   const point = useWorkspace((s) => s.point)
   const row = useRef<HTMLLIElement>(null)
   const lesson = LESSONS[kind]
+  const t = useT()
 
   useEffect(() => {
     if (open) row.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
@@ -38,8 +40,8 @@ function OpenPartRow({ line }: { line: Line }) {
         <span className="row__name">
           {part.brand} {part.name}
         </span>
-        <span className="row__why">{chosen ? 'Ton choix' : part.why}</span>
-        <span className="row__more">{open ? 'Fermer' : 'Comprendre ou changer'}</span>
+        <span className="row__why">{chosen ? t('common.yourChoice') : part.why}</span>
+        <span className="row__more">{open ? t('common.close') : t('common.understand')}</span>
       </button>
       <div className="row__side">
         <Price value={line.price} basis={line.basis} />
@@ -61,6 +63,7 @@ function PartDetail({ line }: { line: Line }) {
   const list = useMemo(() => alternatives(build, prefs, kind, choice), [build, prefs, kind, choice])
   const near = useMemo(() => [...list].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta)).slice(0, CLOSE).sort((a, b) => a.delta - b.delta), [list])
   const shown = all ? list : near
+  const t = useT()
 
   return (
     <div className="detail">
@@ -74,20 +77,20 @@ function PartDetail({ line }: { line: Line }) {
       {line.part.kind === 'ssd' && <StorageGauge gb={line.part.gb} />}
       {line.price > 0 && <StorePick item={line.part} store={line.store} />}
       {line.price > 0 && <TodayPrices itemId={line.part.id} catalog={line.price} />}
-      <h3>Remplacer</h3>
+      <h3>{t('partrow.replace')}</h3>
       <p className="note">{lesson.look}</p>
-      {shown.length === 0 && <p className="note">Aucune autre pièce dans les magasins cochés.</p>}
+      {shown.length === 0 && <p className="note">{t('partrow.none')}</p>}
       <ul className="swaps">
         {shown.map((alt) => (
           <li key={alt.part.id}>
             <button type="button" data-sound="win" onClick={() => setPart(alt.part.id)}>
               <span>
                 {alt.part.brand} {alt.part.name}
-                {alt.alsoChanges.length > 0 && <small>Change aussi : {alt.alsoChanges.map((k) => LESSONS[k].title.toLowerCase()).join(', ')}</small>}
+                {alt.alsoChanges.length > 0 && <small>{t('partrow.also', { list: alt.alsoChanges.map((k) => LESSONS[k].title.toLowerCase()).join(', ') })}</small>}
               </span>
               <span className="price">
                 {signedEuros(alt.delta)}
-                <small>{euros(alt.build.total)} en tout</small>
+                <small>{t('partrow.total', { total: euros(alt.build.total) })}</small>
               </span>
             </button>
           </li>
@@ -95,7 +98,7 @@ function PartDetail({ line }: { line: Line }) {
       </ul>
       {list.length > near.length && (
         <Button kind="quiet" onClick={() => setAll(!all)}>
-          {all ? 'Montrer moins' : `Montrer les ${list.length}`}
+          {all ? t('common.showLess') : t('common.showAll', { n: list.length })}
         </Button>
       )}
     </div>

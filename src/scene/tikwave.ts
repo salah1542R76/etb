@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { lang, t } from '../i18n'
 
 /** Adresse ouverte depuis la scène : la source dit d'où vient la visite. */
 export const TIKWAVE_URL = 'https://tikwave.fr/?utm_source=etbpc-ecran'
@@ -24,7 +25,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number, night: boolean)
 
   // Mention discrète, mais lisible : c'est une publicité.
   c.font = `600 ${3.6 * u}px ${FONT}`
-  const tag = 'Publicité'
+  const tag = t('promo.tag')
   const tw = c.measureText(tag).width + 3.6 * u
   c.fillStyle = 'rgba(255,255,255,0.09)'
   c.beginPath()
@@ -54,19 +55,21 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number, night: boolean)
 
   c.font = `600 ${7 * u}px ${FONT}`
   c.fillStyle = 'rgba(255,255,255,0.88)'
-  c.fillText('Tes sons TikTok en playlist', p, h * 0.6)
-  const textEnd = Math.max(nameEnd, p + c.measureText('Tes sons TikTok en playlist').width)
+  const tagline = t('tikwave.tagline')
+  c.fillText(tagline, p, h * 0.6)
+  const textEnd = Math.max(nameEnd, p + c.measureText(tagline).width)
 
   // Bouton et adresse.
   c.font = `700 ${6 * u}px ${FONT}`
-  const bw = c.measureText('Obtenir').width + 9 * u
+  const get = t('tikwave.get')
+  const bw = c.measureText(get).width + 9 * u
   const by = h * 0.73
   c.fillStyle = warm
   c.beginPath()
   c.roundRect(p, by, bw, 12 * u, 6 * u)
   c.fill()
   c.fillStyle = '#1a1320'
-  c.fillText('Obtenir', p + 4.5 * u, by + 6.3 * u)
+  c.fillText(get, p + 4.5 * u, by + 6.3 * u)
   c.font = `600 ${5.4 * u}px ${FONT}`
   c.fillStyle = 'rgba(255,255,255,0.72)'
   c.fillText('tikwave.fr', p + bw + 4 * u, by + 6.3 * u)
@@ -88,7 +91,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number, night: boolean)
 
 /** Encart TikWave pour l'écran du setup, dessiné une fois (et une seconde quand la police arrive). */
 export function tikwaveAd(night: boolean, aspect: number): THREE.CanvasTexture {
-  const key = `${night}:${aspect.toFixed(2)}`
+  const key = `${lang()}:${night}:${aspect.toFixed(2)}`
   const found = cache.get(key)
   if (found) return found
   const canvas = document.createElement('canvas')

@@ -10,6 +10,8 @@ import { Button, Price } from './controls'
 import { Glyph, type GlyphName } from './glyphs'
 import { StorageGauge } from './storage'
 import { Unlock } from './wallet'
+import { t as tr } from '../i18n'
+import { useT } from '../i18n/react'
 
 /** Commandes de la scène, dans la barre du haut. */
 export function SceneTools() {
@@ -19,6 +21,7 @@ export function SceneTools() {
   const look = useWorkspace((s) => s.look)
   const setView = useWorkspace((s) => s.setView)
   const inside = focus === 'pc' || isPartFocus(focus)
+  const t = useT()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -38,21 +41,21 @@ export function SceneTools() {
     </button>
   )
   return (
-    <div className="bar glass scene-tools" role="toolbar" aria-label="Vue 3D">
-      {tool('whole', 'Toute la pièce', focus === null, () => {
+    <div className="bar glass scene-tools" role="toolbar" aria-label={t('shell.stage')}>
+      {tool('whole', t('explore.room'), focus === null, () => {
         setView({ exploded: false })
         look(null)
       })}
-      {tool('inside', 'Intérieur du PC', inside && !exploded, () => {
+      {tool('inside', t('explore.inside'), inside && !exploded, () => {
         setView({ exploded: false })
         look('pc')
       })}
-      {tool('burst', 'Vue éclatée', exploded, () => {
+      {tool('burst', t('explore.exploded'), exploded, () => {
         look('pc')
         setView({ exploded: !exploded })
       })}
-      {tool(touring ? 'stop' : 'play', touring ? 'Arrêter la visite' : 'Visite guidée', touring, () => setView({ touring: !touring }))}
-      <button type="button" className="icon" aria-label="Prendre une photo" title="Prendre une photo" onClick={() => window.dispatchEvent(new Event('etabli:photo'))}>
+      {tool(touring ? 'stop' : 'play', touring ? t('explore.stopTour') : t('explore.tour'), touring, () => setView({ touring: !touring }))}
+      <button type="button" className="icon" aria-label={t('explore.photo')} title={t('explore.photo')} onClick={() => window.dispatchEvent(new Event('etabli:photo'))}>
         <Glyph name="camera" />
       </button>
     </div>
@@ -61,6 +64,8 @@ export function SceneTools() {
 
 const nameOf = (focus: Exclude<Focus, null>) => {
   const name = focus === 'pc' ? 'PC' : isPartFocus(focus) ? LESSONS[focus].title : isCategory(focus) ? GEAR_LESSONS[focus].title : ''
+  // « SSD » reste en capitales dans les deux langues.
+  if (name === 'SSD') return name
   return name === 'PC' ? name : name.toLowerCase()
 }
 
@@ -82,16 +87,17 @@ export function Explore() {
   }, [touring, at, next, look])
   useEffect(() => () => useWorkspace.getState().setView({ touring: false }), [])
   const go = (step: number) => look(tour[(at + step + tour.length) % tour.length]!)
+  const t = useT()
 
   return (
     <div className="sheet">
       <p className="visually-hidden" role="status">
-        {focus === null ? 'Toute la pièce' : nameOf(focus)}
+        {focus === null ? t('explore.room') : nameOf(focus)}
       </p>
       {focus === null && (
         <>
-          <h1 tabIndex={-1}>Ta pièce</h1>
-          <p>Touche un objet pour t’en approcher. Glisse pour tourner, deux doigts ou molette pour zoomer.</p>
+          <h1 tabIndex={-1}>{t('explore.title')}</h1>
+          <p>{t('explore.lead')}</p>
           <ul className="jump">
             <li>
               <Button onClick={() => look('pc')}>PC</Button>
@@ -111,12 +117,12 @@ export function Explore() {
       <div className="sheet__acts">
         {focus !== null && (
           <>
-            <Button onClick={() => go(1)}>Suivant : {nameOf(tour[(at + 1 + tour.length) % tour.length]!)}</Button>
+            <Button onClick={() => go(1)}>{t('explore.next', { name: nameOf(tour[(at + 1 + tour.length) % tour.length]!) })}</Button>
           </>
         )}
         {focus === null && (
           <Button kind="primary" onClick={() => setStep('achat')}>
-            Voir la liste d’achat
+            {t('explore.toBuy')}
           </Button>
         )}
       </div>
@@ -130,9 +136,10 @@ function TowerSheet() {
   const line = useWorkspace((s) => s.build.lines.find((l) => l.part.kind === 'case')!)
   const { sees } = useReveal()
   const seen = sees('case')
+  const t = useT()
   return (
     <>
-      <h1 tabIndex={-1}>Ton PC</h1>
+      <h1 tabIndex={-1}>{t('explore.pc')}</h1>
       <p>
         {seen && `${parts.case.brand} ${parts.case.name}. `}
         {LESSONS.case.role}
@@ -146,10 +153,10 @@ function TowerSheet() {
       </ul>
       {seen ? (
         <p className="sheet__price">
-          Boîtier <Price value={line.price} basis={line.basis} />
+          {LESSONS.case.title} <Price value={line.price} basis={line.basis} />
         </p>
       ) : (
-        <Unlock focus={['pc']} title="Débloque ton PC" />
+        <Unlock focus={['pc']} title={t('unlock.pcTitle')} />
       )}
       <AssemblyEntry />
     </>
@@ -167,7 +174,7 @@ function PartSheet({ kind }: { kind: Kind }) {
         <h1 tabIndex={-1}>{lesson.title}</h1>
         <p>{lesson.role}</p>
         <p className="detail__image">{lesson.image}</p>
-        <Unlock focus={['pc']} title="Débloque ton PC" />
+        <Unlock focus={['pc']} title={tr('unlock.pcTitle')} />
       </>
     )
   }
@@ -190,7 +197,7 @@ function PartSheet({ kind }: { kind: Kind }) {
         <Price value={line.price} basis={line.basis} />
         {line.price > 0 && (
           <a href={searchUrl(line.store, line.part.query, line.price * 1.15)} target="_blank" rel="noopener noreferrer">
-            Chercher sur {STORE_INFO[line.store].label}
+            {tr('common.searchOn', { store: STORE_INFO[line.store].label })}
           </a>
         )}
       </p>
@@ -209,7 +216,7 @@ function GearSheet({ category }: { category: Category }) {
         <h1 tabIndex={-1}>{lesson.title}</h1>
         <p>{lesson.role}</p>
         <p className="detail__image">{lesson.image}</p>
-        <Unlock focus={[SECTION_OF[category]]} title="Débloque ton setup" />
+        <Unlock focus={[SECTION_OF[category]]} title={tr('unlock.setupTitle')} />
       </>
     )
   }
@@ -230,7 +237,7 @@ function GearSheet({ category }: { category: Category }) {
       <p className="sheet__price">
         <Price value={line.price} basis={line.basis} />
         <a href={searchUrl(line.store, line.item.query, line.price * 1.15)} target="_blank" rel="noopener noreferrer">
-          Chercher sur {STORE_INFO[line.store].label}
+          {tr('common.searchOn', { store: STORE_INFO[line.store].label })}
         </a>
       </p>
     </>

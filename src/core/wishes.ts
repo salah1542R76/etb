@@ -1,3 +1,4 @@
+import { t, type Key } from '../i18n'
 import { splitTotal } from './budget'
 import { bestOffer, swap } from './composer'
 import { GAMES } from './games'
@@ -68,8 +69,111 @@ const FIXES: [RegExp, string][] = [
   [/\b(\d{1,2})k(\d)\b/g, '$1,$2k'],
 ]
 
+/**
+ * Couche anglaise : les tournures anglaises courantes ramenées aux mots français que la suite comprend.
+ * shortcut: une liste de synonymes, pas une grammaire ; le français reste la langue de référence du lecteur. À enrichir d'après les demandes réelles.
+ */
+const ENGLISH: [RegExp, string][] = [
+  // Montants : « €1,200 », « 1,200 euros », « 50 bucks ».
+  [/\b(\d{1,2}),(\d{3})(?!\d)/g, '$1$2'],
+  [/€\s*(\d+(?:[.,]\d+)?)(\s*k\b)?/g, '$1$2 €'],
+  [/\bbucks?\b/g, 'balles'],
+  // Négations et liaisons.
+  [/\bwithout (?:raising|increasing|going over) (?:the |my )?budget\b/g, 'sans augmenter le budget'],
+  [/\b(?:not|no) more expensive\b/g, 'pas plus cher'],
+  [/\bwithout\b/g, 'sans'],
+  [/\bno need for\b/g, 'pas besoin de'],
+  [/\bno\b/g, 'pas de'],
+  [/\bnot\b/g, 'pas'],
+  [/\bexcept\b/g, 'sauf'],
+  [/\bavoid\w*/g, 'evite'],
+  [/\bnever\b/g, 'jamais'],
+  [/\b(?:remove|drop|delete)\b/g, 'retire'],
+  [/\bbetween\b/g, 'entre'],
+  [/\band\b/g, 'et'],
+  [/\bwith\b/g, 'avec'],
+  [/\bbut\b/g, 'mais'],
+  [/\bthen\b/g, 'puis'],
+  [/\bthe\b ?/g, ''],
+  [/\bmore than\b/g, 'plus de'],
+  // Budget.
+  [/\b(?:cheaper|less expensive|lower (?:my |the )?budget|reduce (?:my |the )?budget)\b/g, 'moins cher'],
+  [/\btoo expensive\b/g, 'trop cher'],
+  [/\b(?:raise|increase) (?:my |the )?budget\b|\bmore budget\b|\bbigger budget\b/g, 'monte le budget'],
+  [/\bmore expensive\b/g, 'plus cher'],
+  [/\bsame (?:budget|price)\b/g, 'meme budget'],
+  [/\b(?:all[- ]in|all included|everything included|in total)\b/g, 'tout compris'],
+  // Plus ou moins de quelque chose.
+  [/\b(?:more powerful|stronger|faster|beefier)\b/g, 'plus puissant'],
+  [/\bbetter\b/g, 'meilleur'],
+  [/\bhigh[- ]end\b/g, 'haut de gamme'],
+  [/\bmore (?:fps|frames|performance)\b/g, 'plus de fps'],
+  [/\bmore (?:ram|memory)\b/g, 'plus de memoire'],
+  [/\bless (?:ram|memory)\b/g, 'moins de memoire'],
+  [/\bmore (?:storage|space)\b/g, 'plus de stockage'],
+  [/\bless storage\b/g, 'moins de stockage'],
+  [/\b(?:bigger|larger) (?:screen|monitor|display)\b/g, 'plus grand ecran'],
+  [/\bsmaller (?:screen|monitor|display)\b/g, 'plus petit ecran'],
+  // Pièces et accessoires.
+  [/\b(?:graphics?|video) cards?\b/g, 'carte graphique'],
+  [/\bcards?\b/g, 'carte'],
+  [/\bmemory\b/g, 'memoire'],
+  [/\bstorage\b/g, 'stockage'],
+  [/\b(?:hard )?(?:drive|disk)s?\b/g, 'disque'],
+  [/\bpower supply\b/g, 'alimentation'],
+  [/\b(?:liquid|water)[- ]?cool(?:ing|er|ed)?\b/g, 'watercooling'],
+  [/\bair[- ]?cool(?:ing|er|ed)?\b/g, 'ventirad'],
+  [/\bcooling\b/g, 'refroidissement'],
+  [/\bfans?\b/g, 'ventilateur'],
+  [/\btower\b/g, 'tour'],
+  [/\b(?:monitor|screen) arm\b/g, 'bras'],
+  [/\b(?:monitor|screen|display)s?\b/g, 'ecran'],
+  [/\bkeyboards?\b/g, 'clavier'],
+  [/\bmouse ?(?:pad|mat)s?\b/g, 'tapis'],
+  [/\b(?:mouse|mice)\b/g, 'souris'],
+  [/\b(?:headsets?|headphones)\b/g, 'casque'],
+  [/\bmic(?:rophone)?s?\b/g, 'micro'],
+  [/\bspeakers?\b/g, 'enceinte'],
+  [/\bdesks?\b/g, 'bureau'],
+  [/\bchairs?\b/g, 'chaise'],
+  [/\blamps?\b/g, 'lampe'],
+  [/\bcamera\b/g, 'webcam'],
+  [/\bperipherals?\b/g, 'peripheriques'],
+  [/\baccessor(?:y|ies)\b/g, 'accessoires'],
+  [/\badd (?:an? )/g, 'ajoute un '],
+  [/\badd\b/g, 'ajoute'],
+  [/\b(?:keep|leave)\b/g, 'garde'],
+  [/\b(?:another|other|different) brand(?: of| for)?\b/g, 'autre marque de'],
+  [/\b(?:any brand|brand doesn'?t matter)\b/g, 'peu importe la marque'],
+  [/\b(?:change (?:the )?colou?r|other colou?r|different colou?r)\b/g, 'change de couleur'],
+  // Goûts et usages.
+  [/\b(?:quiet(?:er)?|silent|silence|less noise|low noise|noiseless)\b/g, 'silencieux'],
+  [/\b(?:small form factor|sff|small case|smaller pc)\b/g, 'compact'],
+  [/\b(?:bigger case|full tower)\b/g, 'grand boitier'],
+  [/\blighting\b|\blights\b/g, 'lumieres'],
+  [/\bmechanical\b/g, 'mecanique'],
+  [/\b(?:for my back|back pain)\b/g, 'mal au dos'],
+  [/\bplay(?:ing)?\b/g, 'jouer'],
+  [/\b(?:video )?editing\b/g, 'montage'],
+  [/\brendering\b/g, 'rendu'],
+  [/\b(?:office work|office|homework|school|studies|study)\b/g, 'bureautique'],
+  [/(?<!')\bai\b/g, 'ia'],
+  [/\b(?:used|second[- ]hand|refurbished)\b/g, 'occasion'],
+  [/\b(?:only new|new only)\b/g, 'neuf uniquement'],
+  [/\b(?:all three|all stores|everywhere)\b/g, 'les trois'],
+  [/\b(?:start over|start again|reset everything|(?:back|reset) to defaults?)\b/g, 'remets tout par defaut'],
+  [/\bred\b(?! dead)/g, 'rouge'],
+  [/\bblue\b/g, 'bleu'],
+  [/\bgreen\b/g, 'vert'],
+  [/\bpurple\b/g, 'violet'],
+  [/\byellow\b/g, 'jaune'],
+  [/\bgr[ae]y\b/g, 'gris'],
+  [/\bsilver\b(?! ?stone)/g, 'argente'],
+  [/\bgold(?:en)?\b/g, 'dore'],
+]
+
 const clean = (text: string) =>
-  FIXES.reduce(
+  [...ENGLISH, ...FIXES].reduce(
     (s, [from, to]) => s.replace(from, to),
     text
       .toLowerCase()
@@ -365,7 +469,9 @@ export function parseWishes(input: string, current?: Now): Wishes {
   const build = now.build
   const sees = (slot: Slot) => (isKind(slot) ? !!build : !!now.gear) && (now.seen?.(slot) ?? true)
   /** Ce qu'on ne peut pas faire sur un article masqué : le poser le révélerait (adresse, réponse). */
-  const hidden = (what: string, slot: Slot) => miss(`${what} (débloque ton ${isKind(slot) ? 'PC' : 'setup'} pour voir et changer cette pièce)`)
+  const hidden = (what: string, slot: Slot) => miss(t(isKind(slot) ? 'wish.hiddenPc' : 'wish.hiddenSetup', { what }))
+  const notSold = (what: string) => t('wish.notInCatalog', { what })
+  const nothingYet = (what: string) => t('wish.nothingYet', { what })
   /** Ce que coûtent en plus les pièces posées par la demande : le budget du PC suit. */
   let extra = 0
   /** Les pièces qui coûtent ce surcoût, pour le dire quand le budget ne suit pas. */
@@ -374,7 +480,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
   const refuses = (word: string) => has(`${NO}${ARTICLE}(?:${word})`)
   const say = (what: string) => void (understood.includes(what) || understood.push(what))
   const miss = (what: string) => void (missed.includes(what) || missed.push(what))
-  if (reset) say('tout remis par défaut')
+  if (reset) say(t('wish.reset'))
 
   // Propositions : une marque vise la pièce nommée dans la même proposition.
   const cuts = [0, ...[...text.matchAll(/[,;!?\n]|\.(?!\d|\s*skill)|\s(?:et|mais|avec|puis|plus)\s/g)].map((m) => m.index), text.length]
@@ -391,7 +497,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
   let free = text
   for (const m of [...models].reverse()) free = free.slice(0, m.at) + ' '.repeat(m.end - m.at) + free.slice(m.end)
   for (const m of models) {
-    if (m.unknown) miss(`${m.unknown} (pas au catalogue)`)
+    if (m.unknown) miss(notSold(m.unknown))
     else if (m.chip && !prefs.gpuChip) {
       prefs.gpuChip = m.chip.chip
       prefs.gpuBrand = m.chip.vendor
@@ -400,7 +506,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
       const cpu = findPart(m.cpu.id)!
       parts.push(cpu.id)
       if (cpu.kind === 'cpu') prefs.cpuBrand = cpu.vendor
-      say(m.cpu.asked ? `${cpu.name} (le plus proche du ${m.cpu.asked})` : cpu.name)
+      say(m.cpu.asked ? t('wish.closest', { name: cpu.name, asked: m.cpu.asked }) : cpu.name)
     }
   }
 
@@ -441,8 +547,8 @@ export function parseWishes(input: string, current?: Now): Wishes {
       else vendor('cpu', no ? 'amd' : 'intel')
     }
   }
-  if (prefs.cpuBrand && prefs.cpuBrand !== 'indifferent' && !parts.length) say(`processeur ${BRAND_NAME[prefs.cpuBrand]}`)
-  if (prefs.gpuBrand && prefs.gpuBrand !== 'indifferent' && !prefs.gpuChip) say(`carte ${BRAND_NAME[prefs.gpuBrand]}`)
+  if (prefs.cpuBrand && prefs.cpuBrand !== 'indifferent' && !parts.length) say(t('wish.cpuBrand', { brand: BRAND_NAME[prefs.cpuBrand] }))
+  if (prefs.gpuBrand && prefs.gpuBrand !== 'indifferent' && !prefs.gpuChip) say(t('wish.gpuBrand', { brand: BRAND_NAME[prefs.gpuBrand] }))
 
   // Marques des autres pièces et accessoires
   const slots = SLOT_WORDS.flatMap(([slot, w]) => [...text.matchAll(new RegExp(w, 'g'))].map((m) => ({ slot, at: m.index, end: m.index + m[0].length })))
@@ -459,7 +565,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
       // « pas de carte mère Asus » : le refus porte sur la pièce, donc sur la marque qui la suit.
       if (negated(m.index) || (near && near.end <= m.index && negated(near.at))) {
         if (!avoid.includes(brand)) avoid.push(brand)
-        say(`sans ${brand}`)
+        say(t('wish.without', { brand }))
         continue
       }
       if (!near) {
@@ -467,14 +573,14 @@ export function parseWishes(input: string, current?: Now): Wishes {
         say(brand)
       } else if (CARRIES.get(brand)!.has(near.slot)) {
         want(brands, near.slot, brand)
-        say(`${slotLabel(near.slot)} ${brand}`)
-      } else miss(`${slotLabel(near.slot)} ${brand} (pas au catalogue)`)
+        say(t('wish.slotBrand', { slot: slotLabel(near.slot), brand }))
+      } else miss(notSold(t('wish.slotBrand', { slot: slotLabel(near.slot), brand })))
     }
   }
-  for (const [brand, re] of ABSENT) if (has(String.raw`\b(?:${re})\b`)) miss(`${brand} (pas au catalogue)`)
+  for (const [brand, re] of ABSENT) if (has(String.raw`\b(?:${re})\b`)) miss(notSold(brand))
   if (has(String.raw`peu importe (?:la |les )?marques?|n'importe quelle marque|toutes (?:les )?marques|oublie (?:les |la )?marques?|marques? indifferentes?`)) {
     Object.assign(prefs, { brands: {}, avoidBrands: [], gpuChip: '', gpuBrand: 'indifferent', cpuBrand: 'indifferent' })
-    say('marques indifférentes')
+    say(t('wish.anyBrand'))
   } else {
     if (Object.keys(brands).length) prefs.brands = brands
     if (avoid.length) prefs.avoidBrands = avoid
@@ -485,41 +591,41 @@ export function parseWishes(input: string, current?: Now): Wishes {
   const black = String.raw`noir(?:e|s|es)?\b|\bblack\b(?! ops)|\bsombre\b`
   if (has(`\\b(?:${white})`) && !refuses(white)) {
     prefs.color = 'blanc'
-    say('blanc')
+    say(t('wish.white'))
   } else if (has(`\\b(?:${black})`) && !refuses(black)) {
     prefs.color = 'noir'
-    say('noir')
+    say(t('wish.black'))
   } else if (refuses(white)) {
     prefs.color = 'noir'
-    say('pas blanc, donc noir')
+    say(t('wish.notWhite'))
   } else if (refuses(black)) {
     prefs.color = 'blanc'
-    say('pas noir, donc blanc')
+    say(t('wish.notBlack'))
   } else if (has(String.raw`change\w* (?:de |la |le )?(?:couleur|coloris)|autre couleur|inverse\w* (?:la |les )?couleurs?|couleur inverse`)) {
     // On ne vend que du noir et du blanc : changer de couleur, c'est passer à l'autre.
     const was = now.prefs.color !== 'indifferent' ? now.prefs.color : sees('case') && build?.parts.case.look === 'blanc' ? 'blanc' : 'noir'
     prefs.color = was === 'blanc' ? 'noir' : 'blanc'
-    say(`couleur : ${prefs.color}`)
+    say(t('wish.colorIs', { color: t(prefs.color === 'blanc' ? 'wish.white' : 'wish.black') }))
   }
-  for (const m of text.matchAll(/\b(rose|pink|rouge|bleue?|verte?|violette?|jaune|orange|grise?|argentee?|doree?)s?\b/g)) miss(`${m[1]} (seulement noir ou blanc)`)
+  for (const m of text.matchAll(/\b(rose|pink|rouge|bleue?|verte?|violette?|jaune|orange|grise?|argentee?|doree?)s?\b/g)) miss(t('wish.onlyBW', { color: m[1]! }))
 
   // Jeux
   const games = GAME_WORDS.filter(([, w]) => has(w)).map(([id]) => GAMES.find((g) => g.id === id)!)
   for (const g of games) {
     if (g.pc) say(g.name)
-    else miss(`${g.name} (pas sorti sur PC)`)
+    else miss(t('wish.notOnPc', { game: g.name }))
   }
   const shown = games.find((g) => g.pc && g.anchors.length > 0)
 
   // Usage
-  const usage: [Prefs['usage'], string, string][] = [
-    ['esport', String.raw`e-?sport|competiti\w*|\bcompet\w*|\bcs2\b|\branked\b|tryhard`, 'esport'],
-    ['stream', 'stream|twitch|diffus', 'stream'],
-    ['creation', String.raw`montage|premiere pro|adobe premiere|sur premiere|davinci|after effects|blender|photoshop|rendu|creation|\b3d\b|graphis`, 'création'],
-    ['ia', String.raw`\bia\b|intelligence artificielle|\bllm\b|stable diffusion|machine learning`, 'IA'],
-    ['bureau', String.raw`bureautique|\bword\b|\bexcel\b|internet|etudes|mails?\b|travail`, 'bureautique'],
+  const usage: [Prefs['usage'], string, Key][] = [
+    ['esport', String.raw`e-?sport|competiti\w*|\bcompet\w*|\bcs2\b|\branked\b|tryhard`, 'wish.usage.esport'],
+    ['stream', 'stream|twitch|diffus', 'wish.usage.stream'],
+    ['creation', String.raw`montage|premiere pro|adobe premiere|sur premiere|davinci|after effects|blender|photoshop|rendu|creation|\b3d\b|graphis`, 'wish.usage.creation'],
+    ['ia', String.raw`\bia\b|intelligence artificielle|\bllm\b|stable diffusion|machine learning`, 'wish.usage.ia'],
+    ['bureau', String.raw`bureautique|\bword\b|\bexcel\b|internet|etudes|mails?\b|travail`, 'wish.usage.bureau'],
     // « Plus de fps » demande de la puissance, pas un changement d'usage.
-    ['jeux', String.raw`\bjou|\bjeu|gam(?:er|ing)|(?<!plus de )\bfps\b`, 'jeux'],
+    ['jeux', String.raw`\bjou|\bjeu|gam(?:er|ing)|(?<!plus de )\bfps\b`, 'wish.usage.jeux'],
   ]
   const foundUsage = usage.find(([, pattern]) => has(pattern))
   // « Plus de fps » sur une config esport : on reste en esport.
@@ -544,11 +650,11 @@ export function parseWishes(input: string, current?: Now): Wishes {
     // Des centaines d'images par seconde : c'est le terrain du processeur, en 1080p.
     if (!prefs.usage || prefs.usage === 'jeux') prefs.usage = 'esport'
     prefs.resolution ??= '1080p'
-    say(`${target} images/s`)
+    say(t('unit.fps', { n: target }))
   }
-  if (target && /hz/.test(fps![0])) miss(`écran ${target} Hz (pas de tri par fréquence)`)
-  else if (target >= 30 && target < 200) miss(`${target} images/s (regarde le tableau des jeux sous la config)`)
-  if (prefs.usage) say(usage.find(([u]) => u === prefs.usage)![2])
+  if (target && /hz/.test(fps![0])) miss(t('wish.hzNoSort', { n: target }))
+  else if (target >= 30 && target < 200) miss(t('wish.fpsSee', { n: target }))
+  if (prefs.usage) say(t(usage.find(([u]) => u === prefs.usage)![2]))
   if (prefs.resolution) say(prefs.resolution)
 
   // Écran
@@ -558,8 +664,8 @@ export function parseWishes(input: string, current?: Now): Wishes {
     const n = Number(inches[1])
     if (GEAR.some((g) => g.category === 'ecran' && g.shape.inches === n)) {
       screen.inches = n
-      say(`écran ${n} pouces`)
-    } else miss(`écran ${n} pouces (pas au catalogue)`)
+      say(t('wish.inches', { n }))
+    } else miss(notSold(t('wish.inches', { n })))
   }
   const bigger = has(String.raw`(?:plus grand|plus gros|grand|agrandi\w*)\s*${ARTICLE}(?:ecran|moniteur)|(?:ecran|moniteur)\s*plus (?:grand|gros)`)
   const smaller = has(String.raw`plus petit\s*${ARTICLE}(?:ecran|moniteur)|(?:ecran|moniteur)\s*plus petit`)
@@ -570,25 +676,25 @@ export function parseWishes(input: string, current?: Now): Wishes {
     const n = bigger ? sizes.find((s) => s > at) : sizes.filter((s) => s < at).at(-1)
     if (n) {
       screen.inches = n
-      say(`écran ${n} pouces`)
-    } else miss(bigger ? `écran plus grand (${at} pouces, c'est déjà le plus grand du catalogue)` : `écran plus petit (${at} pouces, c'est déjà le plus petit du catalogue)`)
+      say(t('wish.inches', { n }))
+    } else miss(t(bigger ? 'wish.biggest' : 'wish.smallest', { n: at }))
   }
   if (has(String.raw`\b(?:qd-?)?oled\b`)) {
     screen.oled = true
-    say('écran OLED')
+    say(t('wish.oled'))
   }
   if (has(String.raw`ultra ?wide|ultra ?large|tres large|21[:/]9`)) {
     screen.ultrawide = true
-    say('écran très large')
+    say(t('wish.ultrawide'))
   }
   if (has(String.raw`incurve|curved|\bcourbe`)) {
     screen.curved = true
-    say('écran incurvé')
+    say(t('wish.curved'))
   }
   if (Object.keys(screen).length) prefs.screen = screen
   if (has(String.raw`sans fil|wireless`)) {
     prefs.wireless = true
-    say('sans fil')
+    say(t('wish.wireless'))
   }
 
   // Mémoire et stockage : une taille (« 32 Go ») ou un pas (« plus de mémoire ») depuis ce qui est déjà là.
@@ -606,15 +712,15 @@ export function parseWishes(input: string, current?: Now): Wishes {
     if (more(w)) {
       const next = steps.find((n) => n > has)
       if (next) return next
-      miss(`plus de ${name} (${unit(has)}, c'est déjà le plus grand choix du catalogue)`)
+      miss(t('wish.maxed', { what: t('wish.moreOf', { name }), size: unit(has) }))
     } else if (less(w)) {
       const prev = steps.filter((n) => n < has).at(-1)
       if (prev) return prev
-      miss(`moins de ${name} (${unit(has)}, c'est déjà le plus petit choix du catalogue)`)
+      miss(t('wish.mined', { what: t('wish.lessOf', { name }), size: unit(has) }))
     }
     return undefined
   }
-  const giga = (n: number) => (n >= 1000 ? `${n / 1000} To` : `${n} Go`)
+  const giga = (n: number) => (n >= 1000 ? t('unit.tb', { n: n / 1000 }) : t('unit.gb', { n }))
   /** Prix payé aujourd'hui pour une pièce de la config. */
   const paid = (kind: Kind) => build?.lines.find((l) => l.part.kind === kind)?.price ?? 0
   /** Une demande relative ne fait pas payer le reste : la bonne pièce est posée, et le budget suit si elle coûte plus. */
@@ -629,7 +735,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
     const more = priceOf(fit)! - paid(kind)
     if (more > 0) {
       extra += more
-      costly.push(kind === 'ram' ? 'la mémoire' : 'le stockage')
+      costly.push(t(kind === 'ram' ? 'wish.costly.ram' : 'wish.costly.ssd'))
     }
   }
 
@@ -648,12 +754,12 @@ export function parseWishes(input: string, current?: Now): Wishes {
     Math.max(now.prefs.minRam, sees('ram') ? build!.parts.ram.gb : 0),
     ramAbove ? RAM_STEPS.find((n) => n > Number(ramAbove[1])) : ramSaid ? Number(ramSaid[1]) : undefined,
     RAM_W,
-    'mémoire',
+    t('wish.memory'),
     giga,
   )
   if (ram) {
     prefs.minRam = ram as Prefs['minRam']
-    say(`mémoire : ${ram} Go`)
+    say(t('wish.ramIs', { n: ram }))
     // La mémoire voulue n'est qu'un plancher : sans barrettes posées, « moins » ne changerait rien.
     resize('ram', ram)
   }
@@ -661,52 +767,52 @@ export function parseWishes(input: string, current?: Now): Wishes {
   const DISK_W = String.raw`stockage|\bssd\b|disques?|\bnvme\b`
   const diskSaid = text.match(/\b(\d)\s*(?:to|tb|tera)\b|\b(500|1000|2000)\s*(?:go|gb)\b/)
   const diskAsked = diskSaid ? (diskSaid[1] ? Number(diskSaid[1]) * 1000 : Number(diskSaid[2])) : undefined
-  if (diskAsked && !DISK_STEPS.includes(diskAsked)) miss(`stockage ${giga(diskAsked)} (le catalogue va de 500 Go à 2 To)`)
+  if (diskAsked && !DISK_STEPS.includes(diskAsked)) miss(t('wish.diskRange', { size: giga(diskAsked) }))
   const disk = sized(
     DISK_STEPS,
     Math.max(now.prefs.minStorage, sees('ssd') ? build!.parts.ssd.gb : 0),
     diskAsked && DISK_STEPS.includes(diskAsked) ? diskAsked : undefined,
     DISK_W,
-    'stockage',
+    t('wish.storage'),
     giga,
   )
   if (disk) {
     prefs.minStorage = disk as Prefs['minStorage']
-    say(`stockage : ${giga(disk)}`)
+    say(t('wish.diskIs', { size: giga(disk) }))
     resize('ssd', disk)
   }
 
   // Options
   if (has(String.raw`silenc|discret|pas de bruit|sans bruit|calme|peu bruyant|pas (?:trop )?bruyant|moins bruyant|moins de bruit|fait moins de bruit`)) {
     prefs.quiet = true
-    say('silencieux')
+    say(t('wish.quiet'))
   }
   if (has(String.raw`plus grand boitier|boitier plus grand|pas (?:besoin d'un pc )?compact|moins compact|grande tour|grand boitier`)) {
     prefs.compact = false
-    say('pas compact')
+    say(t('wish.notCompact'))
   } else if (
     has(String.raw`compact|\bpetit(?:e)? (?:pc|boitier|tour|format)|\bmini[- ]?(?:pc|itx|tour)\b|micro ?atx|\bitx\b|format reduit|peu encombrant|moins encombrant|moins de place|plus petit|plus petite`) &&
     !smaller
   ) {
     prefs.compact = true
-    say('compact')
+    say(t('wish.compact'))
   }
   // Watercooling, AIO, refroidissement liquide : un réglage à part, sinon le moteur ne peut pas l'appliquer.
   const LIQUID = String.raw`water ?cool\w*|\baio\b|all[- ]in[- ]one|refroidi\w* (?:a l'|par )?(?:eau|liquide)|\bliquide\b|\bwc\b`
   if (has(LIQUID)) {
     prefs.cooling = refuses(LIQUID) ? 'air' : 'liquide'
-    say(prefs.cooling === 'liquide' ? 'refroidissement liquide' : 'refroidissement à air')
+    say(prefs.cooling === 'liquide' ? t('wish.liquid') : t('wish.air'))
   } else if (has(String.raw`ventirad|refroidi\w* (?:a|par) (?:l')?air|air ?cool\w*`) && !refuses('ventirad')) {
     prefs.cooling = 'air'
-    say('refroidissement à air')
+    say(t('wish.air'))
   }
   if (has('wifi|bluetooth')) {
     prefs.wifi = !refuses('wifi')
-    say(prefs.wifi ? 'wifi' : 'sans wifi')
+    say(prefs.wifi ? t('wish.wifi') : t('wish.noWifi'))
   }
   if (has(String.raw`\b(?:a?rgb|leds?)\b|lumi(?:ere|neux|neuse)s?|neon|\bsobre\b`)) {
     prefs.rgb = refuses(String.raw`(?:a?rgb|leds?|lumi\w+)`) || has(String.raw`\bsobre\b|moins lumineu`) ? 'non' : 'oui'
-    say(prefs.rgb === 'oui' ? 'lumières' : 'sans lumières')
+    say(prefs.rgb === 'oui' ? t('wish.rgb') : t('wish.noRgb'))
   }
 
   // Magasins
@@ -721,7 +827,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
   else if (has("(?:que|tout|uniquement|seulement) (?:de l'|d')?occasion")) stores = ['leboncoin']
   if (stores?.length) {
     prefs.stores = stores
-    say(stores.length === 3 ? 'les trois magasins' : stores.map((s) => STORE_INFO[s].label).join(' et '))
+    say(stores.length === 3 ? t('wish.allStores') : stores.map((s) => STORE_INFO[s].label).join(t('common.and')))
   }
 
   // Garder une pièce : « garde la carte graphique et le processeur », « on garde l'écran ».
@@ -730,11 +836,11 @@ export function parseWishes(input: string, current?: Now): Wishes {
     for (const [slot, w] of SLOT_WORDS) {
       if (!new RegExp(w).test(clause)) continue
       const id = isKind(slot) ? build?.parts[slot].id : now.gear?.lines.find((l) => l.category === slot)?.item.id
-      if (!id) miss(`garder ${slotLabel(slot)} (rien de choisi pour l'instant)`)
-      else if (!sees(slot)) hidden(`garder ${slotLabel(slot)}`, slot)
+      if (!id) miss(nothingYet(t('wish.keep', { slot: slotLabel(slot) })))
+      else if (!sees(slot)) hidden(t('wish.keep', { slot: slotLabel(slot) }), slot)
       else {
         ;(isKind(slot) ? parts : gear).push(id)
-        say(`on garde : ${slotLabel(slot)}`)
+        say(t('wish.kept', { slot: slotLabel(slot) }))
       }
     }
   }
@@ -746,39 +852,39 @@ export function parseWishes(input: string, current?: Now): Wishes {
   if (other >= 0) {
     const slot = SLOT_WORDS.find(([, w]) => new RegExp(w).test(clauseText(other)))?.[0]
     const line = slot && !isKind(slot) ? now.gear?.lines.find((l) => l.category === slot) : undefined
-    if (!slot) miss('autre marque (dis pour quelle pièce, par exemple « autre marque de boîtier »)')
-    else if (isKind(slot) ? !build : !line) miss(`autre marque de ${slotLabel(slot)} (rien de choisi pour l'instant)`)
-    else if (!sees(slot)) hidden(`autre marque de ${slotLabel(slot)}`, slot)
+    if (!slot) miss(t('wish.otherBrandWhich'))
+    else if (isKind(slot) ? !build : !line) miss(nothingYet(t('wish.otherBrandOf', { slot: slotLabel(slot) })))
+    else if (!sees(slot)) hidden(t('wish.otherBrandOf', { slot: slotLabel(slot) }), slot)
     else if (slot === 'gpu') {
       // Pour une carte graphique, « la marque » qu'on change, c'est Nvidia ou AMD.
       const v = build!.parts.gpu.vendor === 'nvidia' ? 'amd' : 'nvidia'
       prefs.gpuBrand = v
       if (now.prefs.gpuChip) prefs.gpuChip = ''
-      say(`carte ${BRAND_NAME[v]}`)
+      say(t('wish.gpuBrand', { brand: BRAND_NAME[v] }))
     } else if (slot === 'cpu') {
       const v = build!.parts.cpu.vendor === 'amd' ? 'intel' : 'amd'
       prefs.cpuBrand = v
-      say(`processeur ${BRAND_NAME[v]}`)
+      say(t('wish.cpuBrand', { brand: BRAND_NAME[v] }))
     } else if (isKind(slot)) {
       const at = build!.parts[slot]
       const alt = closest(
         partsOf(slot).filter((p) => p.brand !== at.brand && !NOT_BRANDS.has(p.brand) && (p.kind !== 'ram' || p.type === build!.parts.board.ram)),
         priceOf(at) ?? 0,
       )
-      if (!alt) miss(`autre marque de ${slotLabel(slot)} (aucune autre dans les magasins cochés)`)
+      if (!alt) miss(t('wish.otherBrandNone', { slot: slotLabel(slot) }))
       else {
         parts.push(alt.id)
-        say(`${slotLabel(slot)} : ${alt.brand} au lieu de ${at.brand}`)
+        say(t('wish.brandSwap', { slot: slotLabel(slot), brand: alt.brand, was: at.brand }))
       }
     } else {
       const alt = closest(
         gearOf(slot).filter((g) => g.brand !== line!.item.brand),
         priceOf(line!.item) ?? 0,
       )
-      if (!alt) miss(`autre marque de ${slotLabel(slot)} (aucune autre dans les magasins cochés)`)
+      if (!alt) miss(t('wish.otherBrandNone', { slot: slotLabel(slot) }))
       else {
         gear.push(alt.id)
-        say(`${slotLabel(slot)} : ${alt.brand} au lieu de ${line!.item.brand}`)
+        say(t('wish.brandSwap', { slot: slotLabel(slot), brand: alt.brand, was: line!.item.brand }))
       }
     }
   }
@@ -787,9 +893,9 @@ export function parseWishes(input: string, current?: Now): Wishes {
   const usageNow = prefs.usage ?? now.prefs.usage
   const better = (w: string) => has(String.raw`(?:${UP})\s*${ARTICLES}(?:${w})|(?:${w})\s*(?:${UP})`)
   const upgrade = (kind: 'gpu' | 'cpu', quiet = false): boolean => {
-    const label = kind === 'gpu' ? 'carte graphique plus puissante' : 'processeur plus puissant'
+    const label = t(kind === 'gpu' ? 'wish.gpuUp' : 'wish.cpuUp')
     if (!build) {
-      miss(`${label} (rien de choisi pour l'instant)`)
+      miss(nothingYet(label))
       return false
     }
     if (!sees(kind)) {
@@ -816,18 +922,18 @@ export function parseWishes(input: string, current?: Now): Wishes {
       list.some((q) => priceOf(q)! <= priceOf(p)! && score(q) >= score(p) && (priceOf(q)! < priceOf(p)! || score(q) > score(p)))
     const next = list.filter((p) => !beaten(p)).sort((a, b) => score(a) - score(b) || priceOf(a)! - priceOf(b)!)[0]
     if (!next) {
-      if (!quiet) miss(`${label} (c'est déjà le plus haut du catalogue${brand !== 'indifferent' ? ` chez ${BRAND_NAME[brand]}` : ''})`)
+      if (!quiet) miss(brand !== 'indifferent' ? t('wish.topBrand', { what: label, brand: BRAND_NAME[brand] }) : t('wish.top', { what: label }))
       return false
     }
     // La carte passe par la puce voulue : le composeur bâtit le reste autour, sans compter deux fois le surcoût.
     if (next.kind === 'gpu') prefs.gpuChip = next.chip
     else parts.push(next.id)
-    say(`${kind === 'gpu' ? 'carte graphique' : 'processeur'} : ${next.kind === 'gpu' ? next.chip : next.name}`)
+    say(t('wish.partIs', { part: t(kind === 'gpu' ? 'wish.gpuWord' : 'wish.cpuWord'), name: next.kind === 'gpu' ? next.chip : next.name }))
     // Pour le processeur, le surcoût compte la carte mère ou la mémoire à changer avec lui.
     const more = next.kind === 'cpu' ? swap(build, now.prefs, next.id).total - build.total : priceOf(next)! - paid(kind)
     if (more > 0) {
       extra += more
-      costly.push(kind === 'gpu' ? 'la carte graphique' : 'le processeur')
+      costly.push(t(kind === 'gpu' ? 'wish.costly.gpu' : 'wish.costly.cpu'))
     }
     return true
   }
@@ -854,11 +960,11 @@ export function parseWishes(input: string, current?: Now): Wishes {
       // « Pas de clavier Razer » refuse la marque, pas le clavier.
       if (setup.includes(c) && !BRANDS.some((b) => new RegExp(b.re.source).test(clauseText(m.index)))) {
         drop.push(c)
-        say(`retiré : ${slotLabel(c)}`)
+        say(t('wish.removed', { slot: slotLabel(c) }))
       }
     } else if (!setup.includes(c)) {
       add.push(c)
-      say(`ajouté : ${slotLabel(c)}`)
+      say(t('wish.added', { slot: slotLabel(c) }))
     } else present.push(slotLabel(c))
   }
   const facts = (g: Gear) => clean(g.facts.join(' '))
@@ -870,24 +976,24 @@ export function parseWishes(input: string, current?: Now): Wishes {
     const sold = gearOf(c).filter((g) => ok(g) && priceOf(g) !== undefined)
     const taste = (g: Gear) => g.rank + (g.look === color ? 9 : 0)
     const best = sold.filter((g) => priceOf(g)! <= share).sort((a, b) => taste(b) - taste(a))[0] ?? sold.sort((a, b) => priceOf(a)! - priceOf(b)!)[0]
-    if (!best) return miss(`${label} (aucun dans les magasins cochés)`)
+    if (!best) return miss(t('wish.noneInStores', { what: label }))
     gear.push(best.id)
     say(label)
   }
-  if (has(String.raw`\bmeca(?:nique)?s?\b`)) pickGear('clavier', (g) => /\bmecanique/.test(facts(g)), 'clavier mécanique')
+  if (has(String.raw`\bmeca(?:nique)?s?\b`)) pickGear('clavier', (g) => /\bmecanique/.test(facts(g)), t('wish.mechKeyboard'))
   if (has(String.raw`(?:chaise|fauteuil)[^,.;]*\bergo|\bergo\w*[^,.;]*(?:chaise|fauteuil)|(?:chaise|fauteuil) de bureau|bon pour le dos|mal au dos`))
-    pickGear('chaise', (g) => !/baquet/.test(facts(g)), 'chaise ergonomique')
-  if (has(String.raw`souris[^,.;]*\bergo|\bergo\w*[^,.;]*souris|souris verticale`)) pickGear('souris', (g) => /ergonomique|verticale/.test(facts(g)), 'souris ergonomique')
+    pickGear('chaise', (g) => !/baquet/.test(facts(g)), t('wish.ergoChair'))
+  if (has(String.raw`souris[^,.;]*\bergo|\bergo\w*[^,.;]*souris|souris verticale`)) pickGear('souris', (g) => /ergonomique|verticale/.test(facts(g)), t('wish.ergoMouse'))
 
   // Alimentation : « 850 W » fixe un plancher.
   const watts = text.match(/\b(\d{3,4})\s*(?:w|watts?)\b/)
   if (watts) {
     const n = Number(watts[1])
     const psu = cheapest('psu', (p) => p.watts >= n)
-    if (!psu) miss(`alimentation ${n} W (le catalogue va jusqu'à ${Math.max(...partsOf('psu').map((p) => p.watts))} W)`)
-    else if (build && !sees('psu')) hidden(`alimentation ${n} W`, 'psu')
+    if (!psu) miss(t('wish.psuMax', { n, max: Math.max(...partsOf('psu').map((p) => p.watts)) }))
+    else if (build && !sees('psu')) hidden(t('wish.psu', { n }), 'psu')
     else {
-      say(`alimentation : ${n} W au moins`)
+      say(t('wish.psuIs', { n }))
       if (build && build.parts.psu.watts < n) parts.push(psu.id)
     }
   }
@@ -896,7 +1002,9 @@ export function parseWishes(input: string, current?: Now): Wishes {
   const who = text.match(
     /\bpour (mon|ma|mes) (petit[- ]fils|petite[- ]fille|fils|fille|frere|soeur|sœur|neveu|niece|cousin|cousine|copine|copain|enfants?|gamin|gamine|ado|pere|mere|femme|mari|potes?)\b/,
   )
-  if (who) say(`pour ${{ mon: 'ton', ma: 'ta', mes: 'tes' }[who[1] as 'mon']} ${who[2]!.replace('soeur', 'sœur')}`)
+  if (who) say(t('wish.forWho', { who: `${{ mon: 'ton', ma: 'ta', mes: 'tes' }[who[1] as 'mon']} ${who[2]!.replace('soeur', 'sœur')}` }))
+  const whoEn = input.toLowerCase().match(/\bfor my (son|daughter|brother|sister|nephew|niece|cousin|girlfriend|boyfriend|kids?|child(?:ren)?|dad|mom|mum|father|mother|wife|husband|friends?)\b/)
+  if (!who && whoEn) say(t('wish.forWho', { who: t('wish.your', { who: whoEn[1]! }) }))
 
   // Budgets, en dernier : les numéros de modèles sont retirés, et l'usage est connu pour partager un total.
   free = free.replace(RANGE, (_whole, a?: string, b?: string) => ` ${a ?? b}`)
@@ -940,20 +1048,20 @@ export function parseWishes(input: string, current?: Now): Wishes {
         GEAR_WORDS.find(([c, word]) => c !== 'bureau' && new RegExp(`^\\s*(?:max\\w*\\s*)?(?:pour|sur)\\s+(?:le |la |les |l'|mon |ma |mes |un |une )?(?:${word})`).test(after)))
     if (item && value >= 5) {
       caps[item[0]] = value
-      say(`${GEAR_LESSONS[item[0]].title.toLowerCase()} ${value} € au plus`)
+      say(t('wish.capIs', { item: GEAR_LESSONS[item[0]].title.toLowerCase(), n: value }))
     } else if (/\b(?:setup|peripheriques?|accessoires?)\b/.test(before) || /^\s*(?:max\w*\s*)?(?:pour|sur)\s+(?:le |la |les |mon |mes )?(?:setup|peripherique|bureau|ecran|accessoire|reste)/.test(after)) {
       prefs.gearBudget = value
-      say(`budget setup : ${value} €`)
+      say(t('wish.setupBudget', { n: value }))
     } else if (value >= (bare ? 300 : 100) && prefs.budget === undefined) {
       prefs.budget = value
-      say(`budget PC : ${value} €`)
+      say(t('wish.pcBudget', { n: value }))
     }
   }
   // « 1200 € tout compris » : on partage entre le PC et le reste, comme l'écran Besoin.
   if (prefs.budget !== undefined && prefs.gearBudget === undefined && TOTAL.test(text)) {
     const total = prefs.budget
     Object.assign(prefs, splitTotal(total, prefs.usage ?? 'jeux', prefs.resolution ?? '1440p'))
-    understood[understood.indexOf(`budget PC : ${total} €`)] = `${total} € en tout : PC ${prefs.budget} €, setup ${prefs.gearBudget} €`
+    understood[understood.indexOf(t('wish.pcBudget', { n: total }))] = t('wish.totalSplit', { total, pc: prefs.budget!, setup: prefs.gearBudget! })
   }
   // Sans montant : « moins cher » baisse d'environ 10 %, « monte le budget » monte d'autant. Le setup si on ne parle que de lui.
   const onSetup = (has(String.raw`\b(?:setup|peripheriques?|accessoires?)\b`) || GEAR_WORDS.some(([, w]) => has(String.raw`\b(?:${w})s?\b`))) && !has(PC_TALK)
@@ -962,7 +1070,7 @@ export function parseWishes(input: string, current?: Now): Wishes {
     const delta = shift + step(now.prefs.gearBudget)
     if (delta) {
       prefs.gearBudget = Math.min(20000, Math.max(0, now.prefs.gearBudget + delta))
-      say(`budget setup : ${prefs.gearBudget} €`)
+      say(t('wish.setupBudget', { n: prefs.gearBudget }))
     }
   }
   if (prefs.budget === undefined) {
@@ -973,16 +1081,16 @@ export function parseWishes(input: string, current?: Now): Wishes {
     // shortcut: le surcoût ne compte que la pièce posée, pas une alimentation qu'il faudrait grossir ; à affiner si ça déborde souvent.
     const needed = extra > 0 && build && !held ? Math.ceil((build.total + extra) / 50) * 50 : 0
     const value = Math.min(20000, Math.max(300, asked, needed))
-    if (asked < 300 && value === now.prefs.budget) miss("budget PC plus bas (300 €, c'est le minimum)")
-    const paidBy = held && extra > 0 ? ` (${costly.join(' et ')} en plus ${costly.length > 1 ? 'font' : 'fait'} baisser d'autres pièces)` : ''
+    if (asked < 300 && value === now.prefs.budget) miss(t('wish.minBudget'))
+    const paidBy = held && extra > 0 ? t('wish.paidBy', { n: costly.length, what: costly.join(t('common.and')) }) : ''
     if (value !== now.prefs.budget) {
       prefs.budget = value
-      say(`budget PC : ${value} €${paidBy}`)
-    } else if (held && has(SAME_PRICE)) say(`budget PC gardé à ${value} €${paidBy}`)
+      say(`${t('wish.pcBudget', { n: value })}${paidBy}`)
+    } else if (held && has(SAME_PRICE)) say(`${t('wish.pcBudgetKept', { n: value })}${paidBy}`)
   }
 
   // « Casque » tout seul alors qu'il y est déjà : on le dit plutôt que « rien compris ».
-  if (!understood.length && present.length) say(`déjà dans ton setup : ${present.join(', ')}`)
+  if (!understood.length && present.length) say(t('wish.alreadyIn', { list: present.join(', ') }))
 
   return { prefs, caps, understood, missed, parts, game: shown?.id, gear, add, drop, reset }
 }

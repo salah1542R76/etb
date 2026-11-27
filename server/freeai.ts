@@ -44,10 +44,13 @@ export function readAnswer(text: string): ChatAnswer {
   return { reply: data.reply.trim().slice(0, 800), command: typeof data.command === 'string' ? data.command.trim().slice(0, 600) : '' }
 }
 
-export async function chat(ai: AiBinding, question: ChatQuestion): Promise<ChatAnswer> {
+/** Interface en anglais : la réponse en anglais, la commande toujours en français (le lecteur du site est français d'abord). */
+const ENGLISH = `\nLa personne utilise le site en anglais : écris reply en anglais (ton direct et amical, mêmes règles). Écris toujours command en français, avec les mots des exemples.`
+
+export async function chat(ai: AiBinding, question: ChatQuestion, lang: 'fr' | 'en' = 'fr'): Promise<ChatAnswer> {
   const raw = await ai.run(FREE_MODEL, {
     messages: [
-      { role: 'system', content: SYSTEM },
+      { role: 'system', content: lang === 'en' ? SYSTEM + ENGLISH : SYSTEM },
       ...question.history.slice(-6).map((h) => ({ role: h.role, content: h.text })),
       { role: 'user', content: question.message },
     ],

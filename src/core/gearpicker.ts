@@ -1,3 +1,5 @@
+import { bilingual, t } from '../i18n'
+import { PANEL_EN } from '../i18n/content-en'
 import { bestOffer, type StoreChoice } from './composer'
 import { colorOf, litStyle, plainStyle } from './finish'
 import { findGear, gearOf } from './gear'
@@ -98,16 +100,16 @@ export const ratioOf = (g: Gear): Ratio => (!g.shape.ultrawide ? '16:9' : (g.sha
 export const hzStep = (hz: number): number => [...HZ_STEPS].reverse().find((s) => hz >= s) ?? 0
 
 const SCREEN_TESTS: { key: keyof ScreenWish; label: (s: ScreenWish) => string; ok: (g: Gear, price: number, s: ScreenWish) => boolean }[] = [
-  { key: 'priceMax', label: (s) => `moins de ${s.priceMax} €`, ok: (_, price, s) => price <= s.priceMax! },
-  { key: 'priceMin', label: (s) => `plus de ${s.priceMin} €`, ok: (_, price, s) => price >= s.priceMin! },
-  { key: 'hz', label: (s) => (s.hz === 360 ? '360 Hz et plus' : `${s.hz} Hz`), ok: (g, _, s) => g.shape.hz !== undefined && hzStep(g.shape.hz) === s.hz },
+  { key: 'priceMax', label: (s) => t('screen.under', { n: s.priceMax! }), ok: (_, price, s) => price <= s.priceMax! },
+  { key: 'priceMin', label: (s) => t('screen.over', { n: s.priceMin! }), ok: (_, price, s) => price >= s.priceMin! },
+  { key: 'hz', label: (s) => (s.hz === 360 ? t('screen.hzPlus') : `${s.hz} Hz`), ok: (g, _, s) => g.shape.hz !== undefined && hzStep(g.shape.hz) === s.hz },
   { key: 'panel', label: (s) => PANEL_LABEL[s.panel!], ok: (g, _, s) => g.shape.panel === s.panel },
   { key: 'ratio', label: (s) => s.ratio!, ok: (g, _, s) => ratioOf(g) === s.ratio },
-  { key: 'inches', label: (s) => `${s.inches} pouces`, ok: (g, _, s) => g.shape.inches === s.inches },
-  { key: 'ms', label: (s) => `${s.ms} ms ou moins`, ok: (g, _, s) => g.shape.ms !== undefined && g.shape.ms <= s.ms! },
+  { key: 'inches', label: (s) => t('unit.inches', { n: s.inches! }), ok: (g, _, s) => g.shape.inches === s.inches },
+  { key: 'ms', label: (s) => t('screen.msMax', { ms: String(s.ms) }), ok: (g, _, s) => g.shape.ms !== undefined && g.shape.ms <= s.ms! },
 ]
 
-export const PANEL_LABEL = { ips: 'IPS', va: 'VA', tn: 'TN', oled: 'OLED ou QD-OLED', miniled: 'Mini-LED' } as const
+export const PANEL_LABEL: Record<keyof typeof PANEL_EN, string> = bilingual({ ips: 'IPS', va: 'VA', tn: 'TN', oled: 'OLED ou QD-OLED', miniled: 'Mini-LED' }, PANEL_EN)
 
 function screenFilter<T extends { item: Gear; offer: { price: number } }>(list: T[], screen: ScreenWish = {}): T[] {
   let out = list

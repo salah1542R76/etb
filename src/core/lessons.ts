@@ -1,3 +1,5 @@
+import { bilingual, t } from '../i18n'
+import { GEAR_LESSONS_EN, LESSONS_EN } from '../i18n/content-en'
 import type { BuildParts, Category, Kind } from './model'
 
 export interface Lesson {
@@ -10,7 +12,7 @@ export interface Lesson {
   look: string
 }
 
-export const LESSONS: Record<Kind, Lesson> = {
+const LESSONS_FR: Record<Kind, Lesson> = {
   cpu: {
     title: 'Processeur',
     role: 'Il fait tous les calculs : Windows, les jeux, les logiciels.',
@@ -61,7 +63,7 @@ export const LESSONS: Record<Kind, Lesson> = {
   },
 }
 
-export const GEAR_LESSONS: Record<Category, Lesson> = {
+const GEAR_LESSONS_FR: Record<Category, Lesson> = {
   ecran: {
     title: 'Écran',
     role: 'Il affiche l’image. C’est ce que tu regardes toute la journée.',
@@ -136,30 +138,36 @@ export const GEAR_LESSONS: Record<Category, Lesson> = {
   },
 }
 
+/** Leçons dans la langue de l'interface. */
+export const LESSONS: Record<Kind, Lesson> = bilingual(LESSONS_FR, LESSONS_EN)
+export const GEAR_LESSONS: Record<Category, Lesson> = bilingual(GEAR_LESSONS_FR, GEAR_LESSONS_EN)
+
+const size = (gb: number) => (gb === 500 ? t('unit.gb', { n: 500 }) : t('unit.tb', { n: gb / 1000 }))
+
 /** Trois ou quatre faits concrets sur la pièce choisie. */
 export function partFacts(parts: BuildParts, kind: Kind): string[] {
   switch (kind) {
     case 'cpu':
-      return [`${parts.cpu.cores} cœurs`, `${parts.cpu.watts} W`]
+      return [t('fact.cores', { n: parts.cpu.cores }), `${parts.cpu.watts} W`]
     case 'cooler': {
       const c = parts.cooler
-      if (c.type === 'fourni') return ['Fourni avec le processeur']
-      return [c.type === 'aio' ? `Liquide, radiateur ${c.rad} mm` : c.dual ? 'À air, double' : 'À air', c.quiet >= 2 ? 'Discret' : 'Bruit moyen']
+      if (c.type === 'fourni') return [t('fact.boxed')]
+      return [c.type === 'aio' ? t('fact.aio', { rad: c.rad }) : c.dual ? t('fact.airDual') : t('fact.air'), c.quiet >= 2 ? t('fact.quiet') : t('fact.noise')]
     }
     case 'board':
-      return [parts.board.size === 'ATX' ? 'Grand format' : 'Compacte', parts.board.wifi ? 'Wifi' : 'Sans wifi']
+      return [parts.board.size === 'ATX' ? t('fact.full') : t('fact.compactBoard'), parts.board.wifi ? t('fact.wifi') : t('fact.noWifi')]
     case 'ram':
-      return [`${parts.ram.gb} Go`, `${parts.ram.sticks} barrettes`]
+      return [t('unit.gb', { n: parts.ram.gb }), t('fact.sticks', { n: parts.ram.sticks })]
     case 'gpu':
       return parts.gpu.vendor === 'integre'
-        ? ['Dans le processeur', 'Bureautique et vidéo']
-        : [`${parts.gpu.vram} Go de mémoire`, `${parts.gpu.watts} W`, `${Math.round(parts.gpu.length / 10)} cm de long`]
+        ? [t('fact.igpu'), t('fact.office')]
+        : [t('fact.vram', { n: parts.gpu.vram }), `${parts.gpu.watts} W`, t('fact.length', { n: Math.round(parts.gpu.length / 10) })]
     case 'ssd':
-      return [parts.ssd.gb === 500 ? '500 Go' : `${parts.ssd.gb / 1000} To`, parts.ssd.gen >= 5 ? 'Très rapide' : parts.ssd.gen === 4 ? 'Rapide' : 'Vitesse correcte']
+      return [size(parts.ssd.gb), parts.ssd.gen >= 5 ? t('fact.veryFast') : parts.ssd.gen === 4 ? t('fact.fast') : t('fact.decent')]
     case 'psu':
-      return [`${parts.psu.watts} W`, parts.psu.modular ? 'Câbles détachables' : 'Câbles fixes']
+      return [`${parts.psu.watts} W`, parts.psu.modular ? t('fact.modular') : t('fact.fixed')]
     case 'case':
-      return [parts.case.fits.length > 1 ? 'Grand format' : 'Compact', parts.case.fans ? `${parts.case.fans} ventilateurs fournis` : 'Ventilateurs à ajouter']
+      return [parts.case.fits.length > 1 ? t('fact.full') : t('fact.compact'), parts.case.fans ? t('fact.fans', { n: parts.case.fans }) : t('fact.noFans')]
   }
 }
 
@@ -172,11 +180,11 @@ export const yearlyPower = (parts: BuildParts): number => {
 /** Ce que la carte graphique permet, en mots. Les chiffres d'images par seconde, eux, viennent de fps.ts et de mesures publiées. */
 export function gamingTarget(parts: BuildParts): string {
   const g = parts.gpu.game
-  if (parts.gpu.vendor === 'integre') return 'Bureautique, vidéo et petits jeux'
-  if (g >= 66) return 'Jeux en 4K, réglages élevés'
-  if (g >= 48) return 'Jeux en 1440p, tout à fond. 4K possible'
-  if (g >= 36) return 'Jeux en 1440p, réglages élevés'
-  if (g >= 26) return 'Jeux en 1080p, tout à fond. 1440p possible'
-  if (g >= 18) return 'Jeux en 1080p, réglages élevés'
-  return 'Jeux en 1080p, réglages moyens'
+  if (parts.gpu.vendor === 'integre') return t('target.igpu')
+  if (g >= 66) return t('target.4k')
+  if (g >= 48) return t('target.1440max')
+  if (g >= 36) return t('target.1440')
+  if (g >= 26) return t('target.1080max')
+  if (g >= 18) return t('target.1080')
+  return t('target.1080mid')
 }

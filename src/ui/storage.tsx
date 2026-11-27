@@ -2,8 +2,10 @@ import type { CSSProperties } from 'react'
 import { installable } from '../core/games'
 import { SYSTEM_GB, fill, usableGb } from '../core/storage'
 import { usePlay } from '../state/play'
+import { num, t as tr } from '../i18n'
+import { useT } from '../i18n/react'
 
-const go = (n: number) => `${n.toLocaleString('fr-FR')} Go`
+const go = (n: number) => tr('unit.gb', { n: num(n) })
 
 /** Jauge du SSD : Windows, puis chaque jeu posé dessus. On ajoute et on retire des jeux pour sentir la place. */
 export function StorageGauge({ gb }: { gb: number }) {
@@ -13,24 +15,23 @@ export function StorageGauge({ gb }: { gb: number }) {
   const f = fill(gb, installed)
   const total = Math.max(f.capacity, f.used)
   const share = (n: number) => `${(n / total) * 100}%`
+  const t = useT()
 
   return (
-    <section className="storage" aria-label="Place sur le disque">
-      <h2>Combien de jeux tiennent ?</h2>
+    <section className="storage" aria-label={t('storage.label')}>
+      <h2>{t('storage.title')}</h2>
       <p className="storage__sum" role="status">
-        <strong>{go(f.used)}</strong> utilisés sur {go(f.capacity)}
-        {f.over ? <span className="storage__warn"> : il manque {go(f.missing)}</span> : <span>, reste {go(f.free)}</span>}
+        <strong>{go(f.used)}</strong> {t('storage.usedOf', { total: go(f.capacity) })}
+        {f.over ? <span className="storage__warn">{t('storage.missing', { n: go(f.missing) })}</span> : <span>{t('storage.free', { n: go(f.free) })}</span>}
       </p>
-      <div className="gauge" role="img" aria-label={`${f.pct} % du disque rempli`} data-over={f.over || undefined}>
+      <div className="gauge" role="img" aria-label={t('storage.pct', { n: f.pct })} data-over={f.over || undefined}>
         <span className="gauge__part" style={{ width: share(SYSTEM_GB), '--tone': 'var(--color-muted)' } as CSSProperties} title="Windows" />
         {f.games.map((g) => (
           <span key={g.id} className="gauge__part" style={{ width: share(g.size!.gb), '--tone': g.accent } as CSSProperties} title={`${g.name}, ${go(g.size!.gb)}`} />
         ))}
       </div>
-      <p className="note">
-        Un disque de {gb >= 1000 ? `${gb / 1000} To` : `${gb} Go`} affiche {go(usableGb(gb))} dans Windows : c’est une affaire de comptage, pas une perte. Windows 11 en prend au moins {SYSTEM_GB}.
-      </p>
-      <ul className="games" aria-label="Jeux à poser sur le disque">
+      <p className="note">{t('storage.note', { disk: gb >= 1000 ? t('unit.tb', { n: gb / 1000 }) : t('unit.gb', { n: gb }), shown: go(usableGb(gb)), system: SYSTEM_GB })}</p>
+      <ul className="games" aria-label={t('storage.games')}>
         {installable().map((g) => {
           const on = installed.includes(g.id)
           const room = on || f.fits(g)
@@ -41,10 +42,10 @@ export function StorageGauge({ gb }: { gb: number }) {
                 <span className="game__dot" style={{ '--tone': g.accent } as CSSProperties} />
                 <span className="game__name">
                   {g.name}
-                  {!room && <span className="visually-hidden">, ne tient plus sur ce disque</span>}
+                  {!room && <span className="visually-hidden">{t('storage.full')}</span>}
                 </span>
                 <span className="game__size">
-                  {g.size!.basis === 'approx' ? 'environ ' : ''}
+                  {g.size!.basis === 'approx' ? t('storage.about') : ''}
                   {go(g.size!.gb)}
                 </span>
               </label>
@@ -54,11 +55,11 @@ export function StorageGauge({ gb }: { gb: number }) {
       </ul>
       <div className="acts">
         <button type="button" className="btn" data-sound="close" onClick={clear} disabled={installed.length === 0}>
-          Tout retirer
+          {t('storage.clear')}
         </button>
       </div>
       <details className="more">
-        <summary>D’où viennent les tailles</summary>
+        <summary>{t('storage.sources')}</summary>
         <ul className="sources">
           {installable().map((g) => (
             <li key={g.id}>
@@ -69,10 +70,10 @@ export function StorageGauge({ gb }: { gb: number }) {
               ) : (
                 g.name
               )}
-              {` : ${g.size!.source}${g.size!.basis === 'approx' ? ' (approximatif)' : ''}`}
+              {t('storage.source', { text: `${g.size!.source}${g.size!.basis === 'approx' ? t('storage.approx') : ''}` })}
             </li>
           ))}
-          <li>Les tailles réelles montent avec les mises à jour. Ce sont celles demandées au départ.</li>
+          <li>{t('storage.updates')}</li>
         </ul>
       </details>
     </section>

@@ -27,5 +27,20 @@
       <p>Cette page n’est pas gardée sur ton appareil. Reconnecte-toi au réseau, puis réessaie.</p>
       <a href="/">Réessayer</a>
     </main>
+    <script>
+      // Même règle que le site (src/i18n) : la langue choisie, sinon celle du navigateur ; français pour fr, anglais sinon.
+      try {
+        var saved = null
+        try { saved = localStorage.getItem('etabli.langue') } catch (e) {}
+        var en = saved ? saved === 'en' : !/^fr/i.test(navigator.language || '')
+        if (en) {
+          document.documentElement.lang = 'en'
+          document.title = 'Offline, Établi'
+          document.querySelector('h1').textContent = 'You are offline'
+          document.querySelector('p').textContent = 'This page is not stored on your device. Reconnect to the network, then try again.'
+          document.querySelector('a').textContent = 'Try again'
+        }
+      } catch (e) {}
+    </script>
   </body>
 </html>

@@ -6,6 +6,7 @@ import type { AiBinding } from './freeai'
 import { createGuard, type DayCount } from './guard'
 import { securityHeaders } from './headers'
 import { openLedgerOn, type Ledger } from './ledger-core'
+import { langFrom, message } from './messages'
 
 /**
  * Le site sur Cloudflare (offre gratuite). Les pages et les images sont servies par Cloudflare sans passer par ici.
@@ -118,7 +119,7 @@ export class Etabli extends DurableObject {
       }
     }
     await this.ensureStarted()
-    if (!this.app) return Response.json({ error: 'Le site est arrêté le temps de réparer le registre ou les réglages. Rien n’a été perdu ni modifié. Réessaie plus tard.' }, { status: 503, headers: { 'cache-control': 'no-store' } })
+    if (!this.app) return Response.json({ error: message(langFrom((name) => request.headers.get(name)), 'maintenance') }, { status: 503, headers: { 'cache-control': 'no-store' } })
     return this.app.fetch(request)
   }
 }

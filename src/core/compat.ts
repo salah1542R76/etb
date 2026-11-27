@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { Board, BuildParts, Cpu, Gpu, Kind } from './model'
 
 export type IssueCode =
@@ -37,27 +38,27 @@ export function issues(p: BuildParts): Issue[] {
   const add = (code: IssueCode, kinds: [Kind, Kind], message: string) => out.push({ code, kinds, message })
 
   if (p.cpu.socket !== p.board.socket)
-    add('socket', ['cpu', 'board'], `Le processeur se branche en ${p.cpu.socket}, la carte mère attend du ${p.board.socket}.`)
+    add('socket', ['cpu', 'board'], t('issue.socket', { cpu: p.cpu.socket, board: p.board.socket }))
   if (p.ram.type !== p.board.ram)
-    add('ram', ['board', 'ram'], `La carte mère accepte la ${p.board.ram}, la mémoire choisie est de la ${p.ram.type}.`)
+    add('ram', ['board', 'ram'], t('issue.ram', { board: p.board.ram, ram: p.ram.type }))
   if (!p.case.fits.includes(p.board.size))
-    add('size', ['board', 'case'], `Le boîtier est trop petit pour une carte mère ${p.board.size}.`)
+    add('size', ['board', 'case'], t('issue.size', { size: p.board.size }))
   if (p.gpu.length > p.case.gpuMax)
-    add('gpuLength', ['gpu', 'case'], `La carte graphique mesure ${p.gpu.length} mm, le boîtier en accepte ${p.case.gpuMax}.`)
+    add('gpuLength', ['gpu', 'case'], t('issue.gpuLength', { len: p.gpu.length, max: p.case.gpuMax }))
   const watts = neededWatts(p.cpu, p.gpu)
-  if (p.psu.watts < watts) add('watts', ['gpu', 'psu'], `Il faut une alimentation d’au moins ${watts} W, celle-ci en donne ${p.psu.watts}.`)
+  if (p.psu.watts < watts) add('watts', ['gpu', 'psu'], t('issue.watts', { need: watts, has: p.psu.watts }))
   if (p.cooler.rad === 0 && p.cooler.height > p.case.coolerMax)
-    add('coolerHeight', ['case', 'cooler'], `Le refroidisseur mesure ${p.cooler.height} mm, le boîtier en accepte ${p.case.coolerMax}.`)
+    add('coolerHeight', ['case', 'cooler'], t('issue.coolerHeight', { h: p.cooler.height, max: p.case.coolerMax }))
   if (p.cooler.rad > p.case.radMax)
-    add('radiator', ['case', 'cooler'], `Le radiateur fait ${p.cooler.rad} mm, le boîtier en accepte ${p.case.radMax}.`)
+    add('radiator', ['case', 'cooler'], t('issue.radiator', { rad: p.cooler.rad, max: p.case.radMax }))
   if (p.cooler.type === 'fourni') {
-    if (!p.cpu.boxedCooler) add('stockCooler', ['cpu', 'cooler'], 'Ce processeur est vendu sans refroidisseur : il faut en ajouter un.')
+    if (!p.cpu.boxedCooler) add('stockCooler', ['cpu', 'cooler'], t('issue.stockCooler'))
   } else if (p.cooler.tdp < p.cpu.watts * 1.2) {
-    add('cooling', ['cpu', 'cooler'], `Le refroidissement est trop léger pour un processeur de ${p.cpu.watts} W.`)
+    add('cooling', ['cpu', 'cooler'], t('issue.cooling', { w: p.cpu.watts }))
   }
   if (weakVrm(p.cpu, p.board))
-    add('vrm', ['cpu', 'board'], `Cette carte mère d’entrée de gamme alimente mal un processeur de ${p.cpu.watts} W.`)
+    add('vrm', ['cpu', 'board'], t('issue.vrm', { w: p.cpu.watts }))
   if (p.gpu.vendor === 'integre' && !p.cpu.igpu)
-    add('display', ['cpu', 'gpu'], 'Sans carte graphique, il faut un processeur qui affiche l’image lui-même.')
+    add('display', ['cpu', 'gpu'], t('issue.display'))
   return out
 }

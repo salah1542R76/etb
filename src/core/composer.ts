@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { issues, neededWatts, weakVrm, type Issue } from './compat'
 import {
   DEFAULT_PREFS,
@@ -674,20 +675,20 @@ export function unmet(parts: BuildParts, prefs: Prefs): string[] {
   const mine = ownedParts(prefs)
   const free = (k: Kind) => !mine[k]
   const out: string[] = []
-  if (free('cpu') && prefs.cpuBrand !== 'indifferent' && parts.cpu.vendor !== prefs.cpuBrand) out.push(`processeur ${brand[prefs.cpuBrand]}`)
-  if (free('gpu') && prefs.gpuBrand !== 'indifferent' && prefs.usage !== 'bureau' && parts.gpu.vendor !== prefs.gpuBrand) out.push(`carte graphique ${brand[prefs.gpuBrand]}`)
-  if (free('board') && prefs.wifi && !parts.board.wifi) out.push('wifi')
-  if (free('case') && prefs.compact && parts.case.fits.length > 1) out.push('format compact')
-  if (free('ram') && parts.ram.gb < prefs.minRam) out.push(`${prefs.minRam} Go de mémoire`)
-  if (free('ssd') && parts.ssd.gb < prefs.minStorage) out.push(prefs.minStorage === 2000 ? '2 To de stockage' : '1 To de stockage')
+  if (free('cpu') && prefs.cpuBrand !== 'indifferent' && parts.cpu.vendor !== prefs.cpuBrand) out.push(t('unmet.cpu', { brand: brand[prefs.cpuBrand] }))
+  if (free('gpu') && prefs.gpuBrand !== 'indifferent' && prefs.usage !== 'bureau' && parts.gpu.vendor !== prefs.gpuBrand) out.push(t('unmet.gpu', { brand: brand[prefs.gpuBrand] }))
+  if (free('board') && prefs.wifi && !parts.board.wifi) out.push(t('unmet.wifi'))
+  if (free('case') && prefs.compact && parts.case.fits.length > 1) out.push(t('unmet.compact'))
+  if (free('ram') && parts.ram.gb < prefs.minRam) out.push(t('unmet.ram', { n: prefs.minRam }))
+  if (free('ssd') && parts.ssd.gb < prefs.minStorage) out.push(t('unmet.storage', { n: prefs.minStorage === 2000 ? 2 : 1 }))
   if (free('gpu') && prefs.gpuChip && prefs.usage !== 'bureau' && parts.gpu.chip !== prefs.gpuChip) out.push(prefs.gpuChip)
-  if (free('cooler') && prefs.cooling === 'liquide' && parts.cooler.type !== 'aio') out.push('refroidissement liquide')
+  if (free('cooler') && prefs.cooling === 'liquide' && parts.cooler.type !== 'aio') out.push(t('unmet.liquid'))
   for (const k of KINDS.filter(free)) {
     const named = prefs.brands?.[k] ?? []
-    if (named.length && !named.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} ${named.join(' ou ')}`)
-    if (prefs.avoidBrands?.includes(parts[k].brand)) out.push(`${LESSONS[k].title.toLowerCase()} autre que ${parts[k].brand}`)
+    if (named.length && !named.includes(parts[k].brand)) out.push(t('unmet.brand', { part: LESSONS[k].title.toLowerCase(), brands: named.join(t('common.or')) }))
+    if (prefs.avoidBrands?.includes(parts[k].brand)) out.push(t('unmet.notBrand', { part: LESSONS[k].title.toLowerCase(), brand: parts[k].brand }))
   }
   const anywhere = prefs.brands?.all ?? []
-  if (anywhere.length && !KINDS.some((k) => anywhere.includes(parts[k].brand))) out.push(`une pièce ${anywhere.join(' ou ')}`)
+  if (anywhere.length && !KINDS.some((k) => anywhere.includes(parts[k].brand))) out.push(t('unmet.anyPart', { brands: anywhere.join(t('common.or')) }))
   return out
 }

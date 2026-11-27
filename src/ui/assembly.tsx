@@ -8,6 +8,8 @@ import { play } from '../state/sound'
 import { useWallet } from '../state/wallet'
 import { useWorkspace } from '../state/workspace'
 import { Button, Toggle } from './controls'
+import { t as tr } from '../i18n'
+import { useLang, useT } from '../i18n/react'
 
 /** Entrée du montage en 3D, dans l'étape PC et dans la visite. */
 export function AssemblyEntry() {
@@ -21,7 +23,8 @@ export function AssemblyEntry() {
   const paidHere = useAssembly((s) => s.paidHere)
   const prefs = useWorkspace((s) => s.prefs)
   const resume = paywall && paidHere(fingerprint(prefs, 'pc'))
-  const label = !paywall || admin ? 'Monter mon PC en 3D' : resume ? 'Reprendre le montage en 3D' : `Monter mon PC en 3D (${creditsText(ASSEMBLY_PRICE)})`
+  const t = useT()
+  const label = !paywall || admin ? t('asm.build') : resume ? t('asm.resume') : t('asm.buildPrice', { price: creditsText(ASSEMBLY_PRICE) })
 
   const [failed, setFailed] = useState(false)
   const go = async () => {
@@ -31,12 +34,12 @@ export function AssemblyEntry() {
   }
 
   return (
-    <section className="assembly-entry" aria-label="Montage en 3D">
-      <h2>Le montage, pas à pas</h2>
-      <p>Douze étapes animées avec tes pièces, de la boîte au premier démarrage : où va chaque pièce, dans quel sens, combien de vis, les erreurs à éviter.</p>
-      {paywall && !admin && <p className="note">{resume ? 'Déjà payé dans cet onglet pour cette config.' : `Inclut le détail du PC. Tu as ${creditsText(credits)}.`}</p>}
+    <section className="assembly-entry" aria-label={t('asm.label')}>
+      <h2>{t('asm.title')}</h2>
+      <p>{t('asm.lead')}</p>
+      {paywall && !admin && <p className="note">{resume ? t('asm.paid') : t('asm.includes', { credits: creditsText(credits) })}</p>}
       <Button kind="primary" onClick={() => void go()} disabled={busy}>
-        {busy ? 'Ouverture…' : label}
+        {busy ? t('asm.opening') : label}
       </Button>
       {failed && note && !panel && !busy && (
         <p className="note" role="alert">
@@ -59,7 +62,10 @@ export function AssemblyPanel() {
   const info = useAssembly((s) => s.info)
   const paidPrint = useAssembly((s) => s.paidPrint)
   const { go, replay, exit, set } = useAssembly.getState()
-  const steps = useMemo(() => assemblySteps(parts), [parts])
+  const t = useT()
+  const lang = useLang()
+  // La langue aussi : les étapes sont écrites dans la langue courante.
+  const steps = useMemo(() => assemblySteps(parts), [parts, lang])
   const s = steps[step]!
   const last = step === ASSEMBLY_STEPS - 1
   const { has } = useAccess()
@@ -69,7 +75,7 @@ export function AssemblyPanel() {
   useEffect(() => {
     if (!drifted) return
     exit()
-    window.dispatchEvent(new CustomEvent('etabli:note', { detail: 'La config a changé : montage fermé.' }))
+    window.dispatchEvent(new CustomEvent('etabli:note', { detail: tr('asm.changed') }))
   }, [drifted, exit])
 
   // Échap quitte le montage, avant les raccourcis de la visite (qui rouvriraient le bureau).
@@ -100,88 +106,88 @@ export function AssemblyPanel() {
             {progressText(step)}
           </p>
           <Button kind="quiet" onClick={exit}>
-            Quitter le montage
+            {t('asm.quit')}
           </Button>
         </div>
-        <div className="assembly__bar" role="progressbar" aria-label="Progression du montage" aria-valuemin={1} aria-valuemax={ASSEMBLY_STEPS} aria-valuenow={step + 1}>
+        <div className="assembly__bar" role="progressbar" aria-label={t('asm.progress')} aria-valuemin={1} aria-valuemax={ASSEMBLY_STEPS} aria-valuenow={step + 1}>
           <span style={{ width: `${((step + 1) / ASSEMBLY_STEPS) * 100}%` }} />
         </div>
         <h1 tabIndex={-1}>{s.title}</h1>
       </header>
 
-      <div className="assembly__controls" role="toolbar" aria-label="Commandes du montage">
+      <div className="assembly__controls" role="toolbar" aria-label={t('asm.controls')}>
         <button type="button" className="btn" onClick={() => go(step - 1)} disabled={step === 0}>
-          Précédente
+          {t('asm.prev')}
         </button>
         <button type="button" className="btn" onClick={toggle} aria-pressed={playing}>
-          {playing ? 'Pause' : 'Lecture'}
+          {playing ? t('asm.pause') : t('asm.play')}
         </button>
         <button type="button" className="btn" onClick={replay}>
-          Rejouer
+          {t('asm.replay')}
         </button>
         {last ? (
           <button type="button" className="btn btn--primary" onClick={exit}>
-            Terminer
+            {t('asm.finish')}
           </button>
         ) : (
           <button type="button" className="btn btn--primary" onClick={() => go(step + 1)}>
-            Suivante
+            {t('asm.next')}
           </button>
         )}
       </div>
-      <Toggle label="Masquer le boîtier" hint="Pour voir l’intérieur sous tous les angles" checked={bare} onChange={(b) => set({ bare: b })} />
+      <Toggle label={t('asm.hideCase')} hint={t('asm.hideCaseHint')} checked={bare} onChange={(b) => set({ bare: b })} />
 
       {line && (
-        <aside className="assembly__info" aria-label="Pièce touchée">
+        <aside className="assembly__info" aria-label={t('asm.info')}>
           <h2>{LESSONS[line.part.kind].title}</h2>
           <p className="sheet__name">
             {line.part.brand} {line.part.name}
           </p>
           <p>{LESSONS[line.part.kind].role}</p>
           <Button kind="quiet" onClick={() => set({ info: undefined })}>
-            Fermer la fiche
+            {t('asm.closeInfo')}
           </Button>
         </aside>
       )}
 
       <section className="assembly__text">
-        <h2>Où</h2>
+        <h2>{t('asm.where')}</h2>
         <p>{s.where}</p>
-        <h2>Comment</h2>
+        <h2>{t('asm.how')}</h2>
         <ol>
-          {s.how.map((t) => (
-            <li key={t}>{t}</li>
+          {s.how.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ol>
         {s.screws && (
           <>
-            <h2>Vis</h2>
+            <h2>{t('asm.screws')}</h2>
             <p>{s.screws}</p>
           </>
         )}
         {s.plugs && (
           <>
-            <h2>Branchements</h2>
+            <h2>{t('asm.plugs')}</h2>
             <ul>
-              {s.plugs.map((t) => (
-                <li key={t}>{t}</li>
+              {s.plugs.map((line) => (
+                <li key={line}>{line}</li>
               ))}
             </ul>
           </>
         )}
-        <h2>Erreurs classiques</h2>
+        <h2>{t('asm.mistakes')}</h2>
         <ul>
-          {s.mistakes.map((t) => (
-            <li key={t}>{t}</li>
+          {s.mistakes.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
-        <h2>Sans rien abîmer</h2>
+        <h2>{t('asm.safety')}</h2>
         <ul>
-          {s.safety.map((t) => (
-            <li key={t}>{t}</li>
+          {s.safety.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
-        <p className="note">Les gestes sont ceux de la plupart des modèles. Le manuel de ta carte mère et celui de ton boîtier font foi s’ils disent autre chose. Touche une pièce dans la scène pour voir sa fiche.</p>
+        <p className="note">{t('asm.note')}</p>
       </section>
     </div>
   )

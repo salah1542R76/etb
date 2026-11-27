@@ -1,3 +1,5 @@
+import { lang, t } from '../i18n'
+import { assemblyStepsEn } from '../i18n/assembly-en'
 import type { BuildParts } from './model'
 
 /**
@@ -51,6 +53,8 @@ const ESD = 'Avant de toucher une pièce, touche une partie métallique non pein
 
 /** Les étapes de cette config, dans l'ordre où on les fait. */
 export function assemblySteps(parts: BuildParts): AssemblyStep[] {
+  // Version anglaise : mêmes étapes, même ordre, mêmes gestes (vérifié par les tests).
+  if (lang() === 'en') return assemblyStepsEn(parts)
   const { board, cpu, ram, ssd, cooler, gpu, psu } = parts
   const box = parts.case
   const screws = boardScrews(board.size)
@@ -316,5 +320,5 @@ export function assemblySteps(parts: BuildParts): AssemblyStep[] {
 /** « Étape 3 sur 12, 9 restantes. » */
 export const progressText = (index: number, total = ASSEMBLY_STEPS) => {
   const left = total - index - 1
-  return `Étape ${index + 1} sur ${total}, ${left === 0 ? 'dernière' : `${left} restante${left > 1 ? 's' : ''}`}`
+  return left === 0 ? t('asm.progressLast', { i: index + 1, total }) : t('asm.progressLeft', { i: index + 1, total, n: left })
 }

@@ -1,3 +1,5 @@
+import { bilingual, lang, locale, num, t, type Lang } from '../i18n'
+import { SECTION_EN } from '../i18n/content-en'
 import { isCategory, isKind, type Category, type Kind, type Prefs } from './model'
 
 /**
@@ -10,11 +12,14 @@ import { isCategory, isKind, type Category, type Kind, type Prefs } from './mode
 export const SECTIONS = ['pc', 'peripheriques', 'confort'] as const
 export type Section = (typeof SECTIONS)[number]
 
-export const SECTION_LABEL: Record<Section, string> = {
-  pc: 'Le PC',
-  peripheriques: 'Écran et périphériques',
-  confort: 'Bureau et confort',
-}
+export const SECTION_LABEL: Record<Section, string> = bilingual(
+  {
+    pc: 'Le PC',
+    peripheriques: 'Écran et périphériques',
+    confort: 'Bureau et confort',
+  },
+  SECTION_EN,
+)
 
 /** Prix à l'unité. Leur somme (1200) dépasse volontairement le setup complet (1000). */
 export const SECTION_PRICE: Record<Section, number> = { pc: 500, peripheriques: 400, confort: 300 }
@@ -63,12 +68,13 @@ export const PACKS: readonly Pack[] = [
 
 export const packOf = (id: unknown): Pack | undefined => PACKS.find((p) => p.id === id)
 
-const centsFormat = (fraction: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: fraction, maximumFractionDigits: fraction })
+const centsFormat = (fraction: number, l: Lang) => new Intl.NumberFormat(locale(l), { style: 'currency', currency: 'EUR', minimumFractionDigits: fraction, maximumFractionDigits: fraction })
 
 /** 299 donne « 2,99 € », 500 donne « 5 € ». */
-export const euroCents = (cents: number): string => centsFormat(cents % 100 === 0 ? 0 : 2).format(cents / 100)
+export const euroCents = (cents: number, l: Lang = lang()): string => centsFormat(cents % 100 === 0 ? 0 : 2, l).format(cents / 100)
 
-export const creditsText = (n: number): string => `${Math.round(n).toLocaleString('fr-FR')} crédit${Math.abs(n) >= 2 ? 's' : ''}`
+/** « 1 000 crédits », « 1,000 credits » ; le serveur passe la langue de la requête. */
+export const creditsText = (n: number, l: Lang = lang()): string => t('credits.count', { n: Math.abs(n), count: num(Math.round(n), l) }, l)
 
 /** Ce que l'aperçu laisse voir, par section, quand elle est verrouillée. */
 export const SAMPLE: Record<Section, readonly (Kind | Category)[]> = {

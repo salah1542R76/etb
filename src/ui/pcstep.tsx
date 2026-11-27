@@ -16,6 +16,7 @@ import { PartRow } from './partrow'
 import { PartSearch } from './partsearch'
 import { OwnedNotes, OwnedRow } from './owned'
 import { Unlock } from './wallet'
+import { useT } from '../i18n/react'
 
 export function PcStep() {
   const { sees } = useReveal()
@@ -26,6 +27,7 @@ export function PcStep() {
   const resetParts = useWorkspace((s) => s.resetParts)
   const setPrefs = useWorkspace((s) => s.setPrefs)
   const setStep = useWorkspace((s) => s.setStep)
+  const t = useT()
   const outside = STORES.filter((s) => !prefs.stores.includes(s))
   const used = build.lines.reduce((n, l) => n + (l.store === 'leboncoin' ? l.price : 0), 0)
   const missed = unmet(build.parts, prefs)
@@ -35,16 +37,14 @@ export function PcStep() {
   return (
     <div className="step">
       <header className="step__head">
-        <h1 tabIndex={-1}>Ton PC, environ {euros(build.total)}</h1>
-        <p>{prefs.usage === 'jeux' || prefs.usage === 'stream' || prefs.usage === 'esport' ? `${gamingTarget(build.parts)}.` : 'Toutes les pièces sont compatibles entre elles.'}</p>
+        <h1 tabIndex={-1}>{t('pc.title', { total: euros(build.total) })}</h1>
+        <p>{prefs.usage === 'jeux' || prefs.usage === 'stream' || prefs.usage === 'esport' ? `${gamingTarget(build.parts)}.` : t('pc.compatible')}</p>
         <Meter total={build.total} budget={prefs.budget} missing={build.missing} />
-        <p className="note">Environ {euros(yearlyPower(build.parts))} d’électricité par an, à trois heures par jour et 0,25 € le kWh.</p>
-        {used > 0 && <p className="note">Dont {euros(used)} d’occasion sur Leboncoin, prix estimés. Décoche Leboncoin pour tout acheter neuf.</p>}
-        {missed.length > 0 && <p className="note">Pas possible avec ce budget et ces magasins : {missed.join(', ')}.</p>}
+        <p className="note">{t('pc.power', { n: euros(yearlyPower(build.parts)) })}</p>
+        {used > 0 && <p className="note">{t('pc.used', { n: euros(used) })}</p>}
+        {missed.length > 0 && <p className="note">{t('pc.missed', { list: missed.join(', ') })}</p>}
         {gaps.length > 0 && (
-          <p className="note">
-            Pas en {prefs.color} : {gaps.map((k) => LESSONS[k].title.toLowerCase()).join(', ')}. Cette couleur dépasse ton budget ou n’est pas vendue dans tes magasins.
-          </p>
+          <p className="note">{t('pc.gaps', { color: prefs.color === 'indifferent' ? '' : t(`color.${prefs.color}`).toLowerCase(), list: gaps.map((k) => LESSONS[k].title.toLowerCase()).join(', ') })}</p>
         )}
       </header>
 
@@ -55,20 +55,20 @@ export function PcStep() {
 
       {build.missing > 0 && (
         <div className="alert" role="status">
-          <p>{own ? 'Tes choix dépassent le budget.' : 'C’est la config la moins chère possible avec ces réglages.'}</p>
+          <p>{own ? t('pc.overChoices') : t('pc.cheapest')}</p>
           <div className="alert__acts">
-            {own && <Button onClick={resetParts}>Revenir à la proposition</Button>}
+            {own && <Button onClick={resetParts}>{t('pc.reset')}</Button>}
             {!own && outside.map((store) => (
               <Button key={store} onClick={() => setPrefs({ stores: STORES.filter((s) => s === store || prefs.stores.includes(s)) })}>
-                Ajouter {STORE_INFO[store].label}
+                {t('pc.addStore', { store: STORE_INFO[store].label })}
               </Button>
             ))}
-            <Button onClick={() => setPrefs({ budget: Math.ceil(build.total / 50) * 50 })}>Monter le budget à {euros(Math.ceil(build.total / 50) * 50)}</Button>
+            <Button onClick={() => setPrefs({ budget: Math.ceil(build.total / 50) * 50 })}>{t('pc.raise', { n: euros(Math.ceil(build.total / 50) * 50) })}</Button>
           </div>
         </div>
       )}
 
-      <Unlock focus={['pc']} title="Débloque ton PC" />
+      <Unlock focus={['pc']} title={t('unlock.pcTitle')} />
 
       <ul className="rows">
         {build.lines.map((line) => (
@@ -77,7 +77,7 @@ export function PcStep() {
       </ul>
       {own && build.missing === 0 && (
         <Button kind="quiet" onClick={resetParts}>
-          Revenir à la proposition d’Établi
+          {t('pc.resetEtabli')}
         </Button>
       )}
 
@@ -89,22 +89,22 @@ export function PcStep() {
       <GpuCompareButton />
       {prefs.usage !== 'bureau' && <FpsPanel />}
 
-      <Assistant label="Changer quelque chose" example="Plus silencieux, et 32 Go de mémoire" />
+      <Assistant label={t('assistant.change')} example={t('pc.askExample')} />
 
       {/* Publicité pour un autre site du même éditeur : signalée comme telle. */}
       <a className="promo" href="https://tikwave.fr/?utm_source=etbpc" target="_blank" rel="noopener">
-        <img src="/tikwave.jpg" alt="Page d’accueil de TikWave : les sons TikTok, sans la vidéo" width={390} height={560} loading="lazy" decoding="async" />
+        <img src="/tikwave.jpg" alt={t('promo.alt')} width={390} height={560} loading="lazy" decoding="async" />
         <span className="promo__text">
-          <span className="promo__tag">Publicité</span>
+          <span className="promo__tag">{t('promo.tag')}</span>
           <strong>TikWave</strong>
-          <span>Tes sons TikTok en playlist, sans la vidéo, même écran éteint.</span>
-          <span className="promo__go">L’obtenir maintenant</span>
+          <span>{t('promo.text')}</span>
+          <span className="promo__go">{t('promo.go')}</span>
         </span>
       </a>
 
       <div className="step__foot">
         <Button kind="primary" onClick={() => setStep('setup')}>
-          Choisir le setup
+          {t('pc.next')}
         </Button>
       </div>
     </div>

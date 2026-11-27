@@ -1,6 +1,7 @@
 import Stripe from 'stripe'
 import { creditsText } from '../src/core/credits'
 import type { Gateway, PaidSession, StripeEvent } from './payments'
+import { message } from './messages'
 
 export interface StripeOptions {
   /** `sk_test_…` ou `sk_live_…` (ou une clé restreinte `rk_…`). Jamais envoyée au navigateur. */
@@ -36,10 +37,10 @@ export function stripeGateway({ secretKey, webhookSecret, fetch }: StripeOptions
     mode: /^(sk|rk)_live_/.test(secretKey) ? 'live' : 'test',
     webhook: !!webhookSecret,
 
-    async createCheckout({ pack, wallet, success, cancel }) {
+    async createCheckout({ pack, wallet, success, cancel, lang = 'fr' }) {
       const made = await stripe.checkout.sessions.create({
         mode: 'payment',
-        locale: 'fr',
+        locale: lang,
         // Le compte Stripe sert aussi à un autre site : sans cela, la page de paiement porterait son nom.
         branding_settings: { display_name: 'Établi' },
         line_items: [
@@ -48,7 +49,7 @@ export function stripeGateway({ secretKey, webhookSecret, fetch }: StripeOptions
             price_data: {
               currency: 'eur',
               unit_amount: pack.cents,
-              product_data: { name: creditsText(pack.credits).replace(/crédits?$/, 'crédits Établi'), description: 'Des crédits pour débloquer tes configs. 1 000 crédits, c’est un setup complet.' },
+              product_data: { name: message(lang, 'packName', { credits: creditsText(pack.credits, lang) }), description: message(lang, 'packText') },
             },
           },
         ],

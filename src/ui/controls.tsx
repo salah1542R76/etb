@@ -4,6 +4,7 @@ import { euros } from '../core/money'
 import { STORE_INFO } from '../core/stores'
 import type { SoundName } from '../state/sound'
 import { useWorkspace } from '../state/workspace'
+import { useT } from '../i18n/react'
 
 interface Option<T> {
   value: T
@@ -51,6 +52,7 @@ export function Toggle({ label, hint, checked, onChange, disabled }: { label: st
 /** Curseur et champ : on glisse pour explorer, on tape pour être exact. */
 export function Money({ label, value, min, max, step = 50, onChange, big }: { label: string; value: number; min: number; max: number; step?: number; onChange: (value: number) => void; big?: boolean }) {
   const id = useId()
+  const t = useT()
   const [draft, setDraft] = useState(String(value))
   useEffect(() => setDraft(String(value)), [value])
   const commit = () => {
@@ -76,7 +78,7 @@ export function Money({ label, value, min, max, step = 50, onChange, big }: { la
         />
         <span aria-hidden="true">€</span>
       </span>
-      <input type="range" aria-label={`${label}, curseur`} min={min} max={max} step={step} value={Math.min(value, max)} style={{ '--fill': fill } as React.CSSProperties} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" aria-label={t('controls.slider', { label })} min={min} max={max} step={step} value={Math.min(value, max)} style={{ '--fill': fill } as React.CSSProperties} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   )
 }
@@ -100,11 +102,12 @@ export const StoreName = ({ store }: { store: Store }) => (
 export function StorePick({ item, store }: { item: Item & { kind?: Kind }; store: Store }) {
   const stores = useWorkspace((s) => s.prefs.stores)
   const setStore = useWorkspace((s) => s.setStore)
+  const t = useT()
   const sold = stores.filter((s) => item.offers[s])
   if (sold.length < 2) return null
   return (
     <label className="store store--pick">
-      <span>Acheter chez</span>
+      <span>{t('controls.buyAt')}</span>
       <select value={store} onChange={(e) => setStore(item.id, e.target.value as Store)}>
         {sold.map((s) => (
           <option key={s} value={s}>
@@ -117,16 +120,18 @@ export function StorePick({ item, store }: { item: Item & { kind?: Kind }; store
 }
 
 export function Price({ value, basis }: { value: number; basis: 'releve' | 'estime' }) {
-  if (value === 0) return <span className="price">inclus</span>
+  const t = useT()
+  if (value === 0) return <span className="price">{t('price.included')}</span>
   return (
     <span className="price">
       {euros(value)}
-      <small>{basis === 'releve' ? 'vu le 25/11' : 'estimation'}</small>
+      <small>{basis === 'releve' ? t('price.seen') : t('price.estimate')}</small>
     </span>
   )
 }
 
 export function Meter({ total, budget, missing }: { total: number; budget: number; missing: number }) {
+  const t = useT()
   const over = missing > 0
   const share = Math.min(1, budget > 0 ? total / budget : 1)
   return (
@@ -134,7 +139,7 @@ export function Meter({ total, budget, missing }: { total: number; budget: numbe
       <span className="meter__track">
         <span style={{ transform: `scaleX(${share})` }} />
       </span>
-      <span>{over ? `${euros(missing)} au-dessus de ton budget de ${euros(budget)}` : `Il te reste ${euros(budget - total)} sur ${euros(budget)}`}</span>
+      <span>{over ? t('meter.over', { over: euros(missing), budget: euros(budget) }) : t('meter.left', { left: euros(budget - total), budget: euros(budget) })}</span>
     </div>
   )
 }

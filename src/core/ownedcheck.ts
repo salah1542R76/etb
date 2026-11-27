@@ -1,4 +1,6 @@
+import { lang, t } from '../i18n'
 import { issues, neededWatts, type Issue } from './compat'
+import { LESSONS } from './lessons'
 import { compose } from './composer'
 import type { Build, Kind, Prefs } from './model'
 import { isGeneric, ownedParts } from './owned'
@@ -26,41 +28,42 @@ export function ownedIssues(build: Build, prefs: Prefs): string[] {
     const [noun, g] = NOUN[k]
     const vowel = /^[aeiouéè]/i.test(noun)
     const det = mine[k] ? (g === 'f' && !vowel ? 'ta ' : 'ton ') : vowel ? 'l’' : g === 'f' ? 'la ' : 'le '
-    const out = `${det}${noun}`
+    // En anglais, pas de genre : « your » ou « the ».
+    const out = lang() === 'en' ? `${mine[k] ? 'your' : 'the'} ${LESSONS[k].title.toLowerCase()}` : `${det}${noun}`
     return cap ? out[0]!.toUpperCase() + out.slice(1) : out
   }
-  const gpu = mine.gpu ? `ta ${p.gpu.chip}` : 'la carte graphique'
-  const supposed = (k: Kind) => (mine[k] && isGeneric(mine[k].id) ? ' (valeur supposée, vérifie sa fiche)' : '')
+  const gpu = mine.gpu ? t('owncheck.yourGpu', { chip: p.gpu.chip }) : t('owncheck.theGpu')
+  const supposed = (k: Kind) => (mine[k] && isGeneric(mine[k].id) ? t('owncheck.supposed') : '')
   return issues(p)
     .filter((i) => deps(i).some((k) => mine[k]))
     .map((i) => {
       switch (i.code) {
         case 'socket':
-          return `${the('cpu', true)} se branche en ${p.cpu.socket}, ${the('board')} attend du ${p.board.socket} : il faut en changer un des deux.`
+          return t('owncheck.socket', { cpu: the('cpu', true), cpuSocket: p.cpu.socket, board: the('board'), boardSocket: p.board.socket })
         case 'ram':
-          return `${the('board', true)} accepte la ${p.board.ram}, ${the('ram')} est de la ${p.ram.type} : il faut en changer une des deux.`
+          return t('owncheck.ram', { board: the('board', true), boardRam: p.board.ram, ram: the('ram'), ramType: p.ram.type })
         case 'size':
-          return `${the('case', true)} est trop petit pour ${mine.board ? 'ta' : 'une'} carte mère ${p.board.size}${supposed('case')} : prévois un boîtier ATX ou une carte mère micro-ATX.`
+          return t('owncheck.size', { case: the('case', true), whose: t(mine.board ? 'owncheck.boardYour' : 'owncheck.boardA'), size: p.board.size, supposed: supposed('case') })
         case 'gpuLength':
-          return `${gpu[0]!.toUpperCase()}${gpu.slice(1)} mesure ${p.gpu.length} mm${supposed('gpu')}, ${the('case')} en accepte ${p.case.gpuMax}${supposed('case')} : vérifie, sinon il faut un boîtier plus grand.`
+          return t('owncheck.gpuLength', { gpu: `${gpu[0]!.toUpperCase()}${gpu.slice(1)}`, len: p.gpu.length, s1: supposed('gpu'), case: the('case'), max: p.case.gpuMax, s2: supposed('case') })
         case 'watts': {
           const need = neededWatts(p.cpu, p.gpu)
           return mine.psu
-            ? `Ton alimentation de ${p.psu.watts} W est juste pour ${gpu} : prévois ${need} W.`
-            : `Il faut une alimentation d’au moins ${need} W pour ${gpu}.`
+            ? t('owncheck.wattsMine', { watts: p.psu.watts, gpu, need })
+            : t('owncheck.watts', { need, gpu })
         }
         case 'coolerHeight':
-          return `${the('cooler', true)} mesure ${p.cooler.height} mm${supposed('cooler')}, ${the('case')} en accepte ${p.case.coolerMax}${supposed('case')} : vérifie, sinon prends un ventirad plus bas.`
+          return t('owncheck.coolerHeight', { cooler: the('cooler', true), h: p.cooler.height, s1: supposed('cooler'), case: the('case'), max: p.case.coolerMax, s2: supposed('case') })
         case 'radiator':
-          return `Le radiateur fait ${p.cooler.rad} mm, ${the('case')} en accepte ${p.case.radMax}${supposed('case')} : vérifie la fiche, sinon prends un radiateur plus petit.`
+          return t('owncheck.radiator', { rad: p.cooler.rad, case: the('case'), max: p.case.radMax, s2: supposed('case') })
         case 'cooling':
-          return `${the('cooler', true)} est trop léger pour un processeur de ${p.cpu.watts} W : prévois un ventirad double tour ou un watercooling.`
+          return t('owncheck.cooling', { cooler: the('cooler', true), w: p.cpu.watts })
         case 'stockCooler':
-          return `${the('cpu', true)} est vendu sans refroidisseur : il faut en ajouter un.`
+          return t('owncheck.stockCooler', { cpu: the('cpu', true) })
         case 'vrm':
-          return `${the('board', true)} alimente mal un processeur de ${p.cpu.watts} W : il risque de ralentir en charge.`
+          return t('owncheck.vrm', { board: the('board', true), w: p.cpu.watts })
         case 'display':
-          return `${the('cpu', true)} n’affiche pas l’image lui-même : il faut une carte graphique.`
+          return t('owncheck.display', { cpu: the('cpu', true) })
       }
     })
 }
@@ -85,14 +88,14 @@ export function ownedLimits(prefs: Prefs): string[] {
     const alt = compose({ ...prefs, owned })
     const gain = Math.round((alt.power / base.power - 1) * 100)
     if (alt.missing > 0 || gain < 8 || alt.parts[kind].id === own.id) return []
-    const more = `le même budget donnerait environ ${gain} % de puissance en plus (estimation d’Établi).`
+    const more = t('owncheck.more', { gain })
     switch (kind) {
       case 'psu':
-        return [`Ton alimentation de ${base.parts.psu.watts} W bride ta config : avec une alimentation d’au moins ${neededWatts(alt.parts.cpu, alt.parts.gpu)} W, ${more}`]
+        return [t('owncheck.limitPsu', { watts: base.parts.psu.watts, need: neededWatts(alt.parts.cpu, alt.parts.gpu), more })]
       case 'case':
-        return [`Ton boîtier limite la carte graphique à ${base.parts.case.gpuMax} mm : avec un boîtier plus grand, ${more}`]
+        return [t('owncheck.limitCase', { max: base.parts.case.gpuMax, more })]
       case 'cooler':
-        return [`Ton refroidissement limite le choix du processeur : avec un refroidissement plus fort, ${more}`]
+        return [t('owncheck.limitCooler', { more })]
     }
   })
 }

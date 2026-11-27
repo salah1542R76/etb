@@ -6,6 +6,8 @@ import { useComfort } from '../state/comfort'
 import { usePlay } from '../state/play'
 import { play } from '../state/sound'
 import { useWorkspace } from '../state/workspace'
+import { t } from '../i18n'
+import { useLang } from '../i18n/react'
 import { Desktop } from './desktop'
 import { LabelTracker, Labels } from './labels'
 import { planScene, type SceneLayout } from './layout'
@@ -44,6 +46,8 @@ function canDraw(): boolean {
 }
 
 export default function Stage({ onReady }: { onReady?: () => void }) {
+  // Abonné à la langue : les étiquettes de la scène se redessinent quand elle change.
+  useLang()
   const parts = useWorkspace((s) => s.build.parts)
   const gear = useWorkspace((s) => s.gear)
   const layout = useMemo(() => planScene(parts, gear), [parts, gear])
@@ -72,7 +76,7 @@ export default function Stage({ onReady }: { onReady?: () => void }) {
         onPointerMissed={(e) => {
           if (e.type === 'click' && useWorkspace.getState().step === '3d') look(null)
         }}
-        aria-label="Ton setup en 3D"
+        aria-label={t('scene.setup')}
       >
         <Suspense fallback={null}>
           <Room simple={simple} calm={calm} />
@@ -196,16 +200,16 @@ function Photo() {
     wanted.current = false
     const say = (detail: string) => window.dispatchEvent(new CustomEvent('etabli:note', { detail }))
     gl.domElement.toBlob((blob) => {
-      if (!blob) return say('La photo n’a pas pu être prise')
+      if (!blob) return say(t('scene.photoFail'))
       play('shutter')
       // Dans un cadre intégré, le navigateur refuse souvent le téléchargement : on le dit.
-      if (window.top !== window.self) return say('Ouvre le site seul pour enregistrer la photo')
+      if (window.top !== window.self) return say(t('scene.photoFramed'))
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)
       link.download = `etabli-${new Date().toISOString().slice(0, 10)}.png`
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 4000)
-      say('Photo enregistrée')
+      say(t('scene.photoSaved'))
     }, 'image/png')
   }, 2)
   return null
@@ -249,7 +253,7 @@ function Unavailable({ onReady }: { onReady?: () => void }) {
   useEffect(() => onReady?.(), [onReady])
   return (
     <div className="stage-note" role="status">
-      <p>La vue 3D ne peut pas s’afficher sur cet appareil. Le reste du site marche normalement.</p>
+      <p>{t('scene.unavailable')}</p>
     </div>
   )
 }

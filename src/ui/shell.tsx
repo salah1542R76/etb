@@ -20,13 +20,15 @@ import { soundscape } from './soundscape'
 import { PORTRAIT_PHONE, follow, releaseSpeed, settle, sheetStops, sheetTakes } from './sheet'
 import { SimDriver } from '../scene/simhost'
 import { InstallRow } from '../pwa-ui'
+import { setLang, t as tr, type Key, type Lang } from '../i18n'
+import { useLang, useT } from '../i18n/react'
 
 /** La 3D pèse lourd : le reste s'affiche sans l'attendre. */
 const Stage = lazy(() => import('../scene/stage'))
 
 if (import.meta.env.DEV) Object.assign(window, { etabli: useWorkspace, distant: useRemote, confort: useComfort })
 
-const NAMES: Record<Step, string> = { besoin: 'Besoin', pc: 'PC', setup: 'Setup', '3d': 'Visite', achat: 'Achat' }
+const NAMES: Record<Step, Key> = { besoin: 'step.besoin', pc: 'step.pc', setup: 'step.setup', '3d': 'step.3d', achat: 'step.achat' }
 
 /** Ce que Stripe a mis dans l'adresse en ramenant la personne sur le site. Lu avant que l'adresse soit réécrite. */
 const BACK = new URLSearchParams(window.location.search)
@@ -60,7 +62,7 @@ async function openWallet() {
   if (!returnHandled && RETURNED.result === 'ok' && SESSION.test(RETURNED.session)) remember(RETURNED.session)
   await useWallet.getState().load()
   if (!useWallet.getState().paywall) return
-  if (!returnHandled && RETURNED.result === 'annule') window.dispatchEvent(new CustomEvent('etabli:note', { detail: 'Paiement annulé, rien n’a été débité.' }))
+  if (!returnHandled && RETURNED.result === 'annule') window.dispatchEvent(new CustomEvent('etabli:note', { detail: tr('shell.paymentCancelled') }))
   returnHandled = true
   await retryPending()
 }
@@ -72,6 +74,8 @@ async function retryPending() {
 }
 
 export function Shell() {
+  // Abonné à la langue : tout l'arbre se redessine quand elle change.
+  const t = useT()
   const step = useWorkspace((s) => s.step)
   const setStep = useWorkspace((s) => s.setStep)
   const total = useWorkspace((s) => s.build.total + s.gear.total)
@@ -143,36 +147,36 @@ export function Shell() {
 
   return (
     <div className="shell" data-step={step} data-assembly={assembling || undefined}>
-      <section className="stage" aria-label="Vue 3D">
+      <section className="stage" aria-label={t('shell.stage')}>
         <Shield onFail={() => setReady(true)}>
           <Suspense fallback={null}>
             <Stage onReady={() => setReady(true)} />
           </Suspense>
         </Shield>
-        {!ready && <p className="stage-note">La pièce se met en place…</p>}
+        {!ready && <p className="stage-note">{t('shell.loading')}</p>}
       </section>
 
       <SimDriver />
       <header className="top">
         <div className="bar glass">
-          <a className="mark" href="/" aria-label={`Établi, accueil, total ${euros(total)}`} onClick={(e) => (e.preventDefault(), setStep('besoin'))}>
+          <a className="mark" href="/" aria-label={t('shell.home', { total: euros(total) })} onClick={(e) => (e.preventDefault(), setStep('besoin'))}>
             Établi<span>{euros(total)}</span>
           </a>
         </div>
         <SceneTools />
         <div className="bar glass">
-          <button type="button" className="icon icon--undo" aria-label="Annuler" title="Annuler" aria-disabled={!canUndo} data-sound="close" onClick={() => canUndo && undo()}>
+          <button type="button" className="icon icon--undo" aria-label={t('shell.undo')} title={t('shell.undo')} aria-disabled={!canUndo} data-sound="close" onClick={() => canUndo && undo()}>
             <Glyph name="undo" />
           </button>
-          <button type="button" className="icon icon--redo" aria-label="Rétablir" title="Rétablir" aria-disabled={!canRedo} data-sound="open" onClick={() => canRedo && redo()}>
+          <button type="button" className="icon icon--redo" aria-label={t('shell.redo')} title={t('shell.redo')} aria-disabled={!canRedo} data-sound="open" onClick={() => canRedo && redo()}>
             <Glyph name="redo" />
           </button>
           <CreditsButton />
           <button
             type="button"
             className="icon icon--sound"
-            aria-label="Sons"
-            title={sound ? 'Couper les sons' : 'Remettre les sons'}
+            aria-label={t('shell.sound')}
+            title={sound ? t('shell.mute') : t('shell.unmute')}
             aria-pressed={sound}
             onClick={() => {
               set({ sound: !sound })
@@ -181,10 +185,10 @@ export function Shell() {
           >
             <Glyph name={sound ? 'sound' : 'mute'} />
           </button>
-          <button type="button" className="icon icon--theme" aria-label={dark ? 'Passer en clair' : 'Passer en sombre'} title={dark ? 'Passer en clair' : 'Passer en sombre'} data-sound={dark ? 'on' : 'off'} onClick={() => set({ theme: dark ? 'clair' : 'sombre' })}>
+          <button type="button" className="icon icon--theme" aria-label={dark ? t('shell.toLight') : t('shell.toDark')} title={dark ? t('shell.toLight') : t('shell.toDark')} data-sound={dark ? 'on' : 'off'} onClick={() => set({ theme: dark ? 'clair' : 'sombre' })}>
             <Glyph name={dark ? 'sun' : 'moon'} />
           </button>
-          <button type="button" className="icon" aria-label="Réglages" title="Réglages" aria-haspopup="dialog" aria-expanded={settings} data-settings onClick={() => (useWallet.getState().open(false), setSettings(!settings))}>
+          <button type="button" className="icon" aria-label={t('shell.settings')} title={t('shell.settings')} aria-haspopup="dialog" aria-expanded={settings} data-settings onClick={() => (useWallet.getState().open(false), setSettings(!settings))}>
             <Glyph name="gear" />
           </button>
         </div>
@@ -192,7 +196,7 @@ export function Shell() {
       {settings && <Settings onClose={closeSettings} />}
       {walletOpen && <CreditsPanel />}
 
-      <Panel fit={step === '3d' || assembling} name={assembling ? 'Montage' : NAMES[step]}>
+      <Panel fit={step === '3d' || assembling} name={assembling ? t('shell.assembly') : t(NAMES[step])}>
         <div ref={scroll} className="panel__scroll">
           {/* Montage en 3D : un mode à part, avec ses propres commandes, à la place de l'étape. */}
           {assembling && <AssemblyPanel />}
@@ -204,18 +208,18 @@ export function Shell() {
           {/* Obligatoire tant qu'on vend (L221-21) : accessible depuis chaque étape. */}
           {withdraw && (
             <p className="note">
-              <a href="/retractation.html">Renoncer au contrat ici</a>
+              <a href="/retractation.html">{t('shell.withdraw')}</a>
             </p>
           )}
         </div>
       </Panel>
 
-      <nav className="dock glass" aria-label="Étapes">
+      <nav className="dock glass" aria-label={t('shell.steps')}>
         <span className="dock__pill" style={{ transform: `translateX(${STEPS.indexOf(step) * 100}%)` }} />
         {STEPS.map((s) => (
           <button key={s} type="button" data-sound="select" aria-current={s === step ? 'step' : undefined} onClick={() => setStep(s)}>
             <Glyph name={s} />
-            {NAMES[s]}
+            {t(NAMES[s])}
           </button>
         ))}
       </nav>
@@ -365,13 +369,13 @@ function Panel({ fit, name, children }: { fit: boolean; name: string; children: 
   }, [])
 
   const last = stops ? stops.length - 1 : 0
-  const state = index === 0 ? 'replié' : index === last ? 'ouvert en grand' : 'à moitié ouvert'
+  const state = tr(index === 0 ? 'panel.folded' : index === last ? 'panel.full' : 'panel.half')
   return (
     <section ref={ref} className={`panel glass${fit ? ' panel--fit' : ''}`} style={shown ? ({ '--sheet': `${shown}px` } as CSSProperties) : undefined} aria-label={name}>
       <button
         type="button"
         className="grab"
-        aria-label={`Panneau ${state}. Touche pour changer de taille, ou flèches haut et bas.`}
+        aria-label={tr('panel.grab', { state })}
         aria-expanded={index === last}
         aria-keyshortcuts="ArrowUp ArrowDown Home End"
         // Un glissé à la souris finit par un clic : on ne le compte pas comme une touche.
@@ -395,6 +399,8 @@ function Settings({ onClose }: { onClose: () => void }) {
   const setView = useWorkspace((s) => s.setView)
   const restart = useWorkspace((s) => s.restart)
   const box = useRef<HTMLDivElement>(null)
+  const t = useT()
+  const current = useLang()
 
   useEffect(() => {
     const opener = document.querySelector<HTMLElement>('[data-settings]')
@@ -417,17 +423,19 @@ function Settings({ onClose }: { onClose: () => void }) {
   }, [onClose])
 
   return (
-    <div ref={box} className="pop glass" role="dialog" aria-label="Réglages" tabIndex={-1}>
-      <Choice<Theme> label="Apparence" value={theme} onChange={(t) => set({ theme: t })} options={[{ value: 'auto', label: 'Auto' }, { value: 'clair', label: 'Clair' }, { value: 'sombre', label: 'Sombre' }]} />
-      <Choice<RoomStyle> label="Murs de la pièce" value={room} onChange={(r) => set({ room: r })} options={[{ value: 'clair', label: 'Clairs' }, { value: 'foret', label: 'Forêt' }, { value: 'minuit', label: 'Minuit' }]} />
-      <Choice<Glow> label="Lumières du PC" value={glow} onChange={(g) => setView({ glow: g })} options={[{ value: 'ivoire', label: 'Ivoire' }, { value: 'glacier', label: 'Glacier' }, { value: 'rose', label: 'Rose' }, { value: 'arc', label: 'Arc' }]} />
+    <div ref={box} className="pop glass" role="dialog" aria-label={t('shell.settings')} tabIndex={-1}>
+      {/* Les noms des langues restent dans leur propre langue, pour qu'on retrouve la sienne. */}
+      <Choice<Lang> label={t('settings.language')} value={current} onChange={setLang} options={[{ value: 'fr', label: 'Français' }, { value: 'en', label: 'English' }]} />
+      <Choice<Theme> label={t('settings.theme')} value={theme} onChange={(v) => set({ theme: v })} options={[{ value: 'auto', label: t('settings.auto') }, { value: 'clair', label: t('settings.light') }, { value: 'sombre', label: t('settings.dark') }]} />
+      <Choice<RoomStyle> label={t('settings.walls')} value={room} onChange={(r) => set({ room: r })} options={[{ value: 'clair', label: t('settings.wallsLight') }, { value: 'foret', label: t('settings.forest') }, { value: 'minuit', label: t('settings.midnight') }]} />
+      <Choice<Glow> label={t('settings.glow')} value={glow} onChange={(g) => setView({ glow: g })} options={[{ value: 'ivoire', label: t('settings.ivory') }, { value: 'glacier', label: t('settings.glacier') }, { value: 'rose', label: t('settings.pink') }, { value: 'arc', label: t('settings.arc') }]} />
       <div className="switches">
-        <Toggle label="Nuit dans la pièce" checked={night} onChange={(n) => setView({ night: n })} />
-        <Toggle label="Sons" checked={sound} onChange={(s) => set({ sound: s })} />
+        <Toggle label={t('settings.night')} checked={night} onChange={(n) => setView({ night: n })} />
+        <Toggle label={t('shell.sound')} checked={sound} onChange={(s) => set({ sound: s })} />
       </div>
       <InstallRow />
       <button type="button" className="btn" data-sound="close" onClick={restart}>
-        Tout recommencer
+        {t('settings.restart')}
       </button>
     </div>
   )
@@ -444,6 +452,6 @@ class Shield extends Component<{ children: ReactNode; onFail: () => void }, { fa
     this.props.onFail()
   }
   override render() {
-    return this.state.failed ? <p className="stage-note">La vue 3D n’a pas pu se charger. Recharge la page pour réessayer, le reste du site marche.</p> : this.props.children
+    return this.state.failed ? <p className="stage-note">{tr('shell.stageFailed')}</p> : this.props.children
   }
 }
