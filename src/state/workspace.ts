@@ -68,14 +68,23 @@ const SAVED = 'etabli.etat'
 
 function firstState(): SharedState {
   if (typeof window === 'undefined') return DEFAULT_STATE
-  const query = window.location.search.slice(1)
-  if (query) return decodeState(query)
+  let saved: string | null = null
   try {
-    const saved = window.localStorage.getItem(SAVED)
-    return saved ? { ...decodeState(saved), step: 'besoin' } : DEFAULT_STATE
+    saved = window.localStorage.getItem(SAVED)
   } catch {
-    return DEFAULT_STATE
+    // Navigation privée : rien de gardé.
   }
+  return startState(window.location.search.slice(1), saved)
+}
+
+/** La config de départ : l'adresse partagée d'abord, sinon celle gardée sur l'appareil. */
+export function startState(query: string, saved: string | null): SharedState {
+  // --- appli installée (pwa) : l'icône et les raccourcis ouvrent /?source=…, jamais un lien partagé.
+  // La config gardée passe alors avant, l'adresse ne choisit que l'étape.
+  if (new URLSearchParams(query).has('source')) return { ...(saved ? decodeState(saved) : DEFAULT_STATE), step: decodeState(query).step }
+  // --- fin appli installée
+  if (query) return decodeState(query)
+  return saved ? { ...decodeState(saved), step: 'besoin' } : DEFAULT_STATE
 }
 
 const shared = (s: Workspace): SharedState => ({
