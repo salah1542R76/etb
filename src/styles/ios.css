@@ -491,3 +491,37 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .promo__text strong { font-size: var(--text-lg); color: var(--color-ink); }
 .promo__tag { font-size: var(--text-xs); color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .promo__go { justify-self: start; margin-top: var(--space-2xs); padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-accent-deep); color: var(--color-accent-ink); font-weight: 600; }
+
+/* ===== Montage en 3D (assembly.tsx) ===== */
+.assembly-entry { display: grid; gap: var(--space-xs); padding: var(--space-md); border-radius: var(--radius-card); background: var(--card); }
+.assembly-entry h2 { font-size: var(--text-lg); }
+.assembly-entry p { color: var(--color-ink-2); }
+.assembly-entry .note { color: var(--color-muted); }
+/* Un mode à part : ni onglets d'étapes ni outils de la visite, le tiroir descend jusqu'en bas. */
+.shell[data-assembly] .dock, .shell[data-assembly] .scene-tools { display: none; }
+.shell[data-assembly] { --dock-h: env(safe-area-inset-bottom, 0px); }
+@media (min-width: 48.01rem) { .shell[data-assembly] .panel { bottom: var(--space-md); } }
+.assembly { display: grid; gap: var(--space-sm); padding: 0 var(--space-lg) var(--space-lg); }
+.assembly__head { display: grid; gap: var(--space-2xs); }
+.assembly__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.assembly__top .btn--quiet { min-height: 44px; }
+.assembly__count { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.assembly__bar { height: 6px; border-radius: var(--radius-pill); background: var(--press); overflow: hidden; }
+.assembly__bar span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width var(--dur-short) var(--ease-out); }
+/* Les commandes restent sous le doigt quand on fait défiler l'explication. */
+.assembly { --gutter: var(--space-lg); }
+.assembly__controls { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2xs); margin-inline: calc(var(--gutter) * -1); padding: var(--space-2xs) var(--gutter); background: var(--glass-solid); }
+.assembly__controls .btn { min-height: 44px; padding-inline: var(--space-2xs); font-size: var(--text-sm); }
+.assembly__controls .btn--primary { min-height: 44px; font-size: var(--text-sm); }
+.assembly__info { display: grid; gap: var(--space-2xs); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: var(--color-accent-soft); }
+.assembly__info h2 { font-size: var(--text-md); }
+.assembly__text { display: grid; gap: var(--space-2xs); }
+.assembly__text h2 { margin-top: var(--space-xs); font-size: var(--text-md); }
+.assembly__text :is(ol, ul) { display: grid; gap: var(--space-2xs); padding-left: 1.2em; }
+.assembly__text ol { list-style: decimal; }
+.assembly__text ul { list-style: disc; }
+.assembly__text li { color: var(--color-ink-2); }
+@media (max-width: 48rem), (orientation: landscape) and (max-height: 30rem) {
+  .assembly { --gutter: var(--space-md); padding: 0 var(--space-md) var(--space-md); }
+}
+/* ===== Fin montage en 3D ===== */

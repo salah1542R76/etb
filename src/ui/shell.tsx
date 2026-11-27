@@ -1,11 +1,13 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { euros } from '../core/money'
 import { STEPS, type Step } from '../core/share'
+import { useAssembly } from '../state/assembly'
 import { useComfort, type RoomStyle, type Theme } from '../state/comfort'
 import { useRemote } from '../state/remote'
 import { play } from '../state/sound'
 import { useWallet } from '../state/wallet'
 import { useWorkspace, watchWorkspace, type Glow } from '../state/workspace'
+import { AssemblyPanel } from './assembly'
 import { Choice, Toggle } from './controls'
 import { Explore, SceneTools } from './explore'
 import { Glyph } from './glyphs'
@@ -83,6 +85,7 @@ export function Shell() {
   const [settings, setSettings] = useState(false)
   const walletOpen = useWallet((s) => s.panel)
   const withdraw = useWallet((s) => s.withdraw)
+  const assembling = useAssembly((s) => s.active)
   const [toast, setToast] = useState('')
   const closeSettings = useCallback(() => setSettings(false), [])
   const first = useRef(true)
@@ -138,7 +141,7 @@ export function Shell() {
   }, [step])
 
   return (
-    <div className="shell" data-step={step}>
+    <div className="shell" data-step={step} data-assembly={assembling || undefined}>
       <section className="stage" aria-label="Vue 3D">
         <Shield onFail={() => setReady(true)}>
           <Suspense fallback={null}>
@@ -188,13 +191,15 @@ export function Shell() {
       {settings && <Settings onClose={closeSettings} />}
       {walletOpen && <CreditsPanel />}
 
-      <Panel fit={step === '3d'} name={NAMES[step]}>
+      <Panel fit={step === '3d' || assembling} name={assembling ? 'Montage' : NAMES[step]}>
         <div ref={scroll} className="panel__scroll">
-          {step === 'besoin' && <Needs />}
-          {step === 'pc' && <PcStep />}
-          {step === 'setup' && <SetupStep />}
-          {step === '3d' && <Explore />}
-          {step === 'achat' && <Purchase />}
+          {/* Montage en 3D : un mode à part, avec ses propres commandes, à la place de l'étape. */}
+          {assembling && <AssemblyPanel />}
+          {!assembling && step === 'besoin' && <Needs />}
+          {!assembling && step === 'pc' && <PcStep />}
+          {!assembling && step === 'setup' && <SetupStep />}
+          {!assembling && step === '3d' && <Explore />}
+          {!assembling && step === 'achat' && <Purchase />}
           {/* Obligatoire tant qu'on vend (L221-21) : accessible depuis chaque étape. */}
           {withdraw && (
             <p className="note">

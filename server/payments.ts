@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { SECTIONS, fingerprint, keyOf, packOf, type Pack, type Section } from '../src/core/credits'
+import { ASSEMBLY_PRICE, SECTIONS, creditsText, fingerprint, keyOf, packOf, type Pack, type Section } from '../src/core/credits'
 import { decodeState } from '../src/core/share'
 import { createAuth } from './auth'
 import { createGuard, visitor, type Guard } from './guard'
@@ -73,6 +73,8 @@ const PRINT = z.string().regex(/^[a-z0-9]{6,16}$/)
 
 const CheckoutBody = z.object({ pack: z.string(), back: z.string().optional() })
 const ConfirmBody = z.object({ session: z.string().regex(/^cs_(test|live)_[A-Za-z0-9]{1,200}$/) })
+// Montage en 3D : identifiant de lancement tiré par le navigateur, empreinte `pc` de la config montée.
+const AssemblyBody = z.object({ launchId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), print: PRINT })
 const UnlockBody = z.object({ keys: z.strictObject({ pc: PRINT.optional(), peripheriques: PRINT.optional(), confort: PRINT.optional() }) })
 
 /** Identifiant du portefeuille : l'empreinte du jeton, que le serveur est seul à pouvoir relier au jeton. */
@@ -229,6 +231,35 @@ export function createPayments({ gateway, ledger, guard, publicUrl, mailer, admi
       return c.json({ paid: done.paid, credits: done.wallet.credits, unlocks: done.wallet.unlocks })
     }),
   )
+
+  // --- Montage en 3D (début) ---
+  /**
+   * Lance un montage : débite ASSEMBLY_PRICE une seule fois par `launchId` et donne le détail du PC de cette config (clé `pc`)
+   * dans le même mouvement. Le même `launchId` renvoyé (rechargement, double clic, réseau qui rejoue) ne débite plus rien.
+   */
+  routes.post(
+    '/api/assembly/start',
+    safely('montage', async (c) => {
+      const token = tokenOf(c)
+      if (!token) return c.json({ error: 'Portefeuille manquant. Recharge la page.' }, 401)
+      const body = AssemblyBody.safeParse(await c.req.json().catch(() => null))
+      if (!body.success) return c.json({ error: 'Demande de montage invalide.' }, 400)
+      const { launchId, print } = body.data
+      const who = identify(token)
+      if (who.admin) {
+        const view = ledger.view(who.wallet)
+        return c.json({ launchId, print, paid: 0, replay: false, admin: true, credits: view.credits, unlocks: view.unlocks })
+      }
+      const done = await ledger.spend(who.wallet, ASSEMBLY_PRICE, `montage:${launchId}`, [keyOf('pc', print)])
+      if (!done.ok && done.reason === 'credits')
+        return c.json({ error: `Le montage en 3D coûte ${creditsText(ASSEMBLY_PRICE)}. Il t’en manque ${(done.need - done.wallet.credits).toLocaleString('fr-FR')}.`, need: done.need, credits: done.wallet.credits }, 402)
+      if (!done.ok) return c.json({ error: 'Ce lancement appartient à un autre portefeuille. Relance le montage.' }, 409)
+      // Rejoué : on rend l'empreinte payée la première fois, pas celle demandée, pour ne rien débloquer de plus.
+      const paidPrint = done.keys[0]?.split(':')[1] ?? print
+      return c.json({ launchId, print: paidPrint, paid: done.paid, replay: done.replay, at: done.at, credits: done.wallet.credits, unlocks: done.wallet.unlocks })
+    }),
+  )
+  // --- Montage en 3D (fin) ---
 
   // Les événements Stripe peuvent dépasser la limite des autres routes : on leur laisse de la place.
   routes.post('/api/stripe/webhook', bodyLimit({ maxSize: 1_000_000, onError: (c) => c.json({ error: 'Événement trop gros.' }, 413) }), async (c) => {

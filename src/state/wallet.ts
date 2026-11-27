@@ -42,6 +42,12 @@ export interface Wallet {
   /** Regarde, sans rien changer, combien de crédits a le portefeuille de ce code. */
   peek(code: string): Promise<number | undefined>
   restore(code: string): Promise<boolean>
+  /**
+   * Montage en 3D : le serveur débite une seule fois par `launchId` et débloque le PC de cette config.
+   * Renvoie le reçu (empreinte payée), ou `undefined` (crédits manquants : le panneau s'ouvre avec le message).
+   */
+  /** `'autre'` : ce lancement appartient à un autre portefeuille (409), il faut un nouvel identifiant. */
+  startAssembly(launchId: string, print: string): Promise<{ print: string; paid: number; admin: boolean } | 'autre' | undefined>
 }
 
 const KEY = 'etabli.portefeuille'
@@ -64,6 +70,8 @@ interface Snapshot {
   email?: unknown
   admin?: unknown
   token?: unknown
+  print?: unknown
+  paid?: unknown
 }
 
 async function call(path: string, token: string | undefined, body?: unknown): Promise<{ ok: boolean; status: number; data: Snapshot }> {
@@ -289,6 +297,22 @@ export function createWallet(retryMs = 1500) {
           }
           return data.credits
         }, undefined),
+
+      // --- Montage en 3D (début) ---
+      startAssembly: (launchId, print) =>
+        working(async () => {
+          const { ok, status, data } = await call('/api/assembly/start', stored() ?? newToken(), { launchId, print })
+          if (ok && typeof data.print === 'string') {
+            adopt(data)
+            return { print: data.print, paid: typeof data.paid === 'number' ? data.paid : 0, admin: data.admin === true }
+          }
+          if (status === 402) {
+            adopt(data)
+            set({ panel: true, note: typeof data.error === 'string' ? data.error : 'Il te manque des crédits.' })
+          } else set({ note: typeof data.error === 'string' ? data.error : LOST })
+          return status === 409 ? 'autre' : undefined
+        }, undefined),
+      // --- Montage en 3D (fin) ---
 
       restore: (raw) =>
         working(async () => {

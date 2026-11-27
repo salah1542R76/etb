@@ -3,7 +3,7 @@ import { copyFile, mkdir, open, rename } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { openLedgerOn, type Ledger } from './ledger-core'
 
-export type { Entry, Ledger, UnlockResult, WalletView } from './ledger-core'
+export type { Entry, Ledger, SpendResult, UnlockResult, WalletView } from './ledger-core'
 
 function read(file: string): string | undefined {
   try {

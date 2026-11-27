@@ -123,3 +123,8 @@ export function fingerprint(prefs: Prefs, section: Section): string {
 
 /** Clé d'un déblocage : la section et l'empreinte de la config qu'on a payée. */
 export const keyOf = (section: Section, print: string): string => `${section}:${print}`
+
+// --- Montage en 3D (début) ---
+/** Prix d'un lancement du montage en 3D. Il inclut le détail du PC de la config montée (sa clé `pc`), sans supplément. */
+export const ASSEMBLY_PRICE = 600
+// --- Montage en 3D (fin) ---

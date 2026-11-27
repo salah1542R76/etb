@@ -11,6 +11,15 @@ export interface WalletView {
 
 export type UnlockResult = { ok: true; paid: number; wallet: WalletView } | { ok: false; need: number; wallet: WalletView }
 
+/**
+ * Résultat d'une dépense à référence unique. `replay` : cette référence était déjà payée par ce portefeuille, rien n'a été repris ;
+ * `paid` et `keys` sont alors ceux du premier passage. `taken` : la référence appartient à un autre portefeuille.
+ */
+export type SpendResult =
+  | { ok: true; paid: number; replay: boolean; at: number; keys: string[]; wallet: WalletView }
+  | { ok: false; reason: 'credits'; need: number; wallet: WalletView }
+  | { ok: false; reason: 'taken'; wallet: WalletView }
+
 export interface Entry {
   at: number
   wallet: string
@@ -27,6 +36,11 @@ export interface Ledger {
   revoke(paymentIntent: string): Promise<number>
   /** Débloque les sections demandées (section : empreinte de la config), au prix de celles qui restent à payer. */
   unlock(wallet: string, wanted: Partial<Record<Section, string>>): Promise<UnlockResult>
+  /**
+   * Dépense `credits` une seule fois pour `ref` (par exemple `montage:<id>`), et donne en même temps les clés `keys`, sans supplément.
+   * Rejouée avec la même référence, elle ne reprend jamais rien.
+   */
+  spend(wallet: string, credits: number, ref: string, keys?: readonly string[]): Promise<SpendResult>
   journal(): readonly Entry[]
   /**
    * Le registre complet en texte, pour une copie de sauvegarde. Passe derrière les mouvements déjà demandés :
@@ -67,6 +81,8 @@ const FileSchema = z.object({
   sessions: z.record(z.string(), z.object({ email: z.string(), at: z.number() })).default({}),
   /** Portefeuilles d'appareil versés dans un compte : un paiement qui leur arrive après va au compte. */
   merged: z.record(z.string(), z.string()).default({}),
+  /** Dépenses à référence unique (montage en 3D…), pour ne jamais débiter deux fois. Absent des registres plus anciens. */
+  spends: z.record(z.string(), z.object({ wallet: z.string(), credits: z.number().int().positive(), at: z.number(), keys: z.array(z.string()).default([]) })).default({}),
 })
 
 interface Wallet {
@@ -102,6 +118,7 @@ function emptyState() {
     accounts: new Map<string, { wallet: string; since: number }>(),
     sessions: new Map<string, { email: string; at: number }>(),
     merged: new Map<string, string>(),
+    spends: new Map<string, { wallet: string; credits: number; at: number; keys: string[] }>(),
   }
 }
 type State = ReturnType<typeof emptyState>
@@ -109,7 +126,7 @@ type State = ReturnType<typeof emptyState>
 /** Remplit `state` (vidé d'abord) avec le texte d'un registre. */
 function fill(state: State, text: string) {
   const data = FileSchema.parse(JSON.parse(text))
-  for (const container of [state.wallets, state.grants, state.voided, state.accounts, state.sessions, state.merged]) container.clear()
+  for (const container of [state.wallets, state.grants, state.voided, state.accounts, state.sessions, state.merged, state.spends]) container.clear()
   state.journal.splice(0)
   for (const [id, w] of Object.entries(data.wallets)) state.wallets.set(id, w)
   for (const [ref, g] of Object.entries(data.grants)) state.grants.set(ref, g)
@@ -118,6 +135,7 @@ function fill(state: State, text: string) {
   for (const [email, a] of Object.entries(data.accounts)) state.accounts.set(email, a)
   for (const [hash, s] of Object.entries(data.sessions)) state.sessions.set(hash, s)
   for (const [from, to] of Object.entries(data.merged)) state.merged.set(from, to)
+  for (const [ref, spent] of Object.entries(data.spends)) state.spends.set(ref, spent)
 }
 
 function parse(source: LedgerSource): State {
@@ -142,7 +160,7 @@ const newWalletId = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
  */
 export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date.now): Ledger {
   const state = parse(source)
-  const { wallets, grants, journal, voided, accounts, sessions, merged } = state
+  const { wallets, grants, journal, voided, accounts, sessions, merged, spends } = state
   let tail: Promise<unknown> = Promise.resolve()
   const serial = <T>(job: () => Promise<T>): Promise<T> => {
     const run = tail.then(job, job)
@@ -151,7 +169,7 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
   }
 
   const serialize = () =>
-    JSON.stringify({ v: 1, wallets: Object.fromEntries(wallets), grants: Object.fromEntries(grants), journal, voided: [...voided], accounts: Object.fromEntries(accounts), sessions: Object.fromEntries(sessions), merged: Object.fromEntries(merged) })
+    JSON.stringify({ v: 1, wallets: Object.fromEntries(wallets), grants: Object.fromEntries(grants), journal, voided: [...voided], accounts: Object.fromEntries(accounts), sessions: Object.fromEntries(sessions), merged: Object.fromEntries(merged), spends: Object.fromEntries(spends) })
 
   /** Écrit, et en cas d'échec remet tout comme avant : pour les mouvements qui touchent beaucoup de choses à la fois. */
   async function persistOrUndo(before: string) {
@@ -264,6 +282,25 @@ export function openLedgerOn(source: LedgerSource = {}, now: () => number = Date
         }
         return { ok: true, paid: cost, wallet: view(wallet) }
       }),
+
+    spend: async (wallet, credits, ref, keys = []) => {
+      if (!Number.isSafeInteger(credits) || credits <= 0) throw new RangeError(`Crédits invalides : ${credits}`)
+      return serial(async (): Promise<SpendResult> => {
+        const done = spends.get(ref)
+        // Même référence : le premier passage fait foi. Un portefeuille d'appareil versé dans un compte reste le même payeur.
+        if (done) return resolve(done.wallet) === resolve(wallet) ? { ok: true, paid: done.credits, replay: true, at: done.at, keys: [...done.keys], wallet: view(wallet) } : { ok: false, reason: 'taken', wallet: view(wallet) }
+        const w = wallets.get(wallet)
+        if (!w || w.credits < credits) return { ok: false, reason: 'credits', need: credits, wallet: view(wallet) }
+        const before = serialize()
+        const t = now()
+        w.credits -= credits
+        for (const key of keys) if (!w.unlocks.includes(key)) w.unlocks.push(key)
+        spends.set(ref, { wallet, credits, at: t, keys: [...keys] })
+        record({ at: t, wallet, kind: 'spend', delta: -credits, ref })
+        await persistOrUndo(before)
+        return { ok: true, paid: credits, replay: false, at: t, keys: [...keys], wallet: view(wallet) }
+      })
+    },
 
     session: (tokenHash) => {
       const s = sessions.get(tokenHash)
