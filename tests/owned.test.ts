@@ -219,3 +219,28 @@ describe('le magasin d’état', () => {
     expect(s().prefs.owned?.gpu).toBe('gpu-3060')
   })
 })
+
+describe('le budget avec une pièce générique', () => {
+  // Une pièce générique n'a pas d'offre : comptée à l'infini, elle faisait sauter toutes les gardes du budget.
+  for (const budget of [800, 1500, 3000]) {
+    test.each(KINDS.map((k) => [k]))(`%s générique à ${budget} € : le reste tient dans le budget`, (kind) => {
+      const build = customise({ ...DEFAULT_PREFS, budget, owned: { [kind]: OWNED_DEFAULT[kind] } }, {})
+      expect(build.total).toBeLessThanOrEqual(budget)
+      expect(build.lines.find((l) => l.part.kind === kind)?.owned).toBe(true)
+    })
+  }
+})
+
+describe('les préréglages', () => {
+  test('appliquer un préréglage garde les pièces déjà à toi', async () => {
+    const { PRESETS } = await import('../src/core/presets')
+    const { useWorkspace } = await import('../src/state/workspace')
+    const s = () => useWorkspace.getState()
+    s().setOwned('gpu', 'gpu-3060')
+    const preset = PRESETS[0]!
+    s().applyPreset(preset.prefs)
+    expect(s().prefs.owned?.gpu).toBe('gpu-3060')
+    expect(s().prefs.budget).toBe(preset.prefs.budget)
+    s().setOwned('gpu', undefined)
+  })
+})

@@ -388,7 +388,9 @@ function comfort(p: Part, prefs: Prefs): number {
 
 function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: number): BuildParts {
   let current = parts
-  const price = (p: Part) => bestOffer(p, prefs.stores)?.price ?? Infinity
+  const mine = ownedParts(prefs)
+  // Déjà à toi : 0 €. Une pièce générique n'a aucune offre, son prix infini casserait chaque garde du budget.
+  const price = (p: Part) => (mine[p.kind]?.id === p.id ? 0 : (bestOffer(p, prefs.stores)?.price ?? Infinity))
   const total = (b: BuildParts) => KINDS.reduce((n, k) => n + price(b[k]), 0)
   /** Un processeur plus gourmand peut demander une alimentation ou un refroidissement plus forts : on les ajoute au prix. */
   const fix = (b: BuildParts): BuildParts | undefined => {

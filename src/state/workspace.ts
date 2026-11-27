@@ -158,7 +158,8 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     past: [],
     future: [],
 
-    applyPreset: (patch) => change({ prefs: { ...get().prefs, ...patch }, custom: {}, choice: {} }),
+    // Les pièces déjà à toi sont des faits, pas des goûts : un préréglage ne les efface pas.
+    applyPreset: (patch) => change({ prefs: { ...get().prefs, ...patch, owned: get().prefs.owned }, custom: {}, choice: {} }),
     setInsets: (insets) => {
       const now = get().insets
       if (Math.abs(now.left - insets.left) > 1 || Math.abs(now.bottom - insets.bottom) > 1) set({ insets })
