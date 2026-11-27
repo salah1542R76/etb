@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Glow } from '../state/workspace'
+import { contactTexture, sheenTexture } from './textures'
 
 const cache = new Map<string, THREE.Material>()
 const memo = <M extends THREE.Material>(key: string, make: () => M): M => {
@@ -56,6 +57,21 @@ export const copper = solid('copper', { color: '#c88158', roughness: 0.28, metal
 export const gold = solid('gold', { color: '#d9b65b', roughness: 0.3, metalness: 0.9 })
 export const rubber = solid('rubber', { color: '#191a1c', roughness: 0.92 })
 export const chip = solid('chip', { color: '#121416', roughness: 0.35 })
+
+/** Peigne de contacts dorés, rayé par sa texture : sert avec `strip`, une bande par contact. */
+export const contacts = () => memo('contacts', () => new THREE.MeshStandardMaterial({ color: '#ffffff', map: contactTexture(), roughness: 0.3, metalness: 0.85 }))
+
+/**
+ * Verre trempé du flanc : presque invisible, avec deux reflets obliques peints dans l'opacité
+ * pour qu'on sente la vitre sans cacher les pièces. Une seule matière, aucun appel de dessin en plus.
+ */
+export const paneGlass = (opacity = 0.07) =>
+  memo(`pane:${opacity}`, () => {
+    const m = new THREE.MeshPhysicalMaterial({ color: '#e3ece9', roughness: 0.03, metalness: 0, transparent: true, opacity, envMapIntensity: 0.9, depthWrite: false })
+    m.specularIntensity = 0.7
+    m.alphaMap = sheenTexture()
+    return m
+  })
 
 export const glass = (tint = '#dfe9e6', opacity = 0.14) =>
   memo(`glass:${tint}:${opacity}`, () => {

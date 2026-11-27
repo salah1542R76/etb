@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { LITE, lod } from './detail'
 
 const cache = new Map<string, THREE.BufferGeometry>()
 const memo = <G extends THREE.BufferGeometry>(key: string, make: () => G): G => {
@@ -14,16 +15,43 @@ const memo = <G extends THREE.BufferGeometry>(key: string, make: () => G): G => 
 const k = (...n: (number | string)[]) => n.map((x) => (typeof x === 'number' ? Math.round(x * 1000) / 1000 : x)).join(',')
 
 /** Boîte aux arêtes adoucies : la forme de presque tout ce qui est moulé. */
-export const roundedBox = (w: number, h: number, d: number, r = 0.04, seg = 3) =>
-  memo(`rb:${k(w, h, d, r, seg)}`, () => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01)))
+// Sur un appareil modeste, deux pas d'arrondi au lieu de trois : la moitié des triangles, la même silhouette.
+export const roundedBox = (w: number, h: number, d: number, r = 0.04, seg = 3) => {
+  const s = LITE ? Math.min(seg, 2) : seg
+  return memo(`rb:${k(w, h, d, r, s)}`, () => new RoundedBoxGeometry(w, h, d, s, Math.min(r, w / 2.01, h / 2.01, d / 2.01)))
+}
 
-export const cylinder = (top: number, bottom: number, h: number, seg = 48, open = false) =>
-  memo(`cy:${k(top, bottom, h, seg, open ? 1 : 0)}`, () => new THREE.CylinderGeometry(top, bottom, h, seg, 1, open))
+/**
+ * Bande de contacts, longue selon z : la coordonnée u court le long de la bande, une unité par contact,
+ * pour qu'une texture répétée dessine chaque contact sur toutes les faces.
+ */
+export const strip = (w: number, h: number, len: number, pitch: number) =>
+  memo(`st:${k(w, h, len, pitch)}`, () => {
+    const g = new THREE.BoxGeometry(w, h, len)
+    const pos = g.attributes.position as THREE.BufferAttribute
+    const uv = g.attributes.uv as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getZ(i) / len + 0.5) * (len / pitch), 0.5)
+    return g
+  })
 
-export const torus = (r: number, tube: number, seg = 64, arc = Math.PI * 2) =>
-  memo(`to:${k(r, tube, seg, arc)}`, () => new THREE.TorusGeometry(r, tube, 14, seg, arc))
+/** Boîte à arêtes vives : vis, composants, broches. Douze triangles. */
+export const box = (w: number, h: number, d: number) => memo(`bx:${k(w, h, d)}`, () => new THREE.BoxGeometry(w, h, d))
 
-export const sphere = (r: number, seg = 32) => memo(`sp:${k(r, seg)}`, () => new THREE.SphereGeometry(r, seg, seg / 2))
+export const cylinder = (top: number, bottom: number, h: number, seg = 48, open = false) => {
+  const s = lod(seg, 6)
+  return memo(`cy:${k(top, bottom, h, s, open ? 1 : 0)}`, () => new THREE.CylinderGeometry(top, bottom, h, s, 1, open))
+}
+
+export const torus = (r: number, tube: number, seg = 64, arc = Math.PI * 2, sides = 14) => {
+  const s = lod(seg)
+  const t = lod(sides, 6)
+  return memo(`to:${k(r, tube, s, arc, t)}`, () => new THREE.TorusGeometry(r, tube, t, s, arc))
+}
+
+export const sphere = (r: number, seg = 32) => {
+  const s = lod(seg)
+  return memo(`sp:${k(r, s)}`, () => new THREE.SphereGeometry(r, s, s / 2))
+}
 
 export const plane = (w: number, h: number) => memo(`pl:${k(w, h)}`, () => new THREE.PlaneGeometry(w, h))
 
@@ -103,28 +131,50 @@ export const mouseShell = () =>
     return g
   })
 
-/** Pale de ventilateur, vrillée. */
-export const fanBlade = (r: number, blades = 7) =>
-  memo(`fb:${k(r, blades)}`, () => {
+/**
+ * Rotor de ventilateur : pales vrillées et moyeu en une seule forme, donc un seul appel de dessin par ventilateur.
+ * Chaque pale s'élargit vers le bout, part en flèche vers l'avant et se creuse un peu, comme une pale moulée.
+ */
+export const fanRotor = (r: number, depth: number, blades = 7) =>
+  memo(`fr2:${k(r, depth, blades, LITE ? 1 : 0)}`, () => {
     const list: THREE.BufferGeometry[] = []
-    const inner = r * 0.34
-    const outer = r * 0.94
+    const hub = r * 0.34
+    const outer = r * 0.95
+    const spread = (Math.PI * 2) / blades
     for (let b = 0; b < blades; b++) {
-      const g = new THREE.PlaneGeometry(1, 1, 10, 4)
+      const g = new THREE.PlaneGeometry(1, 1, LITE ? 5 : 10, LITE ? 2 : 4)
       const pos = g.attributes.position as THREE.BufferAttribute
       for (let i = 0; i < pos.count; i++) {
         const u = pos.getX(i) + 0.5
         const v = pos.getY(i) + 0.5
-        const rad = inner + (outer - inner) * u
-        const spread = (Math.PI * 2) / blades
-        const a = b * spread + (v - 0.5) * spread * 0.82 + u * 0.55
-        pos.setXYZ(i, Math.cos(a) * rad, Math.sin(a) * rad, (v - 0.5) * r * (0.34 - u * 0.12))
+        const chord = spread * (0.5 + 0.34 * u)
+        // Bout de pale arrondi : les coins extérieurs reculent un peu.
+        const rad = (hub * 0.94 + (outer - hub * 0.94) * u) * (1 - 0.05 * u ** 6 * (2 * v - 1) ** 2)
+        const a = b * spread + (v - 0.5) * chord + 0.45 * u + 0.22 * u * u
+        const z = (v - 0.5) * r * (0.36 - 0.15 * u) + r * 0.035 * Math.sin(Math.PI * v)
+        pos.setXYZ(i, Math.cos(a) * rad, Math.sin(a) * rad, z)
       }
       g.computeVertexNormals()
       list.push(g)
     }
+    const cap = new THREE.LatheGeometry(hubProfile(hub, depth * 0.62).map((p) => new THREE.Vector2(...p)), lod(32))
+    cap.rotateX(Math.PI / 2)
+    list.push(cap)
     return mergeSimple(list)
   })
+
+/** Moyeu tourné, arêtes chanfreinées : il accroche la lumière sur son pourtour. */
+export const hubProfile = (r: number, h: number): [number, number][] => {
+  const c = Math.min(r * 0.18, h * 0.3)
+  return [
+    [0, -h / 2],
+    [r - c, -h / 2],
+    [r, -h / 2 + c],
+    [r, h / 2 - c],
+    [r - c, h / 2],
+    [0, h / 2],
+  ]
+}
 
 function mergeSimple(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const position: number[] = []
@@ -173,7 +223,7 @@ export const fanFrame = (size: number, depth: number, hole = 0.47) =>
       screw.absarc(x! * size * 0.41, y! * size * 0.41, size * 0.032, 0, Math.PI * 2, true)
       s.holes.push(screw)
     }
-    const g = new THREE.ExtrudeGeometry(s, { depth: depth - 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 40 })
+    const g = new THREE.ExtrudeGeometry(s, { depth: depth - 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: LITE ? 1 : 2, curveSegments: lod(40) })
     g.translate(0, 0, -depth / 2 + 0.01)
     return g
   })
@@ -202,9 +252,28 @@ export const frame = (w: number, h: number, border: number, depth: number, r = 0
     return g
   })
 
-export const tube = (points: [number, number, number][], radius: number, seg = 48) =>
-  memo(`tu:${k(radius, seg, ...points.flat())}`, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), seg, radius, 12, false))
+export const tube = (points: [number, number, number][], radius: number, seg = 48, sides = 12) => {
+  const s = lod(seg)
+  const t = lod(sides, 6)
+  return memo(`tu:${k(radius, s, t, ...points.flat())}`, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), s, radius, t, false))
+}
 
 /** Profil tourné autour de l'axe vertical. */
-export const lathe = (points: [number, number][], seg = 48) =>
-  memo(`la:${k(seg, ...points.flat())}`, () => new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), seg))
+export const lathe = (points: [number, number][], seg = 48) => {
+  const s = lod(seg)
+  return memo(`la:${k(s, ...points.flat())}`, () => new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), s))
+}
+
+/**
+ * Peigne de contacts coupé par des détrompeurs : début et longueur de chaque groupe, depuis le premier contact.
+ * Ex. carte graphique PCI Express x16 : 11 puis 71 contacts au pas de 1 mm de chaque côté (82 par face).
+ */
+export function edgeSegments(groups: number[], pitch: number, key: number): [number, number][] {
+  const out: [number, number][] = []
+  let at = 0
+  for (const n of groups) {
+    out.push([at, n * pitch])
+    at += n * pitch + key
+  }
+  return out
+}

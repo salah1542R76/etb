@@ -144,16 +144,70 @@ export const meshTexture = () => {
   return t
 }
 
-/** Ailettes de radiateur vues de dessus : fines lames serrées, sombres entre elles. */
+/**
+ * Faisceau de radiateur vu de dessus : tubes plats (bandes claires) et, entre eux, ailettes en accordéon serrées.
+ * Un motif = un tube et ses ailettes, à peu près 9 mm de large ; répété sur la largeur et la longueur.
+ */
 export const finTexture = () => {
-  const t = paint('fins', 8, 64, (c, w, h) => {
-    c.fillStyle = '#fff'
+  const t = paint('fins2', 32, 16, (c, w, h) => {
+    c.fillStyle = '#3c3c3c'
     c.fillRect(0, 0, w, h)
-    c.fillStyle = '#5a5a5a'
-    for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 2)
+    for (let y = 0; y < h; y += 4) {
+      c.fillStyle = '#e8e8e8'
+      c.fillRect(6, y, w - 6, 1)
+      c.fillStyle = '#9a9a9a'
+      c.fillRect(6, y + 1, w - 6, 1)
+    }
+    c.fillStyle = '#f4f4f4'
+    c.fillRect(0, 0, 5, h)
+    c.fillStyle = '#7a7a7a'
+    c.fillRect(5, 0, 1, h)
   })
   t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(1, 18)
+  t.repeat.set(13, 70)
+  return t
+}
+
+/**
+ * Opacité d'une vitre : un fond presque clair et deux bandes obliques un peu plus présentes, comme un reflet de fenêtre.
+ * Lue en niveaux de gris (canal vert) par `alphaMap`, multipliée par l'opacité de la matière.
+ */
+export const sheenTexture = () =>
+  paint(
+    'sheen',
+    256,
+    256,
+    (c, w, h) => {
+      c.fillStyle = '#808080'
+      c.fillRect(0, 0, w, h)
+      const band = (x: number, width: number, peak: string) => {
+        const g = c.createLinearGradient(x - width, 0, x + width, 0)
+        g.addColorStop(0, 'rgba(255,255,255,0)')
+        g.addColorStop(0.5, peak)
+        g.addColorStop(1, 'rgba(255,255,255,0)')
+        c.save()
+        c.translate(w / 2, h / 2)
+        c.rotate(-0.5)
+        c.translate(-w / 2, -h / 2)
+        c.fillStyle = g
+        c.fillRect(x - width, -h, width * 2, h * 3)
+        c.restore()
+      }
+      band(78, 34, 'rgba(255,255,255,.95)')
+      band(132, 12, 'rgba(255,255,255,.7)')
+    },
+    false,
+  )
+
+/** Contacts dorés d'un peigne : une bande dorée par motif, un filet de circuit entre deux. */
+export const contactTexture = () => {
+  const t = paint('contacts', 16, 4, (c, w, h) => {
+    c.fillStyle = '#e2c06a'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#1d2a24'
+    c.fillRect(12, 0, 4, h)
+  })
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
   return t
 }
 
@@ -201,21 +255,41 @@ export const textTexture = (text: string, color: string, w = 512, h = 96, size =
     c.fillText(text, align === 'center' ? w / 2 : 6, h / 2, w - 12)
   })
 
-/** Petit écran rond de pompe. */
+/**
+ * Écran rond de pompe : jauge graduée et température du processeur, comme l'affichage par défaut des pompes à écran.
+ * La valeur est un exemple fixe, pas une mesure.
+ */
 export const pumpScreen = () =>
-  paint('pump', 256, 256, (c) => {
-    c.fillStyle = '#07110e'
+  paint('pump2', 256, 256, (c) => {
+    const g = c.createRadialGradient(128, 128, 20, 128, 128, 128)
+    g.addColorStop(0, '#0d1f1a')
+    g.addColorStop(1, '#040807')
+    c.fillStyle = g
     c.fillRect(0, 0, 256, 256)
+    // Graduations sur trois quarts de tour, puis l'arc rempli jusqu'à la valeur.
+    for (let i = 0; i <= 30; i++) {
+      const a = Math.PI * 0.75 + (i / 30) * Math.PI * 1.5
+      c.strokeStyle = i % 5 ? 'rgba(143,240,194,.35)' : 'rgba(220,255,238,.8)'
+      c.lineWidth = i % 5 ? 2 : 3
+      c.beginPath()
+      c.moveTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112)
+      c.lineTo(128 + Math.cos(a) * (i % 5 ? 104 : 98), 128 + Math.sin(a) * (i % 5 ? 104 : 98))
+      c.stroke()
+    }
     c.strokeStyle = '#8ff0c2'
     c.lineWidth = 10
+    c.lineCap = 'round'
     c.beginPath()
-    c.arc(128, 128, 96, Math.PI * 0.75, Math.PI * 1.9)
+    c.arc(128, 128, 88, Math.PI * 0.75, Math.PI * 1.75)
     c.stroke()
     c.fillStyle = '#f2fff8'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = '700 74px "Schibsted Grotesk", sans-serif'
-    c.fillText('42°', 134, 132)
+    c.font = '700 70px "Schibsted Grotesk", sans-serif'
+    c.fillText('42°', 132, 126)
+    c.fillStyle = 'rgba(200,240,222,.75)'
+    c.font = '600 22px "Schibsted Grotesk", sans-serif'
+    c.fillText('CPU', 128, 178)
   })
 
 // --- La pièce ---
