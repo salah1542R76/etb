@@ -109,7 +109,8 @@ export function MainBoard({ board, plan }: { board: Board; plan: TowerPlan }) {
           kit.add(box(0.008, big ? 0.03 : 0.018, big ? 0.05 : 0.026), rnd() > 0.5 ? chip : steel(false), on(0.004, y0 + (y1 - y0) * rnd(), z0 + (z1 - z0) * rnd()), [rnd() > 0.5 ? Math.PI / 2 : 0, 0, 0])
         }
     },
-    [board.id, plan, white],
+    // Valeurs simples seulement : un nouveau `plan` à chaque changement du bureau ne doit pas reconstruire hors du regroupement.
+    [board.id, white, top, back, w, h, y, z, cpuY, cpuZ],
   )
 
   return (

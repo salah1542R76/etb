@@ -9,6 +9,7 @@ import { useWorkspace } from '../state/workspace'
 import { Desktop } from './desktop'
 import { LabelTracker, Labels } from './labels'
 import { planScene, type SceneLayout } from './layout'
+import { strays } from './merge'
 import { pickTier, shouldDraw } from './quality'
 import { CAMERA, Rig } from './rig'
 import { Room } from './room'
@@ -218,7 +219,7 @@ function Probe() {
   const controls = useThree((s) => s.controls)
   useEffect(() => {
     gl.info.autoReset = false
-    Object.assign(window, { scene3d: { gl, scene, camera, controls, last: { calls: 0, triangles: 0 } } })
+    Object.assign(window, { scene3d: { gl, scene, camera, controls, last: { calls: 0, triangles: 0 }, strays: () => strays(scene) } })
   }, [gl, scene, camera, controls])
   useFrame(() => {
     // La première image peut passer avant l'effet qui crée la boîte.

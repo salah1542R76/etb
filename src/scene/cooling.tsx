@@ -137,7 +137,8 @@ export function LiquidCooler({ cooler, plan }: { cooler: Cooler; plan: TowerPlan
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) k.add(cylinder(0.045, 0.045, 0.06, 16), brushed, [sx * 0.33, sy * 0.33, 0.07], [Math.PI / 2, 0, 0])
       })
     },
-    [cooler.id, plan],
+    // Valeurs simples seulement : `plan` change d'objet à chaque changement du bureau.
+    [cooler.id, plan.pump, cy, cz, x, y, z, unit, n, length, port],
   )
   return (
     <group>

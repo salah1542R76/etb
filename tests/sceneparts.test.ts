@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { describe, expect, test } from 'vitest'
 import { facets, lod } from '../src/scene/detail'
 import { box, cylinder, edgeSegments, fanRotor, roundedBox, strip } from '../src/scene/shapes'
+import { fuse, strays } from '../src/scene/merge'
 
 const triangles = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3
 
@@ -85,5 +86,26 @@ describe('formes bon marché', () => {
   test('une vis ou un composant coûte douze triangles, bien moins qu’une boîte arrondie', () => {
     expect(triangles(box(0.02, 0.02, 0.02))).toBe(12)
     expect(triangles(roundedBox(0.02, 0.02, 0.02, 0.005))).toBeGreaterThan(100)
+  })
+})
+
+describe('regroupement des formes', () => {
+  const material = new THREE.MeshStandardMaterial()
+  const piece = () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material)
+
+  test('une forme ajoutée après coup sous un modèle fondu est comptée, pas avant', () => {
+    const scene = new THREE.Group()
+    const model = new THREE.Group()
+    scene.add(model)
+    model.add(piece(), piece(), piece())
+    const undo = fuse(model)
+    expect(model.children).toHaveLength(1)
+    expect(strays(scene)).toBe(0)
+    // Ce que faisait un détail reconstruit à chaque changement du bureau.
+    model.add(piece())
+    expect(strays(scene)).toBe(1)
+    undo()
+    expect(strays(scene)).toBe(0)
+    expect(model.children).toHaveLength(4)
   })
 })

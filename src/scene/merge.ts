@@ -104,29 +104,49 @@ function mergeable(o: THREE.Object3D): o is THREE.Mesh {
  * ce qui réagit au pointeur. Renvoie la fonction qui remet les choses comme avant.
  */
 export function fuse(root: THREE.Object3D): () => void {
-  root.updateWorldMatrix(true, true)
-  inverse.copy(root.matrixWorld).invert()
-  const kit = new Kit()
-  const taken: { mesh: THREE.Mesh; parent: THREE.Object3D }[] = []
-  const walk = (o: THREE.Object3D) => {
-    if ((o !== root && o.userData.live) || !o.visible) return
-    if (o !== root && mergeable(o) && o.parent) {
-      relative.multiplyMatrices(inverse, o.matrixWorld)
-      if (relative.determinant() > 0) {
-        kit.put(o.geometry, o.material as THREE.Material, relative, o.castShadow, o.receiveShadow)
-        taken.push({ mesh: o, parent: o.parent })
-      }
-    }
-    for (const child of o.children) walk(child)
-  }
-  walk(root)
+  const taken = loose(root).map((mesh) => ({ mesh, parent: mesh.parent! }))
   if (taken.length < 2) return () => {}
+  const kit = new Kit()
+  for (const { mesh } of taken) {
+    relative.multiplyMatrices(inverse, mesh.matrixWorld)
+    kit.put(mesh.geometry, mesh.material as THREE.Material, relative, mesh.castShadow, mesh.receiveShadow)
+  }
   const merged = kit.build()
   for (const { mesh } of taken) mesh.removeFromParent()
   root.add(merged)
+  root.userData.merged = merged
   return () => {
+    delete root.userData.merged
     merged.removeFromParent()
     for (const child of merged.children) (child as THREE.Mesh).geometry.dispose()
     for (const { mesh, parent } of taken) parent.add(mesh)
   }
+}
+
+/** Formes que `fuse` prendrait sous `root`, en sautant ce qu'il a déjà fondu. Laisse `inverse` sur le repère de `root`. */
+function loose(root: THREE.Object3D): THREE.Mesh[] {
+  root.updateWorldMatrix(true, true)
+  inverse.copy(root.matrixWorld).invert()
+  const found: THREE.Mesh[] = []
+  const walk = (o: THREE.Object3D) => {
+    if ((o !== root && o.userData.live) || !o.visible || o === root.userData.merged) return
+    if (o !== root && mergeable(o) && o.parent) {
+      relative.multiplyMatrices(inverse, o.matrixWorld)
+      // Une forme en miroir retournerait ses faces une fois fondue : elle reste à part.
+      if (relative.determinant() > 0) found.push(o)
+    }
+    for (const child of o.children) walk(child)
+  }
+  walk(root)
+  return found
+}
+
+/**
+ * Formes apparues après coup sous un modèle déjà fondu : chacune coûte un appel de dessin de plus.
+ * Doit rester à 0 ; un détail reconstruit sans que le modèle change en ajoute (sonde de développement).
+ */
+export function strays(scene: THREE.Object3D): number {
+  const roots: THREE.Object3D[] = []
+  scene.traverse((o) => o.userData.merged && roots.push(o))
+  return roots.reduce((n, root) => n + loose(root).length, 0)
 }

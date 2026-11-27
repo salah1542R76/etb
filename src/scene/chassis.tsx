@@ -108,7 +108,8 @@ function CaseDetail({ plan, white }: { plan: TowerPlan; white: boolean }) {
       kit.add(cylinder(0.03, 0.03, 0.02, 16), chip, [W / 2 - 1.32, H + 0.002, front])
       kit.add(cylinder(0.035, 0.035, 0.02, 16), shellDeep(white), [W / 2 - 1.46, H + 0.004, front])
     },
-    [W, H, D, board, shroud, tray, white],
+    // Valeurs simples seulement : `plan.board` change d'objet à chaque changement du bureau.
+    [W, H, D, board.top, board.back, shroud, tray, white],
   )
   return <primitive object={detail} />
 }
