@@ -5,3 +5,9 @@
   Strict-Transport-Security: max-age=31536000
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+# Le service worker et le manifeste changent à chaque version : le navigateur doit toujours redemander.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Cache-Control: no-cache

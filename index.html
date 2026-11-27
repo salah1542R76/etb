@@ -17,10 +17,16 @@
         document.querySelectorAll('meta[name=theme-color]').forEach(function (m) { m.setAttribute('content', d ? '#16181d' : '#eef0f4') })
       } catch (e) {}
     </script>
+    <!-- Couleur du fond avant le style : l'ouverture de l'appli installée ne flashe pas en blanc. -->
+    <style>html { background: #eef0f4 } html[data-theme='dark'] { background: #16181d }</style>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <!-- iOS ignore le SVG et le manifeste pour l'icône de l'écran d'accueil. -->
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <!-- iOS ignore le SVG et le manifeste pour l'icône de l'écran d'accueil : une image pleine, sans transparence. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Établi" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   </head>
   <body>
     <div id="root"></div>

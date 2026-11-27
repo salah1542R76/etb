@@ -1,15 +1,29 @@
 {
+  "id": "/",
   "name": "Établi",
   "short_name": "Établi",
   "description": "Compose ton PC et ton setup, en 3D.",
   "lang": "fr",
-  "start_url": "/",
+  "dir": "ltr",
+  "scope": "/",
+  "start_url": "/?source=pwa",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#eef0f4",
   "theme_color": "#eef0f4",
+  "categories": ["shopping", "utilities", "productivity"],
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screenshot-narrow.jpg", "sizes": "390x844", "type": "image/jpeg", "form_factor": "narrow", "label": "Ta config de PC, pièce par pièce, sur téléphone" },
+    { "src": "/screenshot-wide.jpg", "sizes": "1280x800", "type": "image/jpeg", "form_factor": "wide", "label": "Ton PC en 3D, à côté de la liste des pièces, sur ordinateur" }
+  ],
+  "shortcuts": [
+    { "name": "Composer mon PC", "short_name": "Mon PC", "url": "/?source=raccourci&v=pc", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Voir ma config en 3D", "short_name": "En 3D", "url": "/?source=raccourci&v=3d", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

@@ -19,6 +19,7 @@ import { CreditsButton, CreditsPanel } from './wallet'
 import { soundscape } from './soundscape'
 import { PORTRAIT_PHONE, follow, releaseSpeed, settle, sheetStops, sheetTakes } from './sheet'
 import { SimDriver } from '../scene/simhost'
+import { InstallRow } from '../pwa-ui'
 
 /** La 3D pèse lourd : le reste s'affiche sans l'attendre. */
 const Stage = lazy(() => import('../scene/stage'))
@@ -424,6 +425,7 @@ function Settings({ onClose }: { onClose: () => void }) {
         <Toggle label="Nuit dans la pièce" checked={night} onChange={(n) => setView({ night: n })} />
         <Toggle label="Sons" checked={sound} onChange={(s) => set({ sound: s })} />
       </div>
+      <InstallRow />
       <button type="button" className="btn" data-sound="close" onClick={restart}>
         Tout recommencer
       </button>
