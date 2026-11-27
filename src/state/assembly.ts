@@ -11,20 +11,23 @@ const KEY = 'etabli.montage'
 interface Saved {
   launchId: string
   print: string
+  /** Demande partie sans réponse reçue : le serveur a peut-être déjà débité, on renverra le même identifiant. */
+  pending?: boolean
 }
 
 const read = (): Saved | undefined => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null
-    return saved && typeof saved.launchId === 'string' && typeof saved.print === 'string' ? (saved as Saved) : undefined
+    return saved && typeof saved.launchId === 'string' && typeof saved.print === 'string' ? { launchId: saved.launchId, print: saved.print, pending: saved.pending === true } : undefined
   } catch {
     return undefined
   }
 }
 
-const write = (saved: Saved) => {
+const write = (saved: Saved | undefined) => {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(saved))
+    if (saved) sessionStorage.setItem(KEY, JSON.stringify(saved))
+    else sessionStorage.removeItem(KEY)
   } catch {
     // Stockage refusé : relancer redemandera au serveur avec un nouvel identifiant.
   }
@@ -69,7 +72,10 @@ export const useAssembly = create<Assembly>()((set, get) => ({
   paidPrint: '',
   busy: false,
 
-  paidHere: (print) => read()?.print === print,
+  paidHere: (print) => {
+    const saved = read()
+    return saved?.print === print && !saved.pending
+  },
 
   launch: async () => {
     if (get().busy) return false
@@ -83,8 +89,11 @@ export const useAssembly = create<Assembly>()((set, get) => ({
       if (useWallet.getState().paywall) {
         const saved = read()
         const launchId = saved?.print === print ? saved.launchId : newLaunchId()
+        // Gardé avant l'appel : si la réponse se perd après le débit, le prochain essai renvoie le même identifiant et ne repaie pas.
+        if (!saved || saved.launchId !== launchId) write({ launchId, print, pending: true })
         const receipt = await useWallet.getState().startAssembly(launchId, print)
-        if (!receipt) return false
+        if (receipt === 'autre') write(undefined)
+        if (!receipt || receipt === 'autre') return false
         write({ launchId, print: receipt.print })
         paidPrint = receipt.print
       }

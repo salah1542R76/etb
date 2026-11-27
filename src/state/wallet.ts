@@ -46,7 +46,8 @@ export interface Wallet {
    * Montage en 3D : le serveur débite une seule fois par `launchId` et débloque le PC de cette config.
    * Renvoie le reçu (empreinte payée), ou `undefined` (crédits manquants : le panneau s'ouvre avec le message).
    */
-  startAssembly(launchId: string, print: string): Promise<{ print: string; paid: number; admin: boolean } | undefined>
+  /** `'autre'` : ce lancement appartient à un autre portefeuille (409), il faut un nouvel identifiant. */
+  startAssembly(launchId: string, print: string): Promise<{ print: string; paid: number; admin: boolean } | 'autre' | undefined>
 }
 
 const KEY = 'etabli.portefeuille'
@@ -309,7 +310,7 @@ export function createWallet(retryMs = 1500) {
             adopt(data)
             set({ panel: true, note: typeof data.error === 'string' ? data.error : 'Il te manque des crédits.' })
           } else set({ note: typeof data.error === 'string' ? data.error : LOST })
-          return undefined
+          return status === 409 ? 'autre' : undefined
         }, undefined),
       // --- Montage en 3D (fin) ---
 
