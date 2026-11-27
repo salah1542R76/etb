@@ -11,6 +11,7 @@ import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
 import { FinishList } from './finish'
 import { FpsPanel } from './fpspanel'
+import { GpuCompareButton } from './gpucompare'
 import { PartRow } from './partrow'
 import { PartSearch } from './partsearch'
 import { OwnedNotes, OwnedRow } from './owned'
@@ -84,6 +85,8 @@ export function PcStep() {
       <FinishList />
       <AssemblyEntry />
 
+      {/* Comparateur : catalogue public, la carte du PC est déjà visible dans l'aperçu. */}
+      <GpuCompareButton />
       {prefs.usage !== 'bureau' && <FpsPanel />}
 
       <Assistant label="Changer quelque chose" example="Plus silencieux, et 32 Go de mémoire" />

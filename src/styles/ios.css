@@ -570,3 +570,44 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .mine__tag { color: var(--color-accent-deep); font-weight: 600; white-space: nowrap; }
 .step:has(.mine__input:focus) .step__foot { display: none; }
 /* ===== Fin déjà à toi ===== */
+/* ===== Comparateur de cartes graphiques (gpucompare.tsx) : début ===== */
+/* Deux séries, bleu et orange de la palette neutre des graphiques : distinctes aussi pour les daltoniens. */
+:root { --cmp-a: #2a78d6; --cmp-b: #eb6834; }
+:root[data-theme='dark'] { --cmp-a: #3987e5; --cmp-b: #d95926; }
+.gpucmp-open { display: grid; }
+.gpucmp-open .btn { min-height: 44px; }
+.gpucmp { width: min(640px, calc(100% - 2 * var(--gutter))); max-height: calc(100dvh - 2 * var(--gutter)); margin: auto; padding: 0; border: 0; border-radius: var(--radius-card); background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow); overscroll-behavior: contain; }
+.gpucmp::backdrop { background: oklch(10% 0.01 258 / 0.45); }
+.gpucmp__in { display: grid; gap: var(--space-md); padding: var(--space-md); }
+.gpucmp__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.gpucmp__close { min-width: 44px; min-height: 44px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-pill); background: var(--well); font-weight: 600; cursor: pointer; }
+.gpucmp__pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-sm); }
+.gpucmp__card { display: grid; align-content: start; gap: var(--space-2xs); padding: var(--space-sm); border-radius: var(--radius-input); background: var(--well); }
+.gpucmp__label { display: flex; align-items: center; gap: var(--space-xs); font-weight: 600; }
+.gpucmp__swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--cmp-a); }
+.gpucmp__card[data-side='b'] .gpucmp__swatch { background: var(--cmp-b); }
+.gpucmp__search, .gpucmp__card select { width: 100%; min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--card); font: inherit; font-size: max(16px, var(--text-md)); }
+.gpucmp__specs { width: 100%; border-collapse: collapse; font-size: var(--text-sm); table-layout: fixed; }
+.gpucmp__specs th, .gpucmp__specs td { padding: var(--space-2xs) var(--space-2xs); border-bottom: 1px solid var(--color-rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.gpucmp__specs thead th { font-weight: 650; }
+.gpucmp__specs thead th::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--cmp-a); }
+.gpucmp__specs thead th[data-side='b']::before { background: var(--cmp-b); }
+.gpucmp__specs tbody th { width: 28%; font-weight: 500; color: var(--color-muted); }
+.gpucmp__block { display: grid; gap: var(--space-sm); }
+.gpucmp__chart { margin: 0; }
+.gpucmp__chart figcaption { margin-bottom: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; }
+.gpucmp__chart svg { display: block; overflow: visible; }
+.gpucmp__lbl { font-size: 13px; fill: var(--color-ink-2); }
+.gpucmp__val { font-size: 13px; font-weight: 600; fill: var(--color-ink); font-variant-numeric: tabular-nums; }
+.gpucmp__track { fill: var(--well); }
+.gpucmp__bar { fill: var(--cmp-a); }
+.gpucmp__bar[data-side='b'] { fill: var(--cmp-b); }
+.gpucmp__games { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.gpucmp__game { padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-input); background: var(--well); }
+.gpucmp__game .gpucmp__track { fill: var(--card); }
+.gpucmp__game h4 { margin-bottom: var(--space-2xs); font-size: var(--text-sm); }
+@media (max-width: 35.49rem) {
+  .gpucmp { width: 100%; max-width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+  .gpucmp__in { padding: var(--space-md) var(--gutter); }
+}
+/* ===== Comparateur de cartes graphiques : fin ===== */

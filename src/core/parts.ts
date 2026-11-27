@@ -113,6 +113,43 @@ const CPUS: Cpu[] = [
   cpu('cpu-285k', 'intel', 'Core Ultra 9 285K', 'LGA1851', [160, 24, 85, 126], { neuf: 524.99 }, { igpu: true, why: 'Le plus puissant d’Intel pour la création.' }),
 ]
 
+/**
+ * Génération de chaque puce, lue le 27/11/2026 : fiches Nvidia, AMD et Intel, tests Tom's Hardware (RTX 5050, GB207 Blackwell),
+ * KitGuru et StorageReview (RX 9070 GRE, Navi 48 RDNA 4), TechPowerUp et HotHardware (Arc B570 et B580, Xe2 Battlemage).
+ * Une puce absente d'ici n'affiche pas de génération plutôt qu'une supposée.
+ */
+const ARCH: Record<string, string> = {
+  'RX 580': 'Polaris',
+  'GTX 1660 Super': 'Turing',
+  'RTX 3050': 'Ampere',
+  'RTX 3060': 'Ampere',
+  'RTX 3060 Ti': 'Ampere',
+  'RTX 3070': 'Ampere',
+  'RTX 3080': 'Ampere',
+  'RTX 3090': 'Ampere',
+  'RX 6600': 'RDNA 2',
+  'RX 6700 XT': 'RDNA 2',
+  'RX 6800 XT': 'RDNA 2',
+  'RX 7800 XT': 'RDNA 3',
+  'RX 7900 XTX': 'RDNA 3',
+  'RTX 4060': 'Ada Lovelace',
+  'RTX 4070': 'Ada Lovelace',
+  'RTX 4070 Super': 'Ada Lovelace',
+  'RTX 5050': 'Blackwell',
+  'RTX 5060': 'Blackwell',
+  'RTX 5060 Ti': 'Blackwell',
+  'RTX 5070': 'Blackwell',
+  'RTX 5070 Ti': 'Blackwell',
+  'RTX 5080': 'Blackwell',
+  'RTX 5090': 'Blackwell',
+  'Arc B570': 'Battlemage',
+  'Arc B580': 'Battlemage',
+  'RX 9060 XT': 'RDNA 4',
+  'RX 9070 GRE': 'RDNA 4',
+  'RX 9070': 'RDNA 4',
+  'RX 9070 XT': 'RDNA 4',
+}
+
 const gpu = (
   id: string,
   vendor: Gpu['vendor'],
@@ -133,6 +170,7 @@ const gpu = (
   watts,
   length,
   fans,
+  ...(ARCH[chip] ? { arch: ARCH[chip] } : {}),
 })
 
 const GPUS: Gpu[] = [

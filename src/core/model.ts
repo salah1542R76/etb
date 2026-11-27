@@ -59,6 +59,8 @@ export interface Gpu extends Item {
   watts: number
   length: number
   fans: 0 | 2 | 3
+  /** Génération de la puce (Blackwell, RDNA 4…), seulement quand elle a été vérifiée. */
+  arch?: string
 }
 
 export interface Board extends Item {
