@@ -3,6 +3,7 @@ import { STORES, type Prefs, type Store } from '../core/model'
 import { PRESETS } from '../core/presets'
 import { STORE_INFO } from '../core/stores'
 import { useWorkspace } from '../state/workspace'
+import { AestheticChoice } from './aesthetic'
 import { Assistant } from './assistant'
 import { Button, Choice, Money, Toggle } from './controls'
 
@@ -79,6 +80,8 @@ export function Needs() {
       </section>
 
       <section className="group">
+        {/* Esthétique (ajout) : avant la couleur, que le style règle. */}
+        <AestheticChoice />
         <Choice
           label="Couleur"
           value={prefs.color}

@@ -21,6 +21,7 @@ import {
   type Ssd,
   type Store,
 } from './model'
+import { colorOf, finishReserve, litStyle, plainStyle } from './finish'
 import { LESSONS } from './lessons'
 import { findPart, partsOf } from './parts'
 
@@ -71,7 +72,70 @@ function taste(p: Part, prefs: Prefs): number {
     if (p.kind === 'case' && p.style === 'silence') euros += 60
     if (p.kind === 'psu') euros += (p.tier - 1) * 8
   }
+  return euros + looks(p, prefs)
+}
+
+// --- Esthétique (ajout) : prioritaire, ce qui se voit derrière la vitre pèse plus lourd, toujours en euros.
+// Rien ne filtre : la compatibilité et le budget restent vérifiés par la recherche, seul le classement change.
+
+/** Ce que vaut l'esthétique en plus des goûts de base. Zéro quand elle n'est pas prioritaire. */
+function looks(p: Part, prefs: Prefs): number {
+  if (!prefs.aesthetic) return 0
+  const color = colorOf(prefs)
+  const lit = litStyle(prefs)
+  const plain = plainStyle(prefs)
+  const premium = prefs.style === 'premium'
+  let euros = 0
+  // La couleur pèse 1,75 fois plus : les goûts de base la comptent une fois, ici le reste (tout ici si seul le style l'a fixée).
+  // Au-delà, un PC tout blanc sacrifiait trop de puissance pour une seule pièce assortie de plus.
+  if (color !== 'indifferent') {
+    const times = prefs.color === 'indifferent' ? 1.75 : 0.75
+    if (p.look === color) euros += LOOK_VALUE[p.kind] * times
+    else if (p.look === 'neutre') euros += LOOK_VALUE[p.kind] * 0.4 * times
+  }
+  const rgb = RGB_VALUE[p.kind] ?? 0
+  if (p.rgb && lit) euros += rgb * 1.5
+  if (p.rgb && plain) euros -= rgb
+  switch (p.kind) {
+    case 'case':
+      // Une vitre montre le PC ; une chambre arrière cache l'alimentation et les câbles.
+      if (p.style === 'panoramique') euros += plain ? 15 : 45
+      else if (p.style === 'vitre') euros += 25
+      else if (p.style === 'bois') euros += plain || premium ? 30 : 0
+      if (p.chamber) euros += 25
+      if (lit && p.rgb) euros += p.fans * 4
+      break
+    case 'cooler':
+      // L'écran de la pompe et le liquide se voient de loin ; un style sobre s'en passe.
+      if (p.lcd && !plain) euros += lit || premium ? 40 : 15
+      if (p.type === 'aio' && !plain) euros += lit || premium ? 20 : 10
+      break
+    case 'gpu':
+      if (p.rgb && premium) euros += 15
+      break
+    case 'ram':
+      if (p.rgb && (lit || premium)) euros += 20
+      break
+    case 'board':
+      if (premium) euros += p.tier * 10
+      break
+    case 'psu':
+      // Des câbles détachables : seuls ceux qui servent passent derrière la vitre.
+      euros += p.modular ? 15 : 0
+      if (premium) euros += p.tier * 5
+      break
+  }
   return euros
+}
+
+/** Ce que vaut une couleur unie quand aucune n'est imposée : chaque pièce visible assortie au boîtier. */
+const TOGETHER = 25
+const matches = (box: Case, p: Part) => p.look === box.look || p.look === 'neutre'
+
+/** Pièces visibles assorties au boîtier, en euros. Seulement en esthétique prioritaire sans couleur visée (sinon la couleur s'en charge). */
+function together(prefs: Prefs, box: Case, cooler: Cooler, gpu: Gpu, board: Board, ram: Ram): number {
+  if (!prefs.aesthetic || colorOf(prefs) !== 'indifferent') return 0
+  return (+matches(box, cooler) + +matches(box, gpu) + +matches(box, board) + +matches(box, ram)) * TOGETHER
 }
 
 /** Pièces visibles qui n'ont pas la couleur demandée. */
@@ -286,8 +350,13 @@ function search(prefs: Prefs, pool: Pools, limit: number): { best?: Candidate; c
       if (!psu) continue
       for (const pf of platforms) {
         let shell: (typeof shells)[number] | undefined
-        for (const s of shells)
-          if (s.box.p.gpuMax >= gpu.p.length && s.box.p.fits.includes(pf.board.p.size) && (!shell || s.cost < shell.cost)) shell = s
+        let shellCost = Infinity
+        for (const s of shells) {
+          if (s.box.p.gpuMax < gpu.p.length || !s.box.p.fits.includes(pf.board.p.size)) continue
+          // Esthétique : un boîtier assorti à la carte graphique et à la plateforme coûte moins dans le classement.
+          const cost = s.cost - together(prefs, s.box.p, s.cool.p, gpu.p, pf.board.p, pf.ram.p)
+          if (cost < shellCost) [shell, shellCost] = [s, cost]
+        }
         if (!shell) continue
         const price = cpu.price + gpu.price + pf.price + shell.price + psu.price + ssd.price
         const make = (score: number): Candidate => ({
@@ -297,7 +366,7 @@ function search(prefs: Prefs, pool: Pools, limit: number): { best?: Candidate; c
         })
         if (!low || price < low.price) low = make(0)
         if (price > limit) continue
-        const euros = [gpu, pf.board, pf.ram, shell.box, shell.cool, psu].reduce((n, x) => n + (x.price - x.cost), 0)
+        const euros = [gpu, pf.board, pf.ram, shell.box, shell.cool, psu].reduce((n, x) => n + (x.price - x.cost), 0) + together(prefs, shell.box.p, shell.cool.p, gpu.p, pf.board.p, pf.ram.p)
         // À puissance presque égale, la moins chère gagne : ce qui reste va au confort, pas à 1 % de puissance.
         const thrift = prefs.usage === 'bureau' ? price * 9e-4 : (THRIFT * price) / limit
         const score = Math.log(power(cpu.p, gpu.p, pf.ram.p, prefs)) + euros * tasteWeight - thrift
@@ -369,7 +438,10 @@ function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: numb
         const next = fix({ ...current, [kind]: x.p } as BuildParts)
         if (!next) continue
         const delta = total(next) - spent
-        const gain = KINDS.reduce((n, k) => n + comfort(next[k], prefs) - comfort(current[k], prefs), 0)
+        const gain =
+          KINDS.reduce((n, k) => n + comfort(next[k], prefs) - comfort(current[k], prefs), 0) +
+          together(prefs, next.case, next.cooler, next.gpu, next.board, next.ram) -
+          together(prefs, current.case, current.cooler, current.gpu, current.board, current.ram)
         if (gain <= 0 || delta <= 0.01 || spent + delta > limit) continue
         const ratio = gain / delta
         if (ratio < bar || (pick && ratio <= pick.ratio)) continue
@@ -397,7 +469,10 @@ function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: numb
 export function compose(input: Prefs, choice: StoreChoice = {}): Build {
   const prefs = normalise(input)
   const pool = pools(prefs)
-  let found = search(prefs, pool, prefs.budget)
+  // Esthétique : on garde de quoi payer les finitions (rallonges gainées, ventilateurs) quand le budget le permet. Zéro sinon.
+  let room = prefs.budget - finishReserve(prefs)
+  let found = search(prefs, pool, room)
+  if (!found.best && room < prefs.budget) found = search(prefs, pool, (room = prefs.budget))
   // Trop cher ou introuvable : on relâche les goûts, puis les marques, jamais les magasins.
   const looser: Partial<Prefs>[] = [
     { color: 'indifferent', rgb: 'indifferent', quiet: false, compact: false, minStorage: 500, minRam: 16 },
@@ -409,7 +484,7 @@ export function compose(input: Prefs, choice: StoreChoice = {}): Build {
     const next = search(relaxed, pools(relaxed), prefs.budget)
     found = { best: next.best, cheapest: patch.cpuBrand ? (found.cheapest ?? next.cheapest) : (next.cheapest ?? found.cheapest) }
   }
-  if (found.best) return toBuild(spendLeftover(found.best.parts, prefs, pool, prefs.budget), prefs, choice)
+  if (found.best) return toBuild(spendLeftover(found.best.parts, prefs, pool, room), prefs, choice)
   const parts = found.cheapest?.parts ?? lastResort(prefs)
   return toBuild(parts, prefs, choice)
 }

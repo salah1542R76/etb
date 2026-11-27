@@ -356,7 +356,7 @@ const pcCase = (
   [gpuMax, coolerMax, radMax, fans]: [number, number, 240 | 280 | 360, number],
   style: Case['style'],
   price: Price,
-  x: Extra,
+  x: Extra & { chamber?: boolean },
 ): Case => ({
   kind: 'case',
   ...base('case', id, brand, name, price, x),
@@ -366,11 +366,14 @@ const pcCase = (
   radMax,
   fans,
   style,
+  ...(x.chamber ? { chamber: true } : {}),
 })
 
 const CASES: Case[] = [
   pcCase('case-forge-m100', 'MSI', 'MAG Forge M100R', 'mATX', [300, 160, 240, 4], 'vitre', { neuf: 54.99 }, { rgb: true, why: 'Petit, quatre ventilateurs fournis, très bon prix.' }),
-  pcCase('case-pano-m100-w', 'MSI', 'MAG Pano M100R PZ blanc', 'mATX', [390, 165, 360, 4], 'panoramique', { neuf: 74.99 }, { look: 'blanc', rgb: true, why: 'Compact, blanc, vitré sur deux faces.' }),
+  // Chambre arrière : compartiment séparé pour l'alimentation (fiche MSI du Pano M100R PZ), câbles cachés à l'arrière
+  // (Corsair Air 5400), double chambre (Lian Li O11 Dynamic Evo XL).
+  pcCase('case-pano-m100-w', 'MSI', 'MAG Pano M100R PZ blanc', 'mATX', [390, 165, 360, 4], 'panoramique', { neuf: 74.99 }, { look: 'blanc', rgb: true, why: 'Compact, blanc, vitré sur deux faces.', chamber: true }),
   pcCase('case-a3-w', 'Lian Li', 'A3-mATX blanc et bois', 'mATX', [415, 165, 360, 0], 'bois', { neuf: 89.99 }, { look: 'blanc', why: 'Façade bois, minuscule et très soigné.' }),
   pcCase('case-pb600', 'be quiet!', 'Pure Base 600 Window', 'ATX', [425, 165, 360, 2], 'silence', { neuf: 69.95 }, { why: 'Sobre et discret, portes insonorisées.' }),
   pcCase('case-v100r', 'Lian Li', 'Vector V100R', 'ATX', [370, 165, 360, 4], 'vitre', { neuf: 74.26 }, { rgb: true, why: 'Vitré, ventilé et lumineux.' }),
@@ -379,11 +382,11 @@ const CASES: Case[] = [
   pcCase('case-pb501', 'be quiet!', 'Pure Base 501 Airflow', 'ATX', [368, 180, 360, 2], 'vitre', { neuf: 79.95 }, { why: 'Bien ventilé et calme.' }),
   pcCase('case-3500x', 'Corsair', '3500X RS-R ARGB', 'ATX', [400, 170, 360, 3], 'panoramique', { neuf: 79.99 }, { rgb: true, why: 'Deux vitres qui se rejoignent sans montant.' }),
   pcCase('case-frame4000', 'Corsair', 'Frame 4000D RS ARGB', 'ATX', [430, 170, 360, 3], 'vitre', { neuf: 93.99 }, { rgb: true, why: 'Spacieux, modulable, trois ventilateurs lumineux.' }),
-  pcCase('case-air5400-w', 'Corsair', 'Air 5400 RS-R ARGB blanc', 'ATX', [430, 180, 360, 3], 'panoramique', { neuf: 135.95 }, { look: 'blanc', rgb: true, why: 'Une vitrine blanche, câbles cachés à l’arrière.' }),
+  pcCase('case-air5400-w', 'Corsair', 'Air 5400 RS-R ARGB blanc', 'ATX', [430, 180, 360, 3], 'panoramique', { neuf: 135.95 }, { look: 'blanc', rgb: true, why: 'Une vitrine blanche, câbles cachés à l’arrière.', chamber: true }),
   pcCase('case-north-w', 'Fractal Design', 'North XL blanc', 'ATX', [413, 185, 360, 3], 'bois', { neuf: 151.9 }, { look: 'blanc', why: 'Façade en bois clair, l’élégance d’un meuble.' }),
   pcCase('case-sb802', 'be quiet!', 'Silent Base 802', 'ATX', [432, 185, 360, 3], 'silence', { neuf: 159.95 }, { why: 'Le plus silencieux de la sélection.' }),
   // Dès 252 € sur leDénicheur, relevé non daté. Sans ventilateur fourni (fiche Lian Li).
-  pcCase('case-o11-xl', 'Lian Li', 'O11 Dynamic Evo XL', 'ATX', [460, 167, 360, 0], 'panoramique', { neufEstime: 252 }, { why: 'Le grand aquarium des PC de vitrine, place pour tout.' }),
+  pcCase('case-o11-xl', 'Lian Li', 'O11 Dynamic Evo XL', 'ATX', [460, 167, 360, 0], 'panoramique', { neufEstime: 252 }, { why: 'Le grand aquarium des PC de vitrine, place pour tout.', chamber: true }),
   pcCase('case-ali-b', 'Aigo', 'DarkFlash vitré', 'ATX', [360, 165, 360, 0], 'vitre', { ali: 62 }, { query: 'darkflash case atx', why: 'Un boîtier vitré expédié d’Europe par AliExpress.' }),
   pcCase('case-ali-w', 'Aigo', 'DarkFlash panoramique blanc', 'ATX', [380, 165, 360, 0], 'panoramique', { ali: 78 }, { look: 'blanc', query: 'darkflash white case', why: 'Style aquarium blanc, sur AliExpress.' }),
   pcCase('case-ali-m', 'Aigo', 'DarkFlash compact blanc', 'mATX', [340, 165, 240, 0], 'vitre', { ali: 52 }, { look: 'blanc', query: 'darkflash micro atx white', why: 'Petit et blanc, sur AliExpress.' }),
@@ -448,6 +451,10 @@ const COOLERS: Cooler[] = [
   // De 81 à 100 € selon les marchands (Grosbill 89,99 €), relevés non datés.
   cooler('cooler-lf3pro-360', 'Arctic', 'Liquid Freezer III Pro 360', 'aio', [60, 360, 320, 3], { neufEstime: 90 }, { why: 'Le plus efficace des grands liquides à ce prix, et calme.' }),
   cooler('cooler-titan-360', 'Corsair', 'iCUE Link Titan 360 RX LCD', 'aio', [60, 360, 320, 3], { neuf: 159.99 }, { rgb: true, lcd: true, why: 'Écran, lumière et gros débit d’air.' }),
+  // Écran LCD sur la pompe. Frozen Warframe 360 SE ARGB V2 noir : 99,95 € chez LDLC ; Frozen Warframe PRO 360 ARGB blanc :
+  // 121,49 € chez TopAchat ; relevés non datés, lus le 27/11/2026. Capacité estimée comme les autres 360 mm du catalogue.
+  cooler('cooler-warframe-360', 'Thermalright', 'Frozen Warframe 360 SE ARGB V2', 'aio', [60, 360, 290, 2], { neufEstime: 99.95 }, { rgb: true, lcd: true, why: 'Un écran sur la pompe et de la lumière, pour une centaine d’euros.' }),
+  cooler('cooler-warframe-pro-360-w', 'Thermalright', 'Frozen Warframe PRO 360 ARGB blanc', 'aio', [60, 360, 290, 2], { neufEstime: 121.49 }, { look: 'blanc', rgb: true, lcd: true, why: 'Grand liquide blanc avec un écran sur la pompe.' }),
   cooler('cooler-frozen-360-w', 'Thermalright', 'Frozen Notte 360 blanc', 'aio', [60, 360, 290, 2], { ali: 56 }, { look: 'blanc', rgb: true, why: 'Grand liquide blanc depuis AliExpress.' }),
 ]
 

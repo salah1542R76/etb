@@ -538,3 +538,17 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .referral__list li[data-state='revoked'], .referral__list li[data-state='refused'] { color: var(--color-muted); }
 .referral summary { min-height: 44px; line-height: 44px; }
 /* ===== Fin parrainage ===== */
+/* ===== Esthétique et écran précis (aesthetic.tsx, screen.tsx, finish.tsx) ===== */
+/* Pastilles des réglages d'écran : 44 px au moins sous le doigt. */
+.screenset .chips label, .aesthetic .chips label { display: inline-grid; align-items: center; min-height: 44px; }
+.aesthetic { display: grid; gap: var(--space-md); }
+.screenset > fieldset + fieldset, .screenset > p + fieldset { margin-top: var(--space-md); }
+.screenfit, .finish { gap: var(--space-sm); }
+.screenfit h2, .finish h2 { font-size: var(--text-lg); }
+.screenfit__list, .finish__list { display: grid; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; }
+.screenfit__list li { display: grid; gap: var(--space-3xs); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-input); background: var(--well); border-left: 3px solid var(--color-rule); }
+.screenfit__list li[data-uses='oui'] { border-left-color: var(--color-accent); }
+.screenfit__list small, .finish__list small { font-size: var(--text-sm); color: var(--color-ink-2); }
+.finish__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: center; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-input); background: var(--well); }
+.finish__list li > span { display: grid; gap: var(--space-3xs); min-width: 0; }
+/* ===== Fin esthétique et écran précis ===== */

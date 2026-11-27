@@ -8,6 +8,7 @@ import { useWorkspace } from '../state/workspace'
 import { AssemblyEntry } from './assembly'
 import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
+import { FinishList } from './finish'
 import { FpsPanel } from './fpspanel'
 import { PartRow } from './partrow'
 import { PartSearch } from './partsearch'
@@ -75,6 +76,8 @@ export function PcStep() {
         </Button>
       )}
 
+      {/* Esthétique (ajout) : finitions payées sur le reste du budget. */}
+      <FinishList />
       <AssemblyEntry />
 
       {prefs.usage !== 'bureau' && <FpsPanel />}

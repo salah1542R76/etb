@@ -1,5 +1,5 @@
 import { findGear } from './gear'
-import { DEFAULT_PREFS, STORES, isCategory, isKind, isStore, type Category, type Kind, type Prefs, type Store } from './model'
+import { DEFAULT_PREFS, HZ_STEPS, PANELS, RATIOS, STORES, STYLES, isCategory, isKind, isStore, type Category, type Kind, type Prefs, type ScreenWish, type Store } from './model'
 import { findPart } from './parts'
 
 export const STEPS = ['besoin', 'pc', 'setup', '3d', 'achat'] as const
@@ -43,7 +43,45 @@ const CHOICES = [
   ['k', 'compact', [false, true]],
   ['w', 'wifi', [false, true]],
   ['wc', 'cooling', ['indifferent', 'liquide', 'air']],
+  // Esthétique (ajout).
+  ['ae', 'aesthetic', [false, true]],
+  ['lk', 'style', STYLES],
 ] as const
+
+// --- Écran précis (ajout) : clé d'adresse, champ, valeurs permises. Le serveur relit ces champs pour l'empreinte des périphériques.
+const RATIO_CODE = { '16:9': '169', '21:9': '219', '32:9': '329' } as const
+export const MS_STEPS = [1, 5] as const
+const SCREEN_CHOICES = [
+  ['ei', 'inches', [24, 25, 27, 32, 34, 49]],
+  ['eo', 'oled', [true]],
+  ['eu', 'ultrawide', [true]],
+  ['ec', 'curved', [true]],
+  ['eh', 'hz', HZ_STEPS],
+  ['em', 'ms', MS_STEPS],
+  ['ep', 'panel', PANELS],
+] as const
+
+function encodeScreen(q: URLSearchParams, screen: ScreenWish = {}) {
+  for (const [key, field] of SCREEN_CHOICES) if (screen[field]) q.set(key, String(screen[field]))
+  if (screen.ratio) q.set('er', RATIO_CODE[screen.ratio])
+  if (screen.priceMin) q.set('e0', String(screen.priceMin))
+  if (screen.priceMax) q.set('e1', String(screen.priceMax))
+}
+
+function decodeScreen(q: URLSearchParams): ScreenWish {
+  const screen: ScreenWish = {}
+  for (const [key, field, values] of SCREEN_CHOICES) {
+    const match = (values as readonly (number | string | boolean)[]).find((v) => String(v) === q.get(key))
+    if (match !== undefined) Object.assign(screen, { [field]: match })
+  }
+  const ratio = RATIOS.find((r) => RATIO_CODE[r] === q.get('er'))
+  if (ratio) screen.ratio = ratio
+  const min = money(q.get('e0'), 0, 1)
+  const max = money(q.get('e1'), 0, 1)
+  if (min) screen.priceMin = min
+  if (max) screen.priceMax = max
+  return screen
+}
 
 const pairs = (map: Record<string, string | number>) =>
   Object.entries(map)
@@ -60,6 +98,7 @@ export function encodeState(state: SharedState): string {
   if (prefs.gearBudget !== DEFAULT_PREFS.gearBudget) q.set('gb', String(prefs.gearBudget))
   for (const [key, field] of CHOICES) if (prefs[field] !== DEFAULT_PREFS[field]) q.set(key, String(prefs[field]))
   if (prefs.stores.length !== STORES.length) q.set('s', prefs.stores.map((s) => STORE_CODE[s]).join(''))
+  encodeScreen(q, prefs.screen)
   if (Object.keys(state.custom).length) q.set('p', pairs(state.custom as Record<string, string>))
   if (state.categories.join() !== DEFAULT_CATEGORIES.join()) q.set('g', state.categories.join(','))
   if (Object.keys(state.gearCustom).length) q.set('gp', pairs(state.gearCustom as Record<string, string>))
@@ -92,6 +131,7 @@ export function decodeState(query: string): SharedState {
   }
   const stores = STORES.filter((s) => (q.get('s') ?? 'alx').includes(STORE_CODE[s]))
   prefs.stores = stores.length ? stores : [...STORES]
+  prefs.screen = decodeScreen(q)
 
   const custom: SharedState['custom'] = {}
   for (const [kind, id] of readPairs(q.get('p'))) if (isKind(kind) && findPart(id)?.kind === kind) custom[kind] = id
