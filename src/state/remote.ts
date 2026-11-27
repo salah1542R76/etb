@@ -44,6 +44,8 @@ export const EXAMPLES = [
 interface Remote {
   /** Claude est-il branché sur le serveur ? `undefined` tant qu'on ne sait pas. */
   ai: boolean | undefined
+  /** Le chat gratuit (Workers AI) est-il branché ? */
+  chat: boolean
   busy: boolean
   messages: Said[]
   searches: Record<string, Search>
@@ -69,21 +71,25 @@ export const useRemote = create<Remote>()((set, get) => {
   const say = (role: Said['role'], text: string, extra: Omit<Said, 'role' | 'text'> = {}) => set((s) => ({ messages: [...s.messages, { role, text, ...extra }].slice(-20) }))
 
   /** Sans Claude : on comprend les phrases courantes, et on montre ce qui a été compris ou non. */
-  const askLocally = (text: string, why?: string) => {
+  const askLocally = (text: string, why?: string, answer?: { reply: string; command: string }) => {
     const before = useWorkspace.getState()
     const wallet = useWallet.getState()
     // Même règle que l'aperçu (useReveal) : un article masqué ne sert pas de point de départ à la réponse, et n'est jamais posé.
     const open = (section: Section) => !(wallet.paywall && wallet.ready) || wallet.admin || wallet.unlocks.includes(keyOf(section, fingerprint(before.prefs, section)))
-    const { prefs, caps, understood, missed, parts, gear, add, drop, reset, game } = parseWishes(text, {
+    const now = {
       prefs: before.prefs,
       build: before.build,
       gear: before.gear,
       categories: before.categories,
-      seen: (slot) => {
+      seen: (slot: Parameters<NonNullable<NonNullable<Parameters<typeof parseWishes>[1]>['seen']>>[0]) => {
         const section = isCategory(slot) ? SECTION_OF[slot] : 'pc'
         return open(section) || (SAMPLE[section] as readonly string[]).includes(slot)
       },
-    })
+    }
+    // Avec l'IA, on applique sa reformulation ; si le site n'y reconnaît rien, la phrase d'origine. Une simple question (rien à changer) n'applique rien.
+    let wishes = parseWishes(answer ? answer.command : text, now)
+    if (answer?.command && !wishes.understood.length) wishes = parseWishes(text, now)
+    const { prefs, caps, understood, missed, parts, gear, add, drop, reset, game } = wishes
     if (understood.length) {
       if (reset) before.restart()
       const on = (category: Category) => useWorkspace.getState().categories.includes(category)
@@ -93,6 +99,11 @@ export const useRemote = create<Remote>()((set, get) => {
       after.applyAdvice({ prefs: blend(after.prefs, prefs), parts, gear })
       for (const [category, cap] of Object.entries(caps) as [Category, number][]) useWorkspace.getState().askFor(category, cap)
       if (game) usePlay.getState().pick(game)
+    }
+    if (answer) {
+      const unmet = missed.length ? ` Pas pris en compte : ${missed.join(', ')}.` : ''
+      say('assistant', `${answer.reply}${unmet}`, { understood, missed, lead: answer.reply })
+      return
     }
     const lead = why ? `${why} ` : ''
     const heard = understood.length ? `J’ai compris : ${understood.join(', ')}.` : missed.length ? 'Rien que je puisse appliquer.' : 'Je n’ai reconnu aucun réglage.'
@@ -105,6 +116,7 @@ export const useRemote = create<Remote>()((set, get) => {
 
   return {
     ai: undefined,
+    chat: false,
     busy: false,
     messages: [],
     searches: {},
@@ -112,8 +124,8 @@ export const useRemote = create<Remote>()((set, get) => {
     check: async () => {
       try {
         const response = await fetch('/api/status')
-        const data = response.ok ? ((await response.json()) as { ai?: boolean }) : {}
-        set({ ai: data.ai === true })
+        const data = response.ok ? ((await response.json()) as { ai?: boolean; chat?: boolean }) : {}
+        set({ ai: data.ai === true, chat: data.chat === true })
       } catch {
         set({ ai: false })
       }
@@ -124,9 +136,13 @@ export const useRemote = create<Remote>()((set, get) => {
       if (!text || get().busy) return
       const history = get().messages.slice(-8)
       say('user', text)
-      if (!get().ai) return askLocally(text)
+      if (!get().ai && !get().chat) return askLocally(text)
       set({ busy: true })
       try {
+        if (!get().ai) {
+          const answer = await post<{ reply: string; command: string }>('/api/chat', { message: text, history: history.map((h) => ({ role: h.role, text: h.text.slice(0, 1500) })) })
+          return askLocally(text, undefined, answer)
+        }
         const advice = await post<{ reply: string; prefs: Partial<Prefs>; parts: string[]; gear: string[] }>('/api/advisor', { message: text, history, state: stateQuery() })
         useWorkspace.getState().applyAdvice(advice)
         say('assistant', advice.reply)

@@ -2,6 +2,7 @@ import { DurableObject, type DurableObjectState } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { apiFrom, ledgerName, paymentsFrom, type GuardMaker } from './assemble'
 import { readChunks, writeChunks } from './chunkstore'
+import type { AiBinding } from './freeai'
 import { createGuard, type DayCount } from './guard'
 import { securityHeaders } from './headers'
 import { openLedgerOn, type Ledger } from './ledger-core'
@@ -36,12 +37,14 @@ async function sameSecret(given: string | null, expected: string | undefined): P
 export class Etabli extends DurableObject {
   private app: Hono | undefined
   private ledger: Ledger | undefined
+  private readonly freeAi: AiBinding | undefined
   private starting: Promise<void> | undefined
   private readonly storage: DurableObjectState['storage']
 
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env)
     this.storage = ctx.storage
+    this.freeAi = (env as { AI?: AiBinding }).AI
     // Rien ne répond avant que le registre soit lu.
     void ctx.blockConcurrencyWhile(() => this.ensureStarted())
   }
@@ -94,7 +97,7 @@ export class Etabli extends DurableObject {
       await next()
       c.header('cache-control', 'no-store')
     })
-    app.route('/', apiFrom(process.env, paymentsFrom(process.env, () => ledger, console.warn, makeGuard), makeGuard))
+    app.route('/', apiFrom(process.env, paymentsFrom(process.env, () => ledger, console.warn, makeGuard), makeGuard, this.freeAi))
     this.ledger = ledger
     this.app = app
   }

@@ -1,5 +1,6 @@
 import { createApi } from './api'
 import { claudeFromEnv } from './claude'
+import type { AiBinding } from './freeai'
 import { createGuard, type Guard, type GuardOptions } from './guard'
 import type { Ledger } from './ledger-core'
 import { resendMailer, type Mailer } from './mail'
@@ -67,9 +68,10 @@ export function paymentsFrom(env: Env, openLedger: () => Ledger, warn: (message:
   })
 }
 
-export const apiFrom = (env: Env, payments: Payments | undefined, makeGuard: GuardMaker = (_name, options) => createGuard(options)) =>
+export const apiFrom = (env: Env, payments: Payments | undefined, makeGuard: GuardMaker = (_name, options) => createGuard(options), ai?: AiBinding) =>
   createApi({
     client: claudeFromEnv(),
+    ai,
     payments,
     guard: makeGuard('ai', {
       perIp: number(env.AI_CALLS_PER_VISITOR_HOUR, 25),

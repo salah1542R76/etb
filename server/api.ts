@@ -8,11 +8,14 @@ import { STORES } from '../src/core/model'
 import { findPart } from '../src/core/parts'
 import { advise as askClaude, type Advice, type Question } from './advisor'
 import { findOffers, type Ask, type FoundOffer } from './finder'
+import { chat, type AiBinding } from './freeai'
 import { visitor, type Guard } from './guard'
 import type { Payments } from './payments'
 
 export interface ApiOptions {
   client: Anthropic | undefined
+  /** Workers AI : le chat gratuit. Absent hors de Cloudflare. */
+  ai?: AiBinding | undefined
   guard: Guard
   /** Absent : pas de paiement, tout le site reste ouvert. */
   payments?: Payments | undefined
@@ -31,7 +34,7 @@ const OffersSchema = z.object({ id: z.string().max(60), stores: z.array(z.enum(S
 const CACHE_MS = 6 * 3600_000
 const CACHE_MAX = 500
 
-export function createApi({ client, guard, payments, advise = askClaude, find = findOffers }: ApiOptions) {
+export function createApi({ client, ai, guard,payments, advise = askClaude, find = findOffers }: ApiOptions) {
   const app = new Hono()
   const cache = new Map<string, { at: number; offers: Promise<FoundOffer[]> }>()
 
@@ -39,7 +42,7 @@ export function createApi({ client, guard, payments, advise = askClaude, find = 
   // Le webhook de Stripe a sa propre limite, plus large.
   app.use('/api/*', (c, next) => (c.req.path === '/api/stripe/webhook' ? next() : small(c, next)))
 
-  app.get('/api/status', (c) => c.json({ ai: !!client, payments: payments?.mode ?? false }))
+  app.get('/api/status', (c) => c.json({ ai: !!client, ...(ai ? { chat: true } : {}), payments: payments?.mode ?? false }))
   if (payments) app.route('/', payments.routes)
 
   const refuse = (c: Context) => {
@@ -59,6 +62,22 @@ export function createApi({ client, guard, payments, advise = askClaude, find = 
     console.error('[claude]', error instanceof Error ? `${error.name}: ${error.message}` : error)
     return c.json({ error: 'Claude ne répond pas pour le moment. Réessaie dans un instant.' }, 502)
   }
+
+  const ChatSchema = QuestionSchema.pick({ message: true, history: true })
+  app.post('/api/chat', async (c) => {
+    if (!ai) return c.json({ error: 'Le chat avec l’IA n’est pas branché ici.' }, 503)
+    const body = ChatSchema.safeParse(await c.req.json().catch(() => null))
+    if (!body.success) return c.json({ error: 'Écris une demande de quelques phrases au plus.' }, 400)
+    const refused = refuse(c)
+    if (refused) return refused
+    try {
+      return c.json(await chat(ai, body.data))
+    } catch (error) {
+      // Quota gratuit du jour épuisé ou modèle en panne : le site retombe sur son analyseur.
+      console.error('[ia]', error instanceof Error ? `${error.name}: ${error.message}` : error)
+      return c.json({ error: 'L’IA ne répond pas pour le moment.' }, 502)
+    }
+  })
 
   app.post('/api/advisor', async (c) => {
     if (!client) return noKey(c)

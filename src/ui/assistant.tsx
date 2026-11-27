@@ -25,6 +25,7 @@ function retained(prefs: Prefs): { label: string; clear: Partial<Prefs> }[] {
 /** Demander avec ses mots. Claude si le serveur l'a, sinon le comprend-tout local. */
 export function Assistant({ label, example }: { label: string; example: string }) {
   const ai = useRemote((s) => s.ai)
+  const chat = useRemote((s) => s.chat)
   const busy = useRemote((s) => s.busy)
   const messages = useRemote((s) => s.messages)
   const ask = useRemote((s) => s.ask)
@@ -78,7 +79,7 @@ export function Assistant({ label, example }: { label: string; example: string }
               )}
             </div>
           ))}
-          {busy && <p className="said said--assistant said--wait">Claude réfléchit…</p>}
+          {busy && <p className="said said--assistant said--wait">{ai ? 'Claude réfléchit…' : 'L’IA réfléchit…'}</p>}
         </div>
       )}
       <div className="ask__row">
@@ -116,6 +117,8 @@ export function Assistant({ label, example }: { label: string; example: string }
       <p className="note">
         {ai
           ? 'Claude ajuste la config pour toi.'
+          : chat
+          ? 'Parle à l’IA avec tes mots : elle répond et le site ajuste la config. Ton message est traité par Cloudflare Workers AI, n’y mets rien de personnel.'
           : `Marque, modèle, jeu, budget, couleur, magasins, ou un changement comme « plus de mémoire ». Par exemple « ${EXAMPLES[messages.length % EXAMPLES.length]} ».`}
       </p>
     </form>
