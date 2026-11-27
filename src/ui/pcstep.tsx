@@ -7,6 +7,7 @@ import { useReveal } from '../state/access'
 import { useWorkspace } from '../state/workspace'
 import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
+import { FinishList } from './finish'
 import { FpsPanel } from './fpspanel'
 import { PartRow } from './partrow'
 import { PartSearch } from './partsearch'
@@ -73,6 +74,9 @@ export function PcStep() {
           Revenir à la proposition d’Établi
         </Button>
       )}
+
+      {/* Esthétique (ajout) : finitions payées sur le reste du budget. */}
+      <FinishList />
 
       {prefs.usage !== 'bureau' && <FpsPanel />}
 

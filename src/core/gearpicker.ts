@@ -1,6 +1,7 @@
 import { bestOffer, type StoreChoice } from './composer'
+import { colorOf, litStyle, plainStyle } from './finish'
 import { findGear, gearOf } from './gear'
-import type { Basis, Category, Gear, Prefs, Store } from './model'
+import { HZ_STEPS, type Basis, type Category, type Gear, type Prefs, type Ratio, type ScreenWish, type Store } from './model'
 
 type GearOffer = { store: Store; price: number; basis: Basis }
 
@@ -69,8 +70,59 @@ const tasteRank = (g: Gear, prefs: Prefs) => {
   if (prefs.wireless && g.shape.wireless) n += 20
   // Un micro sur bras se place près de la bouche et libère le bureau : on le préfère quand il rentre dans le budget.
   if (g.category === 'micro' && g.shape.arm) n += 12
+  return n + gearLooks(g, prefs)
+}
+
+// --- Esthétique (ajout) : prioritaire, le bureau s'accorde au PC. Quelques rangs de plus, jamais au-dessus d'une demande écrite.
+function gearLooks(g: Gear, prefs: Prefs): number {
+  if (!prefs.aesthetic) return 0
+  let n = 0
+  const color = colorOf(prefs)
+  // Couleur comptée une fois de plus (ou seulement ici si le style l'a fixée).
+  if (color !== 'indifferent') n += (g.look === color ? 9 : g.look === 'neutre' ? 4 : 0) * (prefs.color === 'indifferent' ? 2 : 1)
+  if (g.rgb && litStyle(prefs)) n += 6
+  if (g.rgb && plainStyle(prefs)) n -= 6
+  // Premium : une dalle OLED est ce qui se remarque le plus sur un bureau.
+  if (prefs.style === 'premium' && g.shape.panel === 'oled') n += 8
   return n
 }
+
+// --- Écran précis (ajout) : chaque filtre s'applique s'il laisse au moins un écran, du plus décisif au moins décisif.
+
+export const ratioOf = (g: Gear): Ratio => (!g.shape.ultrawide ? '16:9' : (g.shape.inches ?? 0) >= 45 ? '32:9' : '21:9')
+
+/** Cran de fréquence d'un écran : 260 Hz tombe dans le cran 240, 350 Hz dans le cran 280, 500 Hz dans 360 et plus. */
+export const hzStep = (hz: number): number => [...HZ_STEPS].reverse().find((s) => hz >= s) ?? 0
+
+const SCREEN_TESTS: { key: keyof ScreenWish; label: (s: ScreenWish) => string; ok: (g: Gear, price: number, s: ScreenWish) => boolean }[] = [
+  { key: 'priceMax', label: (s) => `moins de ${s.priceMax} €`, ok: (_, price, s) => price <= s.priceMax! },
+  { key: 'priceMin', label: (s) => `plus de ${s.priceMin} €`, ok: (_, price, s) => price >= s.priceMin! },
+  { key: 'hz', label: (s) => (s.hz === 360 ? '360 Hz et plus' : `${s.hz} Hz`), ok: (g, _, s) => g.shape.hz !== undefined && hzStep(g.shape.hz) === s.hz },
+  { key: 'panel', label: (s) => PANEL_LABEL[s.panel!], ok: (g, _, s) => g.shape.panel === s.panel },
+  { key: 'ratio', label: (s) => s.ratio!, ok: (g, _, s) => ratioOf(g) === s.ratio },
+  { key: 'inches', label: (s) => `${s.inches} pouces`, ok: (g, _, s) => g.shape.inches === s.inches },
+  { key: 'ms', label: (s) => `${s.ms} ms ou moins`, ok: (g, _, s) => g.shape.ms !== undefined && g.shape.ms <= s.ms! },
+]
+
+export const PANEL_LABEL = { ips: 'IPS', va: 'VA', tn: 'TN', oled: 'OLED ou QD-OLED', miniled: 'Mini-LED' } as const
+
+function screenFilter<T extends { item: Gear; offer: { price: number } }>(list: T[], screen: ScreenWish = {}): T[] {
+  let out = list
+  for (const t of SCREEN_TESTS) {
+    if (!screen[t.key]) continue
+    const kept = out.filter((x) => t.ok(x.item, x.offer.price, screen))
+    if (kept.length) out = kept
+  }
+  return out
+}
+
+/** Filtres d'écran que cet écran ne respecte pas, en clair : aucun écran vendu ne les cochait tous. */
+export function screenMisses(g: Gear, price: number, screen: ScreenWish = {}): string[] {
+  return SCREEN_TESTS.filter((t) => screen[t.key] && !t.ok(g, price, screen)).map((t) => t.label(screen))
+}
+
+/** Les écrans en vente une fois les filtres posés, pour l'écran et pour lui seul. */
+const narrow = <T extends { item: Gear; offer: { price: number } }>(category: Category, list: T[], prefs: Prefs): T[] => (category === 'ecran' ? screenFilter(list, prefs.screen) : list)
 
 function onSale(category: Category, prefs: Prefs, choice: StoreChoice = {}) {
   return gearOf(category).flatMap((item) => {
@@ -92,7 +144,7 @@ const low = (list: Sold[]): Sold | undefined =>
   list.reduce<Sold | undefined>((best, x) => (best && best.offer.price <= x.offer.price ? best : x), undefined)
 
 export function pickGear(category: Category, budget: number, prefs: Prefs, choice: StoreChoice = {}): GearPick[] {
-  const sold = onSale(category, prefs, choice)
+  const sold = narrow(category, onSale(category, prefs, choice), prefs)
   const within = sold.filter((x) => x.offer.price <= budget)
   const best = top(within)
   if (!best) {
@@ -126,8 +178,10 @@ export function composeGear(prefs: Prefs, { categories, caps = {}, custom = {}, 
     const wanted = custom[category] ? findGear(custom[category]!) : undefined
     const imposed = wanted?.category === category ? sold.find((x) => x.item.id === wanted.id) : undefined
     const cap = caps[category]
-    const capped = cap === undefined ? sold : sold.filter((x) => x.offer.price <= cap)
-    const cheapest = low(sold)
+    // Un article imposé reste possible ; les filtres d'écran ne trient que ce qu'Établi choisit.
+    const kept = narrow(category, sold, prefs)
+    const capped = cap === undefined ? kept : kept.filter((x) => x.offer.price <= cap)
+    const cheapest = low(kept)
     const options = capped.length || !cheapest ? capped : [cheapest]
     const now = imposed ?? low(options)
     if (!now) unavailable.push(category)

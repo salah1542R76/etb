@@ -100,6 +100,8 @@ export interface Case extends Item {
   radMax: 240 | 280 | 360
   fans: number
   style: 'vitre' | 'panoramique' | 'bois' | 'silence'
+  /** Alimentation et câbles rangés dans une chambre derrière la carte mère : rien ne traîne derrière la vitre. */
+  chamber?: boolean
 }
 
 export interface Cooler extends Item {
@@ -162,6 +164,12 @@ export interface GearShape {
   bar?: boolean
   double?: boolean
   large?: boolean
+  // --- Écran précis (ajout) : fiches constructeur, absentes quand on ne les a pas vérifiées.
+  /** Fréquence maximale annoncée, surcadençage compris. */
+  hz?: number
+  panel?: Panel
+  /** Temps de réponse gris à gris annoncé, en millisecondes (jamais le chiffre MPRT). */
+  ms?: number
 }
 
 export type Usage = 'jeux' | 'esport' | 'stream' | 'creation' | 'rendu3d' | 'bureau' | 'ia'
@@ -186,7 +194,7 @@ export interface Prefs {
   minRam: 16 | 32 | 64
   minStorage: 500 | 1000 | 2000
   stores: Store[]
-  // shortcut: les cinq champs suivants ne passent ni dans l'adresse ni dans la sauvegarde (share.ts) ; les y ajouter s'il faut les garder après rechargement.
+  // shortcut: brands, avoidBrands, gpuChip et wireless ne passent ni dans l'adresse ni dans la sauvegarde (share.ts) ; les y ajouter s'il faut les garder après rechargement. L'écran voulu, lui, y passe.
   /** Marques voulues par pièce ou accessoire. `all` : sans pièce précise, un léger bonus partout. */
   brands: BrandWish
   /** Marques à éviter partout. */
@@ -197,6 +205,11 @@ export interface Prefs {
   screen: ScreenWish
   /** Souris, clavier et casque sans fil de préférence. */
   wireless: boolean
+  // --- Esthétique (ajout) : éteinte par défaut, elle ne change alors rien au choix ni aux empreintes.
+  /** Priorité à l'esthétique : les goûts pèsent plus lourd, sans dépasser le budget ni casser la compatibilité. */
+  aesthetic: boolean
+  /** Style visé quand l'esthétique est prioritaire. */
+  style: Style
 }
 
 export type BrandWish = Partial<Record<Kind | Category | 'all', string[]>>
@@ -205,7 +218,26 @@ export interface ScreenWish {
   oled?: boolean
   ultrawide?: boolean
   curved?: boolean
+  // --- Écran précis (ajout).
+  /** Fréquence choisie : un écran de cette fréquence, ou jusqu'au cran suivant (360 veut dire 360 et plus). */
+  hz?: number
+  /** Temps de réponse maximal, en millisecondes. */
+  ms?: number
+  panel?: Panel
+  ratio?: Ratio
+  priceMin?: number
+  priceMax?: number
 }
+
+// --- Esthétique et écran précis (ajout).
+export const STYLES = ['noir', 'blanc', 'rgb', 'sobre', 'gaming', 'premium'] as const
+export type Style = (typeof STYLES)[number]
+export const PANELS = ['ips', 'va', 'tn', 'oled', 'miniled'] as const
+export type Panel = (typeof PANELS)[number]
+export const RATIOS = ['16:9', '21:9', '32:9'] as const
+export type Ratio = (typeof RATIOS)[number]
+/** Crans de fréquence proposés, en Hz. */
+export const HZ_STEPS = [60, 75, 100, 120, 144, 165, 180, 200, 240, 280, 360] as const
 
 export const DEFAULT_PREFS: Prefs = {
   budget: 1600,
@@ -228,6 +260,8 @@ export const DEFAULT_PREFS: Prefs = {
   gpuChip: '',
   screen: {},
   wireless: false,
+  aesthetic: false,
+  style: 'noir',
 }
 
 export interface Line<K extends Kind = Kind> {

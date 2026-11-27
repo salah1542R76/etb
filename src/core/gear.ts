@@ -76,26 +76,44 @@ const bras = gear('bras')
 const lampe = gear('lampe')
 
 export const GEAR: Gear[] = [
-  // Écrans
-  ecran('24g411', 'LG', '24G411A-B', 34, { neuf: 90.19 }, { facts: ['24 pouces', '1080p', '144 images par seconde'], why: 'Le plus petit prix pour une image fluide.', shape: { res: '1080p', inches: 24 } }),
-  ecran('244f', 'MSI', 'MAG 244F', 40, { neuf: 94.9 }, { facts: ['24 pouces', '1080p', 'très rapide'], why: 'Très fluide, parfait pour les jeux de tir.', shape: { res: '1080p', inches: 24 } }),
-  ecran('q27g42', 'AOC', 'Q27G42XE', 58, { neuf: 117.99 }, { facts: ['27 pouces', '1440p', 'jeu rapide'], why: 'Grand et net : le meilleur rapport qualité et prix du catalogue.', shape: { res: '1440p', inches: 27 } }),
-  ecran('kol27', 'Koorui', '27E1QA', 50, { ali: 125, neufEstime: 139 }, { facts: ['27 pouces', '1440p'], why: 'Grand et net, vendu aussi sur AliExpress.', shape: { res: '1440p', inches: 27 } }),
-  ecran('q27g4zr', 'AOC', 'Q27G4ZR', 66, { neuf: 149.95 }, { facts: ['27 pouces', '1440p', 'très rapide'], why: 'Très rapide et net, à petit prix.', shape: { res: '1440p', inches: 27 } }),
-  ecran('274qf', 'MSI', 'MAG 274QF X24', 70, { neuf: 169.9 }, { facts: ['27 pouces', '1440p', 'très rapide'], why: 'Le choix solide pour jouer vite et net.', shape: { res: '1440p', inches: 27 } }),
-  ecran('cu34', 'AOC', 'CU34G4', 73, { neuf: 198.99 }, { facts: ['34 pouces', 'très large', 'incurvé'], why: 'L’immersion d’un écran très large à prix contenu.', shape: { res: '1440p', inches: 34, ultrawide: true, curved: true } }),
-  ecran('c34g55', 'Samsung', 'Odyssey G5 34 pouces', 75, { neuf: 229.99 }, { facts: ['34 pouces', 'très large', 'très incurvé'], why: 'Très large et très courbé, pour s’immerger.', shape: { res: '1440p', inches: 34, ultrawide: true, curved: true } }),
-  ecran('gs27u', 'Gigabyte', 'GS27U', 79, { neuf: 329 }, { facts: ['27 pouces', '4K', '160 images par seconde'], why: 'La netteté du 4K, fluide en plus.', shape: { res: '4k', inches: 27 } }),
-  ecran('27g411', 'LG', '27G411A', 38, { neuf: 107.99 }, { facts: ['27 pouces', '1080p', '180 images par seconde'], why: 'Grand écran fluide au plus petit prix.', shape: { res: '1080p', inches: 27 } }),
-  ecran('s27fg606', 'Samsung', 'Odyssey G6 S27FG606', 77, { neuf: 259.99 }, { facts: ['27 pouces', '1440p', 'très rapide'], why: 'Ultra fluide pour les jeux de tir.', shape: { res: '1440p', inches: 27 } }),
-  ecran('vg34wq', 'Asus', 'TUF Gaming VG34WQML5A', 76, { neuf: 327.99 }, { facts: ['34 pouces', 'très large', 'incurvé'], why: 'Immersif, net et bien fini.', shape: { res: '1440p', inches: 34, ultrawide: true, curved: true } }),
-  ecran('xg27ucsr', 'Asus', 'ROG Strix XG27UCSR', 84, { neuf: 353.39 }, { facts: ['27 pouces', '4K', 'très rapide'], why: 'La netteté du 4K avec une vraie fluidité.', shape: { res: '4k', inches: 27 } }),
-  ecran('pg27ucwm', 'Asus', 'ROG Swift PG27UCWM', 96, { neuf: 1050.89 }, { facts: ['27 pouces', '4K', 'OLED'], why: 'Le 4K OLED en format raisonnable.', shape: { res: '4k', inches: 27 } }),
-  ecran('271qp', 'MSI', 'MAG 271QP QD-OLED X28', 88, { neuf: 399.9 }, { facts: ['27 pouces', 'QD-OLED', '1440p', '280 images par seconde'], why: 'Le plus bel écran rapide à ce prix.', shape: { res: '1440p', inches: 27 } }),
-  ecran('g91sd', 'Samsung', 'Odyssey G9 G91SD', 92, { neuf: 699.99 }, { facts: ['49 pouces', 'OLED', 'deux écrans en un'], why: 'Toute la largeur du bureau, en OLED.', shape: { res: '1440p', inches: 49, ultrawide: true, curved: true } }),
+  // Écrans. Fréquence, dalle et temps de réponse gris à gris : fiches constructeur lues le 27/11/2026 (LG, MSI, AOC, Samsung,
+  // Gigabyte, Asus) ; fréquence maximale annoncée, surcadençage compris (LG 24G411A et 27G411A : 120 Hz natifs, 144 Hz en
+  // surcadençage ; AOC Q27G4ZR : 240 Hz, 260 Hz en surcadençage). Sans temps de réponse quand seul le chiffre MPRT est publié.
+  // OLED : 0,03 ms annoncés par Samsung (G91SD) et repris par MSI et Asus pour leurs dalles QD-OLED.
+  ecran('24g411', 'LG', '24G411A-B', 34, { neuf: 90.19 }, { facts: ['24 pouces', '1080p', '144 images par seconde'], why: 'Le plus petit prix pour une image fluide.', shape: { res: '1080p', inches: 24, hz: 144, panel: 'ips', ms: 5 } }),
+  ecran('244f', 'MSI', 'MAG 244F', 40, { neuf: 94.9 }, { facts: ['24 pouces', '1080p', 'très rapide'], why: 'Très fluide, parfait pour les jeux de tir.', shape: { res: '1080p', inches: 24, hz: 200, panel: 'ips', ms: 0.5 } }),
+  ecran('q27g42', 'AOC', 'Q27G42XE', 58, { neuf: 117.99 }, { facts: ['27 pouces', '1440p', 'jeu rapide'], why: 'Grand et net : le meilleur rapport qualité et prix du catalogue.', shape: { res: '1440p', inches: 27, hz: 180, panel: 'ips', ms: 1 } }),
+  ecran('kol27', 'Koorui', '27E1QA', 50, { ali: 125, neufEstime: 139 }, { facts: ['27 pouces', '1440p'], why: 'Grand et net, vendu aussi sur AliExpress.', shape: { res: '1440p', inches: 27, hz: 144, panel: 'va' } }),
+  ecran('q27g4zr', 'AOC', 'Q27G4ZR', 66, { neuf: 149.95 }, { facts: ['27 pouces', '1440p', 'très rapide'], why: 'Très rapide et net, à petit prix.', shape: { res: '1440p', inches: 27, hz: 260, panel: 'ips', ms: 1 } }),
+  ecran('274qf', 'MSI', 'MAG 274QF X24', 70, { neuf: 169.9 }, { facts: ['27 pouces', '1440p', 'très rapide'], why: 'Le choix solide pour jouer vite et net.', shape: { res: '1440p', inches: 27, hz: 240, panel: 'ips', ms: 0.5 } }),
+  ecran('cu34', 'AOC', 'CU34G4', 73, { neuf: 198.99 }, { facts: ['34 pouces', 'très large', 'incurvé'], why: 'L’immersion d’un écran très large à prix contenu.', shape: { res: '1440p', inches: 34, ultrawide: true, curved: true, hz: 180, panel: 'va', ms: 1 } }),
+  ecran('c34g55', 'Samsung', 'Odyssey G5 34 pouces', 75, { neuf: 229.99 }, { facts: ['34 pouces', 'très large', 'très incurvé'], why: 'Très large et très courbé, pour s’immerger.', shape: { res: '1440p', inches: 34, ultrawide: true, curved: true, hz: 165, panel: 'va' } }),
+  ecran('gs27u', 'Gigabyte', 'GS27U', 79, { neuf: 329 }, { facts: ['27 pouces', '4K', '160 images par seconde'], why: 'La netteté du 4K, fluide en plus.', shape: { res: '4k', inches: 27, hz: 160, panel: 'ips', ms: 1 } }),
+  ecran('27g411', 'LG', '27G411A', 38, { neuf: 107.99 }, { facts: ['27 pouces', '1080p', '144 images par seconde'], why: 'Grand écran fluide au plus petit prix.', shape: { res: '1080p', inches: 27, hz: 144, panel: 'ips', ms: 5 } }),
+  ecran('s27fg606', 'Samsung', 'Odyssey G6 S27FG606', 77, { neuf: 259.99 }, { facts: ['27 pouces', '1440p', 'très rapide'], why: 'Ultra fluide pour les jeux de tir.', shape: { res: '1440p', inches: 27, hz: 350, panel: 'ips', ms: 1 } }),
+  ecran('vg34wq', 'Asus', 'TUF Gaming VG34WQML5A', 76, { neuf: 327.99 }, { facts: ['34 pouces', 'très large', 'incurvé'], why: 'Immersif, net et bien fini.', shape: { res: '1440p', inches: 34, ultrawide: true, curved: true, hz: 250, panel: 'va', ms: 1 } }),
+  ecran('xg27ucsr', 'Asus', 'ROG Strix XG27UCSR', 84, { neuf: 353.39 }, { facts: ['27 pouces', '4K', 'très rapide'], why: 'La netteté du 4K avec une vraie fluidité.', shape: { res: '4k', inches: 27, hz: 160, panel: 'ips' } }),
+  ecran('pg27ucwm', 'Asus', 'ROG Swift PG27UCWM', 96, { neuf: 1050.89 }, { facts: ['27 pouces', '4K', 'OLED'], why: 'Le 4K OLED en format raisonnable.', shape: { res: '4k', inches: 27, hz: 240, panel: 'oled', ms: 0.03 } }),
+  ecran('271qp', 'MSI', 'MAG 271QP QD-OLED X28', 88, { neuf: 399.9 }, { facts: ['27 pouces', 'QD-OLED', '1440p', '280 images par seconde'], why: 'Le plus bel écran rapide à ce prix.', shape: { res: '1440p', inches: 27, hz: 280, panel: 'oled', ms: 0.03 } }),
+  ecran('g91sd', 'Samsung', 'Odyssey G9 G91SD', 92, { neuf: 699.99 }, { facts: ['49 pouces', 'OLED', 'deux écrans en un'], why: 'Toute la largeur du bureau, en OLED.', shape: { res: '1440p', inches: 49, ultrawide: true, curved: true, hz: 144, panel: 'oled', ms: 0.03 } }),
   // 899,99 € chez TopAchat, relevé non daté.
-  ecran('322urx', 'MSI', 'MPG 322URX QD-OLED', 95, { neufEstime: 900 }, { facts: ['32 pouces', '4K', 'QD-OLED', '240 images par seconde'], why: 'Le grand 4K OLED rapide, moins cher que les ROG.', shape: { res: '4k', inches: 32 } }),
-  ecran('pg32', 'Asus', 'ROG Swift PG32UCDM3', 97, { neuf: 1208.99 }, { facts: ['32 pouces', '4K', 'OLED'], why: 'Le plus bel écran de la sélection.', shape: { res: '4k', inches: 32 } }),
+  ecran('322urx', 'MSI', 'MPG 322URX QD-OLED', 95, { neufEstime: 900 }, { facts: ['32 pouces', '4K', 'QD-OLED', '240 images par seconde'], why: 'Le grand 4K OLED rapide, moins cher que les ROG.', shape: { res: '4k', inches: 32, hz: 240, panel: 'oled', ms: 0.03 } }),
+  ecran('pg32', 'Asus', 'ROG Swift PG32UCDM3', 97, { neuf: 1208.99 }, { facts: ['32 pouces', '4K', 'OLED'], why: 'Le plus bel écran de la sélection.', shape: { res: '4k', inches: 32, hz: 240, panel: 'oled', ms: 0.03 } }),
+  // Écrans ajoutés le 27/11/2026 pour couvrir chaque cran de fréquence. Prix neufs sans relevé du jour : estimations datées.
+  // 285,35 € au comparateur-gamer.fr, relevé du 01/07/2026. 4K à 60 Hz, dalle IPS (fiche LG).
+  ecran('27up850', 'LG', '27UP850K-W', 60, { neufEstime: 285.35 }, { look: 'neutre', facts: ['27 pouces', '4K', '60 images par seconde', 'IPS'], why: 'Le 4K net pour travailler, sans payer la vitesse de jeu.', shape: { res: '4k', inches: 27, hz: 60, panel: 'ips' } }),
+  // 89,99 € chez TopAchat, relevé non daté. IPS 75 Hz, 1 ms en MPRT seulement (fiche TopAchat).
+  ecran('g2441', 'Iiyama', 'G-Master G2441HSU-B1', 30, { neufEstime: 89.99 }, { facts: ['24 pouces', '1080p', '75 images par seconde', 'IPS'], why: 'Le plus petit prix pour un écran correct au bureau.', shape: { res: '1080p', inches: 24, hz: 75, panel: 'ips' } }),
+  // 119 € chez PcComponentes, comparateur-gamer.fr, relevé du 02/07/2026. IPS 100 Hz, haut-parleurs (fiche MSI).
+  ecran('mp243xw', 'MSI', 'PRO MP243XW blanc', 30, { neufEstime: 119 }, { look: 'blanc', facts: ['24 pouces', '1080p', '100 images par seconde', 'IPS', 'blanc'], why: 'Un écran blanc et simple, haut-parleurs compris.', shape: { res: '1080p', inches: 24, hz: 100, panel: 'ips' } }),
+  // 285,56 € chez Cdiscount, relevé non daté (291,24 € chez senetic.fr le 06/08/2026). 4K IPS 120 Hz (fiche Dell).
+  ecran('s2725qs', 'Dell', 'S2725QS', 74, { neufEstime: 285.56 }, { look: 'neutre', facts: ['27 pouces', '4K', '120 images par seconde', 'IPS'], why: 'Le 4K le moins cher qui reste fluide en jeu.', shape: { res: '4k', inches: 27, hz: 120, panel: 'ips' } }),
+  // 465,49 € chez TopAchat, comparateur-gamer.fr, relevé du 01/07/2026. 24,5 pouces, TN rapide, 240 Hz, DyAc 2.
+  ecran('xl2546x', 'BenQ', 'Zowie XL2546X', 60, { neufEstime: 465.49 }, { facts: ['24,5 pouces', '1080p', '240 images par seconde', 'TN'], why: 'L’écran des joueurs pros : une image très nette en mouvement.', shape: { res: '1080p', inches: 24, hz: 240, panel: 'tn' } }),
+  // 265,31 € chez PcComponentes, comparateur-gamer.fr, relevé du 01/07/2026. Mini-LED 336 zones, 180 Hz, DisplayHDR 1000.
+  ecran('q27g3xmn', 'AOC', 'Q27G3XMN', 80, { neufEstime: 265.31 }, { facts: ['27 pouces', '1440p', '180 images par seconde', 'Mini-LED'], why: 'Un vrai HDR lumineux à prix d’écran ordinaire.', shape: { res: '1440p', inches: 27, hz: 180, panel: 'miniled' } }),
+  // 554,03 € chez Cdiscount, relevé par Tom's Guide, non daté. QD-OLED 360 Hz, 0,03 ms (fiche Samsung).
+  ecran('g60sd', 'Samsung', 'Odyssey OLED G6 G60SD', 91, { neufEstime: 554.03 }, { look: 'neutre', facts: ['27 pouces', '1440p', 'QD-OLED', '360 images par seconde'], why: 'L’OLED le plus rapide de la sélection, pour l’esport.', shape: { res: '1440p', inches: 27, hz: 360, panel: 'oled', ms: 0.03 } }),
 
   // Claviers
   clavier('k120', 'Logitech', 'K120', 10, { neuf: 14.99 }, { facts: ['Filaire', 'touches souples'], why: 'Il tape, il dure, il ne coûte rien.', shape: { layout: 'full' } }),

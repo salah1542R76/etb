@@ -117,8 +117,28 @@ export const GEAR_FIELDS = ['gearBudget', 'stores', 'color', 'rgb', 'usage', 're
  */
 export function fingerprint(prefs: Prefs, section: Section): string {
   const fields = section === 'pc' ? PC_FIELDS : GEAR_FIELDS
-  const values = fields.map((k) => (k === 'stores' ? [...prefs.stores].sort() : prefs[k]))
+  const values: unknown[] = fields.map((k) => (k === 'stores' ? [...prefs.stores].sort() : prefs[k]))
+  const late = lateValues(prefs, section)
+  if (late) values.push(late)
   return hash(JSON.stringify([PRINT_VERSION, ...values]))
+}
+
+// --- Réglages ajoutés après coup (esthétique, écran précis).
+/** Clés de l'écran voulu qui décident du choix, dans un ordre fixe. */
+const SCREEN_KEYS = ['inches', 'oled', 'ultrawide', 'curved', 'hz', 'ms', 'panel', 'ratio', 'priceMin', 'priceMax'] as const
+
+/**
+ * Comptés seulement quand ils quittent leur valeur par défaut : une config d'avant garde exactement son empreinte,
+ * donc ce que les clients ont déjà payé reste débloqué. L'écran ne décide que des périphériques.
+ */
+function lateValues(prefs: Prefs, section: Section): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {}
+  if (prefs.aesthetic) out.style = prefs.style
+  if (section === 'peripheriques') {
+    const screen = Object.fromEntries(SCREEN_KEYS.flatMap((k) => (prefs.screen?.[k] ? [[k, prefs.screen[k]]] : [])))
+    if (Object.keys(screen).length) out.screen = screen
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 /** Clé d'un déblocage : la section et l'empreinte de la config qu'on a payée. */
