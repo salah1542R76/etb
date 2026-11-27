@@ -150,7 +150,7 @@ export const SECTION_EN: Record<Section, string> = { pc: 'The PC', peripheriques
 export const PRESET_EN: Record<string, { label: string; hint: string }> = {
   fortnite: { label: 'Competitive Fortnite PC, 240 FPS', hint: '€1,100, 1080p, 240 Hz screen' },
   cs2: { label: 'Competitive CS2 PC', hint: '€1,200, 1080p, 240 Hz screen' },
-  valorant: { label: 'Valorant PC, 240 FPS', hint: '€900, 1080p, 240 Hz screen' },
+  valorant: { label: 'Competitive Valorant PC', hint: '€900, 1080p, 240 Hz screen' },
   fhd: { label: '1080p gaming PC', hint: '€900, 1080p' },
   qhd: { label: '1440p gaming PC', hint: '€1,400, 1440p' },
   uhd: { label: '4K gaming PC', hint: '€2,200, 4K' },

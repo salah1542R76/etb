@@ -812,6 +812,7 @@ export const fr = {
   "asm.progressLeft": { one: "Étape {i} sur {total}, {n} restante", other: "Étape {i} sur {total}, {n} restantes" },
 
   "scene.setup": "Ton setup en 3D",
+  "scene.modular": "modulaire",
   "scene.photoFail": "La photo n’a pas pu être prise",
   "scene.photoFramed": "Ouvre le site seul pour enregistrer la photo",
   "scene.photoSaved": "Photo enregistrée",

@@ -15,7 +15,7 @@ const ready = PRESETS.filter((p) => p.claim)
 describe('configs prêtes', () => {
   test('les configs demandées sont là', () => {
     const labels = ready.map((p) => p.label)
-    for (const l of ['PC Fortnite compétitif 240 FPS', 'PC CS2 compétitif', 'PC Valorant 240 FPS', 'PC gaming 1080p', 'PC gaming 1440p', 'PC gaming 4K', 'PC streaming', 'PC gaming priorité esthétique', 'PC haut de gamme']) expect(labels).toContain(l)
+    for (const l of ['PC Fortnite compétitif 240 FPS', 'PC CS2 compétitif', 'PC Valorant compétitif', 'PC gaming 1080p', 'PC gaming 1440p', 'PC gaming 4K', 'PC streaming', 'PC gaming priorité esthétique', 'PC haut de gamme']) expect(labels).toContain(l)
   })
 
   test.each(PRESETS.map((p) => [p.label, p] as const))('%s : config compatible, dans le budget', (_l, p) => {
@@ -72,7 +72,7 @@ describe('configs prêtes', () => {
   test('aucun nombre d’images par seconde écrit à la main dans les presets', () => {
     const source = readFileSync('src/core/presets.ts', 'utf8')
     // Seuls les objectifs (target) et les libellés qui les reprennent ont le droit d'écrire « N FPS ».
-    expect(source.match(/\d+\s*(FPS|images)/g) ?? []).toEqual(['240 FPS', '240 FPS'])
+    expect(source.match(/\d+\s*(FPS|images)/g) ?? []).toEqual(['240 FPS'])
     for (const p of PRESETS) expect(p.hint).not.toMatch(/FPS|images/)
   })
 })

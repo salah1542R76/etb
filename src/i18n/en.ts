@@ -814,6 +814,7 @@ export const en: Dict = {
   "asm.progressLeft": { one: "Step {i} of {total}, {n} left", other: "Step {i} of {total}, {n} left" },
 
   "scene.setup": "Your setup in 3D",
+  "scene.modular": "modular",
   "scene.photoFail": "The photo could not be taken",
   "scene.photoFramed": "Open the site on its own to save the photo",
   "scene.photoSaved": "Photo saved",

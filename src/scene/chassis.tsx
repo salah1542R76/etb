@@ -9,6 +9,7 @@ import type { TowerPlan } from './layout'
 import { aluminium, brushed, chip, decal, gold, paneGlass, perforated, printed, rubber, shell, shellDeep, shellSoft, solid, steel } from './materials'
 import { box, cylinder, fanFrame, frame, plane, roundedBox, torus, tube } from './shapes'
 import { labelTexture, meshTexture, textTexture, woodTexture } from './textures'
+import { lang, t } from '../i18n'
 
 const T = 0.07
 
@@ -286,7 +287,7 @@ export function PowerSupply({ psu }: { psu: Psu }) {
         geometry={plane(1.2, 0.52)}
         rotation={[0, -Math.PI / 2, 0]}
         position={[-0.753, 0, 0]}
-        material={printed(labelTexture([psu.brand, `${psu.watts} W${psu.modular ? ', modulaire' : ''}`], white ? '#e2e0d9' : '#25282a', white ? '#33383a' : '#e9ecea', 620, 260, 96), `psu:${psu.id}`, 0.6)}
+        material={printed(labelTexture([psu.brand, `${psu.watts} W${psu.modular ? `, ${t('scene.modular')}` : ''}`], white ? '#e2e0d9' : '#25282a', white ? '#33383a' : '#e9ecea', 620, 260, 96), `psu:${psu.id}:${lang()}`, 0.6)}
       />
       {/* Dos : grille en nid d'abeille devant la sortie d'air */}
       <mesh geometry={plane(1.3, 0.66)} rotation={[0, Math.PI, 0]} position={[0, 0, -0.756]} material={perforated(white, meshTexture(), [14, 7])} />

@@ -177,6 +177,9 @@ export function Needs() {
   )
 }
 
+/** Estimations déjà calculées, par langue et pièces à toi : revenir sur l'étape ne refait rien. */
+const CLAIMS = new Map<string, Record<string, string>>()
+
 /**
  * Configs prêtes. L'estimation de chaque config de jeu est recalculée pour la config que le preset composera,
  * avec les pièces déjà à toi : neuf compositions, faites après l'affichage pour ne pas retarder la page.
@@ -185,16 +188,31 @@ function ReadyConfigs({ onPick }: { onPick: (prefs: Partial<Prefs>) => void }) {
   const owned = useWorkspace((s) => s.prefs.owned)
   const t = useT()
   const lang = useLang()
-  const [claims, setClaims] = useState<Record<string, string>>({})
   const key = JSON.stringify(owned ?? {})
+  const cacheKey = `${lang}:${key}`
+  const [claims, setClaims] = useState<Record<string, string>>(() => CLAIMS.get(cacheKey) ?? {})
   useEffect(() => {
-    const id = setTimeout(() => {
-      const mine = JSON.parse(key) as Prefs['owned']
-      setClaims(Object.fromEntries(PRESETS.flatMap((p) => (p.claim ? [[p.id, claimText(p.claim, customise({ ...DEFAULT_PREFS, ...p.prefs, owned: mine }, {}).parts)]] : []))))
-    }, 0)
+    const done = CLAIMS.get(cacheKey)
+    if (done) return setClaims(done)
+    setClaims({})
+    const mine = JSON.parse(key) as Prefs['owned']
+    const todo = PRESETS.filter((p) => p.claim)
+    const found: Record<string, string> = {}
+    let id = 0
+    // Une composition par tâche : sur un téléphone lent, les neuf d'un coup gelaient la page une demi-seconde.
+    const next = (i: number) => {
+      id = window.setTimeout(() => {
+        const p = todo[i]!
+        found[p.id] = claimText(p.claim!, customise({ ...DEFAULT_PREFS, ...p.prefs, owned: mine }, {}).parts)
+        setClaims({ ...found })
+        if (i + 1 < todo.length) next(i + 1)
+        else CLAIMS.set(cacheKey, found)
+      }, 0)
+    }
+    next(0)
     return () => clearTimeout(id)
-    // La langue aussi : le texte de l'estimation est écrit dans la langue courante.
-  }, [key, lang])
+    // La langue aussi (dans cacheKey) : le texte de l'estimation est écrit dans la langue courante.
+  }, [cacheKey, key])
   const card = (p: Preset) => (
     <li key={p.id}>
       <button type="button" data-sound="win" onClick={() => onPick(p.prefs)}>
