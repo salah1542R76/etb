@@ -611,3 +611,16 @@ select option { background: var(--color-paper); color: var(--color-ink); }
   .gpucmp__in { padding: var(--space-md) var(--gutter); }
 }
 /* ===== Comparateur de cartes graphiques : fin ===== */
+/* ===== Prix du jour (purchase.tsx, partrow.tsx) ===== */
+.today { grid-column: 1 / -1; display: grid; gap: var(--space-xs); }
+.today--all { padding-top: var(--space-xs); }
+/* Cible tactile de 44 px même pour un bouton-lien. */
+.today__go { min-height: 44px; }
+.today__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-xs); }
+.today__list li { display: grid; gap: var(--space-3xs); padding: var(--space-sm); border-radius: var(--radius-input); background: var(--well); font-size: var(--text-sm); border: 2px solid transparent; }
+.today__list li[data-best] { border-color: var(--color-accent-deep); }
+.today__list a { min-height: 44px; display: flex; align-items: center; overflow-wrap: anywhere; }
+.today__list small { color: var(--color-muted); }
+.today__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); font-size: var(--text-md); }
+.today__tag { padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-deep); color: var(--color-accent-ink); font-size: var(--text-xs); font-weight: 600; }
+/* ===== Fin prix du jour ===== */

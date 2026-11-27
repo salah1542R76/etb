@@ -7,15 +7,25 @@ import { usePlay } from './play'
 import { useWallet } from './wallet'
 import { stateQuery, useWorkspace } from './workspace'
 
-export interface LiveOffer {
+/** Une offre vérifiée par le serveur (server/prices). */
+export interface TodayOffer {
   store: Store
   title: string
   price: number | null
   url: string
-  note: string
+  availability: 'en_stock' | 'rupture' | 'inconnue'
+  source: string
+  checkedAt: string
 }
 
-type Search = { state: 'loading' } | { state: 'done'; offers: LiveOffer[] } | { state: 'error'; message: string }
+export interface TodayCheck {
+  checkedAt: string
+  offers: TodayOffer[]
+  best: string | null
+  sources: { id: string; label: string; status: 'ok' | 'panne' | 'delai'; offers: number }[]
+}
+
+type PriceState = { state: 'loading' } | { state: 'done'; result: TodayCheck } | { state: 'error'; message: string }
 
 export interface Said {
   role: 'user' | 'assistant'
@@ -48,10 +58,13 @@ interface Remote {
   chat: boolean
   busy: boolean
   messages: Said[]
-  searches: Record<string, Search>
+  /** Noms des sources de prix du jour branchées ; vide : aucune ; `undefined` tant qu'on ne sait pas. */
+  prices: string[] | undefined
+  checks: Record<string, PriceState>
   check(): Promise<void>
   ask(text: string): Promise<void>
-  search(itemId: string, stores: Store[]): Promise<void>
+  checkPrices(itemId: string, stores: Store[]): Promise<void>
+  checkAll(itemIds: string[], stores: Store[]): Promise<void>
 }
 
 const LOST = 'Pas de réponse du serveur. Vérifie ta connexion et réessaie.'
@@ -65,7 +78,13 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 const says = (error: unknown) => (error instanceof TypeError ? LOST : error instanceof Error ? error.message : LOST)
 
-export const searchKey = (itemId: string, stores: Store[]) => `${itemId}|${[...stores].sort().join()}`
+export const priceKey = (itemId: string, stores: Store[]) => `${itemId}|${[...stores].sort().join()}`
+
+/** Le serveur filtre déjà ; on refiltre ici, un lien affiché doit toujours mener chez le magasin annoncé. */
+export const trustCheck = (result: TodayCheck): TodayCheck => {
+  const offers = result.offers.filter((o) => isStoreUrl(o.store, o.url))
+  return { ...result, offers, best: offers.some((o) => o.url === result.best) ? result.best : null }
+}
 
 export const useRemote = create<Remote>()((set, get) => {
   const say = (role: Said['role'], text: string, extra: Omit<Said, 'role' | 'text'> = {}) => set((s) => ({ messages: [...s.messages, { role, text, ...extra }].slice(-20) }))
@@ -121,15 +140,17 @@ export const useRemote = create<Remote>()((set, get) => {
     chat: false,
     busy: false,
     messages: [],
-    searches: {},
+    prices: undefined,
+    checks: {},
 
     check: async () => {
       try {
         const response = await fetch('/api/status')
-        const data = response.ok ? ((await response.json()) as { ai?: boolean; chat?: boolean }) : {}
-        set({ ai: data.ai === true, chat: data.chat === true })
+        const data = response.ok ? ((await response.json()) as { ai?: boolean; chat?: boolean; prices?: unknown }) : {}
+        const prices = Array.isArray(data.prices) ? data.prices.filter((p): p is string => typeof p === 'string') : []
+        set({ ai: data.ai === true, chat: data.chat === true, prices })
       } catch {
-        set({ ai: false })
+        set({ ai: false, prices: [] })
       }
     },
 
@@ -155,17 +176,25 @@ export const useRemote = create<Remote>()((set, get) => {
       }
     },
 
-    search: async (itemId, stores) => {
-      const key = searchKey(itemId, stores)
-      const put = (value: Search) => set((s) => ({ searches: { ...s.searches, [key]: value } }))
-      if (get().searches[key]?.state === 'loading') return
+    checkPrices: async (itemId, stores) => {
+      const key = priceKey(itemId, stores)
+      const put = (value: PriceState) => set((s) => ({ checks: { ...s.checks, [key]: value } }))
+      if (get().checks[key]?.state === 'loading') return
       put({ state: 'loading' })
       try {
-        const { offers } = await post<{ offers: LiveOffer[] }>('/api/offers', { id: itemId, stores })
-        put({ state: 'done', offers: offers.filter((o) => isStoreUrl(o.store, o.url)) })
+        put({ state: 'done', result: trustCheck(await post<TodayCheck>('/api/prices', { id: itemId, stores })) })
       } catch (error) {
         put({ state: 'error', message: says(error) })
       }
+    },
+
+    checkAll: async (itemIds, stores) => {
+      // Deux à la fois : le serveur compte chaque article, inutile de tout lancer d'un coup.
+      const queue = [...itemIds]
+      const worker = async () => {
+        for (let id = queue.shift(); id; id = queue.shift()) await get().checkPrices(id, stores)
+      }
+      await Promise.all([worker(), worker()])
     },
   }
 })
