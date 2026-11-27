@@ -1,4 +1,5 @@
-import { PANEL_LABEL, screenMisses } from '../core/gearpicker'
+import { gearOf } from '../core/gear'
+import { PANEL_LABEL, hzStep, screenMisses } from '../core/gearpicker'
 import { HZ_STEPS, PANELS, RATIOS, type Panel, type Ratio, type Resolution, type ScreenWish } from '../core/model'
 import { fitText, gamesFor, screenFit } from '../core/refresh'
 import { MS_STEPS } from '../core/share'
@@ -33,6 +34,9 @@ export function ScreenFilters() {
       />
       <p className="note">La définition règle aussi le PC conseillé : il est choisi pour jouer à cette netteté.</p>
       <Choice<number> label="Fréquence (images par seconde affichées)" value={screen.hz ?? 0} onChange={set('hz')} options={[ANY, ...HZ_STEPS.map((hz) => ({ value: hz, label: hz === 360 ? '360 Hz et +' : `${hz} Hz` }))]} />
+      {screen.hz && !gearOf('ecran').some((g) => g.shape.hz !== undefined && hzStep(g.shape.hz) === screen.hz) ? (
+        <p className="note">Aucun écran à {screen.hz} Hz dans le catalogue : Établi prend le plus proche de tes autres réglages.</p>
+      ) : null}
       <Choice<number> label="Temps de réponse" value={screen.ms ?? 0} onChange={set('ms')} options={[ANY, ...MS_STEPS.map((ms) => ({ value: ms, label: `${ms} ms ou moins` }))]} />
       <Choice<Panel | ''> label="Dalle" value={screen.panel ?? ''} onChange={set('panel')} options={[{ value: '', label: 'Peu importe' }, ...PANELS.map((p) => ({ value: p, label: PANEL_LABEL[p] }))]} />
       <Choice<Ratio | ''> label="Format" value={screen.ratio ?? ''} onChange={set('ratio')} options={[{ value: '', label: 'Peu importe' }, ...RATIOS.map((r) => ({ value: r, label: RATIO_LABEL[r] }))]} />

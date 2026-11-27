@@ -1,4 +1,4 @@
-import { STYLE_LABEL, STYLE_PREFS } from '../core/finish'
+import { STYLE_LABEL, STYLE_PREFS, startStyle } from '../core/finish'
 import { STYLES, type Style } from '../core/model'
 import { useWorkspace } from '../state/workspace'
 import { Choice, Toggle } from './controls'
@@ -12,7 +12,7 @@ export function AestheticChoice() {
   return (
     <div className="aesthetic">
       <div className="switches">
-        <Toggle label="Priorité à l’esthétique" hint="Les pièces sont choisies aussi pour leur look, sans dépasser le budget" checked={aesthetic} onChange={(on) => setPrefs(on ? { aesthetic: true, ...STYLE_PREFS[style] } : { aesthetic: false })} />
+        <Toggle label="Priorité à l’esthétique" hint="Les pièces sont choisies aussi pour leur look, sans dépasser le budget" checked={aesthetic} onChange={(on) => setPrefs(on ? { aesthetic: true, style: startStyle(useWorkspace.getState().prefs) } : { aesthetic: false })} />
       </div>
       {aesthetic && (
         <>

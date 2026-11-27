@@ -63,6 +63,20 @@ export const STYLE_PREFS: Record<Style, Partial<Pick<Prefs, 'color' | 'rgb'>>> =
   premium: { rgb: 'indifferent' },
 }
 
+/**
+ * Style de départ quand on coche l'esthétique : celui qui va avec la couleur et les lumières déjà choisies.
+ * Cocher ne touche jamais à ces choix ; seul un style choisi à la main les règle.
+ */
+export function startStyle(prefs: Prefs): Style {
+  const fits = Object.entries(STYLE_PREFS[prefs.style]).every(([k, v]) => prefs[k as 'color' | 'rgb'] === v)
+  if (fits) return prefs.style
+  if (prefs.color === 'blanc') return 'blanc'
+  if (prefs.rgb === 'oui') return 'rgb'
+  if (prefs.color === 'noir') return 'noir'
+  if (prefs.rgb === 'non') return 'sobre'
+  return prefs.style
+}
+
 export const STYLE_LABEL: Record<Style, string> = { noir: 'Noir', blanc: 'Blanc', rgb: 'Full RGB', sobre: 'Sobre et minimaliste', gaming: 'Gaming agressif', premium: 'Premium' }
 
 /** Couleur visée : celle choisie, sinon celle du style quand l'esthétique est prioritaire. */

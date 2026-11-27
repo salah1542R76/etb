@@ -102,8 +102,8 @@ export const GEAR: Gear[] = [
   // Écrans ajoutés le 27/11/2026 pour couvrir chaque cran de fréquence. Prix neufs sans relevé du jour : estimations datées.
   // 285,35 € au comparateur-gamer.fr, relevé du 01/07/2026. 4K à 60 Hz, dalle IPS (fiche LG).
   ecran('27up850', 'LG', '27UP850K-W', 60, { neufEstime: 285.35 }, { look: 'neutre', facts: ['27 pouces', '4K', '60 images par seconde', 'IPS'], why: 'Le 4K net pour travailler, sans payer la vitesse de jeu.', shape: { res: '4k', inches: 27, hz: 60, panel: 'ips' } }),
-  // 89,99 € chez TopAchat, relevé non daté. IPS 75 Hz, 1 ms en MPRT seulement (fiche TopAchat).
-  ecran('g2441', 'Iiyama', 'G-Master G2441HSU-B1', 30, { neufEstime: 89.99 }, { facts: ['24 pouces', '1080p', '75 images par seconde', 'IPS'], why: 'Le plus petit prix pour un écran correct au bureau.', shape: { res: '1080p', inches: 24, hz: 75, panel: 'ips' } }),
+  // Pas d'écran 75 Hz : les derniers vendus (iiyama XB2791QS-B1 à 169,95 € chez LDLC le 27/11/2026) coûtent plus cher que des 144 Hz
+  // de même taille, et le G2441HSU-B1 qu'on croyait à 75 Hz est un 144 Hz (fiche LDLC PB00711030) moins bien placé que le 24G411A-B.
   // 119 € chez PcComponentes, comparateur-gamer.fr, relevé du 02/07/2026. IPS 100 Hz, haut-parleurs (fiche MSI).
   ecran('mp243xw', 'MSI', 'PRO MP243XW blanc', 30, { neufEstime: 119 }, { look: 'blanc', facts: ['24 pouces', '1080p', '100 images par seconde', 'IPS', 'blanc'], why: 'Un écran blanc et simple, haut-parleurs compris.', shape: { res: '1080p', inches: 24, hz: 100, panel: 'ips' } }),
   // 285,56 € chez Cdiscount, relevé non daté (291,24 € chez senetic.fr le 06/08/2026). 4K IPS 120 Hz (fiche Dell).

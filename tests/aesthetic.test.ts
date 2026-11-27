@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { issues } from '../src/core/compat'
 import { compose } from '../src/core/composer'
 import { SECTIONS, fingerprint } from '../src/core/credits'
-import { FINISHES, STYLE_PREFS, finishReserve, pickFinish } from '../src/core/finish'
+import { FINISHES, STYLE_PREFS, finishReserve, pickFinish, startStyle } from '../src/core/finish'
 import { GEAR, gearOf } from '../src/core/gear'
 import { composeGear, hzStep, pickGear, ratioOf, screenMisses } from '../src/core/gearpicker'
 import { DEFAULT_PREFS, HZ_STEPS, KINDS, PANELS, STYLES, type Prefs, type Style } from '../src/core/model'
@@ -100,6 +100,25 @@ describe('priorité à l’esthétique dans le PC', () => {
   })
 })
 
+describe('cocher l’esthétique', () => {
+  // Ce que fait la case : seulement aesthetic et le style de départ, jamais la couleur ni les lumières.
+  const tick = (p: Prefs): Prefs => ({ ...p, aesthetic: true, style: startStyle(p) })
+
+  test('une config blanche reste blanche, ses lumières aussi, et le style suit', () => {
+    const blanc = tick(prefs({ color: 'blanc', rgb: 'oui' }))
+    expect([blanc.color, blanc.rgb, blanc.style]).toEqual(['blanc', 'oui', 'blanc'])
+    expect(tick(prefs({ color: 'blanc' })).color).toBe('blanc')
+  })
+
+  test('le style de départ suit les choix faits, sinon garde le style en place', () => {
+    expect(startStyle(prefs({ rgb: 'oui' }))).toBe('rgb')
+    expect(startStyle(prefs({ color: 'noir' }))).toBe('noir')
+    expect(startStyle(prefs({ rgb: 'non' }))).toBe('sobre')
+    expect(startStyle(prefs({ style: 'gaming', ...STYLE_PREFS.gaming }))).toBe('gaming')
+    expect(startStyle(DEFAULT_PREFS)).toBe(DEFAULT_PREFS.style)
+  })
+})
+
 describe('finitions', () => {
   test('rien de réservé ni proposé sans esthétique', () => {
     expect(finishReserve(prefs({ budget: 3000 }))).toBe(0)
@@ -139,8 +158,8 @@ describe('esthétique dans le setup', () => {
 describe('écran précis', () => {
   const screens = gearOf('ecran')
 
-  test('chaque cran de fréquence a au moins un écran, et chaque dalle aussi', () => {
-    for (const hz of HZ_STEPS) expect(screens.some((g) => g.shape.hz !== undefined && hzStep(g.shape.hz) === hz), `${hz} Hz`).toBe(true)
+  test('chaque cran de fréquence sauf 75 Hz a au moins un écran, et chaque dalle aussi', () => {
+    for (const hz of HZ_STEPS.filter((h) => h !== 75)) expect(screens.some((g) => g.shape.hz !== undefined && hzStep(g.shape.hz) === hz), `${hz} Hz`).toBe(true)
     for (const panel of PANELS) expect(screens.some((g) => g.shape.panel === panel), panel).toBe(true)
   })
 
@@ -160,7 +179,6 @@ describe('écran précis', () => {
   test.each([
     [{ hz: 360 }, 'ecran-g60sd'],
     [{ hz: 60 }, 'ecran-27up850'],
-    [{ hz: 75 }, 'ecran-g2441'],
     [{ hz: 120 }, 'ecran-s2725qs'],
     [{ panel: 'tn' }, 'ecran-xl2546x'],
     [{ panel: 'miniled' }, 'ecran-q27g3xmn'],
@@ -168,6 +186,12 @@ describe('écran précis', () => {
   ] as const)('le filtre %o choisit %s', (screen, id) => {
     const [first] = pickGear('ecran', 2000, prefs({ screen }))
     expect(first!.item.id).toBe(id)
+  })
+
+  test('75 Hz : aucun écran au catalogue, le choix se fait quand même et l’écart est dit', () => {
+    const [first] = pickGear('ecran', 2000, prefs({ screen: { hz: 75 } }))
+    expect(first).toBeDefined()
+    expect(screenMisses(first!.item, first!.offer.price, { hz: 75 })).toEqual(['75 Hz'])
   })
 
   test('les filtres se cumulent et l’écran choisi les respecte tous quand c’est possible', () => {
