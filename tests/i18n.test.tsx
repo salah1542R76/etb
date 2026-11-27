@@ -144,7 +144,10 @@ describe('montage en anglais', () => {
       const names = Object.values(parts).map((p) => `${p.brand} ${p.name}`)
       const text = english.flatMap((s) => [s.title, s.where, ...s.how, ...s.mistakes, ...s.safety, ...(s.plugs ?? []), s.screws ?? '']).join(' ')
       expect(names.reduce((x, n) => x.replaceAll(n, ''), text)).not.toMatch(/\b(?:le|la|les|du|des|une?|pour|avec|carte|boîtier)\b/)
+      // Le ventirad fourni n'a pas de vrai nom : « Fourni Refroidisseur vendu avec… » ne doit apparaître dans aucune langue.
+      expect([text, ...french.map((s) => s.where)].join(' ')).not.toContain('Fourni ')
     }
+    expect(builds.some((wish) => compose({ ...DEFAULT_PREFS, ...wish }).parts.cooler.type === 'fourni')).toBe(true)
   })
 
   test('la progression se dit dans la langue', () => {

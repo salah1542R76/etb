@@ -172,7 +172,7 @@ export function assemblySteps(parts: BuildParts): AssemblyStep[] {
     action: 'visser',
     where: aio
       ? `Le watercooling ${cooler.brand} ${cooler.name} se pose une fois la carte mère dans le boîtier : le radiateur se visse au boîtier, la pompe sur le processeur.`
-      : `Le ${cooler.brand} ${cooler.name} se pose sur le processeur, carte mère encore sur sa boîte : on voit mieux les fixations.${cooler.type === 'air' ? ` Il fait ${cooler.height} mm de haut, le boîtier en accepte ${box.coolerMax} : ${cooler.height <= box.coolerMax ? 'ça passe.' : 'il ne rentrera pas, change l’un des deux avant d’acheter.'}` : ''}`,
+      : `${cooler.type === 'fourni' ? `Le ventirad fourni avec ton ${cpu.brand} ${cpu.name}` : `Le ${cooler.brand} ${cooler.name}`} se pose sur le processeur, carte mère encore sur sa boîte : on voit mieux les fixations.${cooler.type === 'air' ? ` Il fait ${cooler.height} mm de haut, le boîtier en accepte ${box.coolerMax} : ${cooler.height <= box.coolerMax ? 'ça passe.' : 'il ne rentrera pas, change l’un des deux avant d’acheter.'}` : ''}`,
     how: coolingHow,
     screws: aio ? 'Les vis du radiateur et de la pompe sont dans la boîte du watercooling, pas dans celle du boîtier.' : 'Les vis de fixation sont dans la boîte du refroidissement.',
     plugs: aio

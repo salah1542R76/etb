@@ -37,7 +37,7 @@ export function AssemblyEntry() {
     <section className="assembly-entry" aria-label={t('asm.label')}>
       <h2>{t('asm.title')}</h2>
       <p>{t('asm.lead')}</p>
-      {paywall && !admin && <p className="note">{resume ? t('asm.paid') : t('asm.includes', { credits: creditsText(credits) })}</p>}
+      {paywall && !admin && <p className="note">{resume ? t('asm.paid') : t('asm.includes', { price: creditsText(ASSEMBLY_PRICE), credits: creditsText(credits) })}</p>}
       <Button kind="primary" onClick={() => void go()} disabled={busy}>
         {busy ? t('asm.opening') : label}
       </Button>

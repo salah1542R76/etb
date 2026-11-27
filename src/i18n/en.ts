@@ -787,7 +787,7 @@ export const en: Dict = {
   "asm.title": "The assembly, step by step",
   "asm.lead": "Twelve animated steps with your parts, from the box to the first boot: where each part goes, which way round, how many screws, the mistakes to avoid.",
   "asm.paid": "Already paid in this tab for this build.",
-  "asm.includes": "Includes the PC details. You have {credits}.",
+  "asm.includes": "Includes the PC details. Valid in this tab: opening the assembly again later costs {price} again. You have {credits}.",
   "asm.opening": "Opening…",
   "asm.changed": "The build changed: assembly closed.",
   "asm.quit": "Exit the assembly",

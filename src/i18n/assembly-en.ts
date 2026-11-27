@@ -131,7 +131,7 @@ export function assemblyStepsEn(parts: BuildParts): AssemblyStep[] {
     action: 'visser',
     where: aio
       ? `The ${cooler.brand} ${cooler.name} AIO goes in once the motherboard is in the case: the radiator screws to the case, the pump onto the processor.`
-      : `The ${cooler.brand} ${cooler.name} mounts on the processor while the motherboard is still on its box: the mounting points are easier to see.${cooler.type === 'air' ? ` It is ${cooler.height} mm tall and the case takes up to ${box.coolerMax} mm: ${cooler.height <= box.coolerMax ? 'it fits.' : 'it will not fit, change one of the two before buying.'}` : ''}`,
+      : `${cooler.type === 'fourni' ? `The cooler that comes with your ${cpu.brand} ${cpu.name}` : `The ${cooler.brand} ${cooler.name}`} mounts on the processor while the motherboard is still on its box: the mounting points are easier to see.${cooler.type === 'air' ? ` It is ${cooler.height} mm tall and the case takes up to ${box.coolerMax} mm: ${cooler.height <= box.coolerMax ? 'it fits.' : 'it will not fit, change one of the two before buying.'}` : ''}`,
     how: coolingHow,
     screws: aio ? 'The radiator and pump screws are in the AIO box, not in the case box.' : 'The mounting screws are in the cooler box.',
     plugs: aio

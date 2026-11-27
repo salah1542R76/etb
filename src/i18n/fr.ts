@@ -785,7 +785,7 @@ export const fr = {
   "asm.title": "Le montage, pas à pas",
   "asm.lead": "Douze étapes animées avec tes pièces, de la boîte au premier démarrage : où va chaque pièce, dans quel sens, combien de vis, les erreurs à éviter.",
   "asm.paid": "Déjà payé dans cet onglet pour cette config.",
-  "asm.includes": "Inclut le détail du PC. Tu as {credits}.",
+  "asm.includes": "Inclut le détail du PC. Valable dans cet onglet : rouvrir le montage plus tard coûte de nouveau {price}. Tu as {credits}.",
   "asm.opening": "Ouverture…",
   "asm.changed": "La config a changé : montage fermé.",
   "asm.quit": "Quitter le montage",
