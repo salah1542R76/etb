@@ -108,7 +108,7 @@ export function Desktop({ layout }: { layout: SceneLayout }) {
         </Hotspot>
       )}
       {item.micro && (
-        <Hotspot id="micro" name="Micro" label={[0, item.micro.shape.arm ? 3.5 : 2.2, 0]} position={[keyboard[0] - (item.micro.shape.arm ? 2.1 : 2.6), 0, item.micro.shape.arm ? 0.35 : 0.1]} rotation={[0, 0.4, 0]}>
+        <Hotspot id="micro" name="Micro" label={item.micro.shape.arm ? [1.65, 3.55, 1.75] : [0, 2.2, 0]} position={item.micro.shape.arm ? [-deskW / 2, 0, 0] : [keyboard[0] - 2.6, 0, 0.1]} rotation={[0, item.micro.shape.arm ? 0 : 0.4, 0]}>
           <Merge id={`mic.${sig}`}><MicrophoneModel gear={item.micro} /></Merge>
         </Hotspot>
       )}

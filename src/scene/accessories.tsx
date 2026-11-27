@@ -82,20 +82,35 @@ export function MicrophoneModel({ gear }: { gear: Gear }) {
       <mesh geometry={cylinder(0.08, 0.08, 0.05, 32)} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.5, 0.3]} material={brushed} />
     </group>
   )
-  if (gear.shape.arm)
+  // Bras pincé au bord gauche du bureau (origine : le bord du plateau), micro suspendu au-dessus du clavier.
+  if (gear.shape.arm) {
+    const arm = shell(white)
+    const metal = steel(white)
+    const elbow: [number, number, number] = [0.7, 3.05, 0.45]
+    const tip: [number, number, number] = [1.65, 3.1, 1.75]
     return (
       <group>
-        <mesh geometry={slab(0.6, 0.6, 0.14, 0.12)} position={[-0.2, 0, -2.6]} material={steel(white)} castShadow />
-        <mesh geometry={cylinder(0.09, 0.09, 0.8, 24)} position={[-0.2, 0.4, -2.6]} material={steel(white)} castShadow />
-        <mesh geometry={tube([[-0.2, 0.75, -2.6], [-0.75, 2.2, -2.1], [-1.0, 3.6, -1.5]], 0.075, 40)} material={shell(white)} castShadow />
-        <mesh geometry={sphere(0.15, 24)} position={[-1.0, 3.6, -1.5]} material={brushed} castShadow />
-        <mesh geometry={tube([[-1.0, 3.6, -1.5], [-0.4, 3.55, -0.5], [0.05, 3.05, 0.5]], 0.065, 40)} material={shell(white)} castShadow />
-        <mesh geometry={sphere(0.11, 24)} position={[0.05, 3.05, 0.5]} material={brushed} castShadow />
-        <group position={[0.08, 2.98, 0.52]} rotation={[0.5, 0, Math.PI - 0.1]} scale={0.95}>
+        <mesh geometry={roundedBox(0.55, 0.08, 0.5, 0.03)} position={[0.22, 0.04, 0]} material={metal} castShadow />
+        <mesh geometry={roundedBox(0.08, 0.52, 0.5, 0.03)} position={[-0.04, -0.15, 0]} material={metal} castShadow />
+        <mesh geometry={roundedBox(0.55, 0.08, 0.5, 0.03)} position={[0.22, -0.37, 0]} material={metal} castShadow />
+        <mesh geometry={cylinder(0.035, 0.035, 0.3, 16)} position={[0.3, -0.52, 0]} material={aluminium} />
+        <mesh geometry={cylinder(0.12, 0.12, 0.06, 24)} position={[0.3, -0.67, 0]} material={rubber} castShadow />
+        <mesh geometry={cylinder(0.1, 0.1, 0.18, 24)} position={[0.22, 0.17, 0]} material={metal} castShadow />
+        <mesh geometry={cylinder(0.055, 0.055, 0.8, 16)} position={[0.22, 0.65, 0]} material={metal} castShadow />
+        {/* Deux tiges par segment, comme les vrais bras à ressort. */}
+        <mesh geometry={tube([[0.22, 1.02, -0.05], [0.45, 2.0, 0.2], elbow], 0.05, 24)} material={arm} castShadow />
+        <mesh geometry={tube([[0.32, 1.0, 0.05], [0.57, 1.95, 0.3], [0.8, 2.95, 0.53]], 0.025, 16)} material={metal} />
+        <mesh geometry={cylinder(0.13, 0.13, 0.2, 24)} rotation={[Math.PI / 2, 0, 0.5]} position={elbow} material={metal} castShadow />
+        <mesh geometry={tube([elbow, [1.25, 3.3, 1.1], tip], 0.045, 24)} material={arm} castShadow />
+        <mesh geometry={tube([[0.8, 2.92, 0.51], [1.25, 3.12, 1.15], [1.6, 3.0, 1.72]], 0.022, 16)} material={metal} />
+        <mesh geometry={sphere(0.09, 16)} position={tip} material={brushed} castShadow />
+        <mesh geometry={cylinder(0.035, 0.035, 0.2, 12)} position={[tip[0], tip[1] - 0.1, tip[2]]} material={brushed} />
+        <group position={[tip[0], tip[1] - 0.12, tip[2]]} rotation={[-0.35, 0, Math.PI]} scale={0.95}>
           {body}
         </group>
       </group>
     )
+  }
   return (
     <group>
       <mesh geometry={cylinder(0.56, 0.6, 0.08, 56)} position={[0, 0.04, 0]} material={steel(white)} castShadow receiveShadow />

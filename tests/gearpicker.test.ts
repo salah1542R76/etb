@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { gearOf } from '../src/core/gear'
 import { composeGear, pickGear, splitBudget } from '../src/core/gearpicker'
 import { CATEGORIES, DEFAULT_PREFS, STORES, type Category, type Prefs } from '../src/core/model'
+import { DEFAULT_CATEGORIES } from '../src/core/share'
 
 const prefs = (over: Partial<Prefs> = {}): Prefs => ({ ...DEFAULT_PREFS, ...over })
 
@@ -138,3 +139,29 @@ describe('demandes précises', () => {
     expect(first!.item.shape.inches).toBe(32)
   })
 })
+
+describe('setup par défaut', () => {
+  test('bras d’écran et micro en font partie', () => {
+    expect(DEFAULT_CATEGORIES).toEqual(expect.arrayContaining(['bras', 'micro']))
+  })
+
+  test('le budget par défaut prend un micro sur bras et reste dedans', () => {
+    const gear = composeGear(prefs(), { categories: DEFAULT_CATEGORIES })
+    expect(gear.missing).toBe(0)
+    expect(gear.lines.find((l) => l.category === 'micro')!.item.shape.arm).toBe(true)
+    expect(gear.lines.map((l) => l.category)).toContain('bras')
+  })
+
+  test('un petit budget garde le micro le moins cher plutôt que de dépasser', () => {
+    const gear = composeGear(prefs({ gearBudget: 200 }), { categories: DEFAULT_CATEGORIES })
+    expect(gear.missing).toBe(0)
+    expect(gear.lines.find((l) => l.category === 'micro')!.item.shape.arm).toBeFalsy()
+  })
+
+  test('le catalogue a des micros sur bras à plusieurs prix', () => {
+    const arms = gearOf('micro').filter((g) => g.shape.arm)
+    expect(arms.length).toBeGreaterThanOrEqual(4)
+    expect(Math.min(...arms.map((g) => g.offers.amazon?.price ?? g.offers.aliexpress?.price ?? Infinity))).toBeLessThan(70)
+  })
+})
+

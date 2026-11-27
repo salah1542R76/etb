@@ -67,6 +67,8 @@ const tasteRank = (g: Gear, prefs: Prefs) => {
     if (screen.curved && g.shape.curved) n += 20
   }
   if (prefs.wireless && g.shape.wireless) n += 20
+  // Un micro sur bras se place près de la bouche et libère le bureau : on le préfère quand il rentre dans le budget.
+  if (g.category === 'micro' && g.shape.arm) n += 12
   return n
 }
 

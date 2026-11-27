@@ -180,6 +180,10 @@ export const GEAR: Gear[] = [
   micro('quad2-w', 'HyperX', 'QuadCast 2 blanc', 72, { neuf: 88.99 }, { look: 'blanc', facts: ['USB', 'quatre directions', 'blanc'], why: 'Le favori des débuts en stream, en blanc.' }),
   micro('yetigx-w', 'Logitech', 'Yeti GX blanc', 76, { neuf: 84.99 }, { look: 'blanc', rgb: true, facts: ['USB', 'isole du bruit', 'blanc'], why: 'Dynamique : il n’entend que toi.', shape: { arm: true } }),
   micro('wave3', 'Elgato', 'Wave 3 Mk.2', 84, { neuf: 119.99 }, { facts: ['USB', 'mixeur intégré'], why: 'Le plus pratique pour streamer sérieusement.' }),
+  // 59,49 € chez AiO.lv, 45,95 € sur la boutique Fifine (épuisé), relevés non datés : micro, bras et filtre en un kit.
+  micro('a6t', 'Fifine', 'AmpliGame A6T avec bras', 60, { neufEstime: 59.49 }, { rgb: true, query: 'Fifine A6T bras', facts: ['USB', 'bras articulé fourni', 'lumineux'], why: 'Le micro sur bras le moins cher, tout compris.', shape: { arm: true } }),
+  // 107,99 € chez Kaufland.fr, 79,90 € chez Galaxus, relevés non datés.
+  micro('am8t', 'Fifine', 'AM8T avec bras', 68, { neufEstime: 107.99 }, { rgb: true, query: 'Fifine AM8T bras', facts: ['USB et XLR', 'bras articulé fourni', 'isole du bruit'], why: 'Le AM8 et son bras, prêts à pincer au bureau.', shape: { arm: true } }),
   micro('podmic', 'Rode', 'PodMic USB', 90, { neuf: 219.95 }, { facts: ['USB et XLR', 'voix de radio'], why: 'Une voix de studio, sur bras articulé.', shape: { arm: true } }),
 
   // Webcams

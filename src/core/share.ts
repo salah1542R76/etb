@@ -16,7 +16,8 @@ export interface SharedState {
   choice: Record<string, Store>
 }
 
-export const DEFAULT_CATEGORIES: Category[] = ['ecran', 'clavier', 'souris', 'tapis', 'casque', 'bureau', 'chaise']
+// Bras d'écran et micro sur bras : le setup complet qu'on voit en vrai, retirables d'un geste.
+export const DEFAULT_CATEGORIES: Category[] = ['ecran', 'bras', 'clavier', 'souris', 'tapis', 'casque', 'micro', 'bureau', 'chaise']
 
 export const DEFAULT_STATE: SharedState = {
   step: 'besoin',

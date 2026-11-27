@@ -462,7 +462,7 @@ export function shotFor(focus: Focus, layout: SceneLayout, exploded: boolean): S
     case 'ecran':
       return screen ? gearShot([screen.x, screen.y - 0.15, screen.z], Math.max(screen.w / 2, screen.h) * 0.98, [-0.22, 0.16, 1]) : overview
     case 'bras':
-      return screen ? gearShot([screen.x, screen.y - 0.3, screen.z - 0.7], screen.w * 0.42, [-1, 0.3, 0.25]) : overview
+      return screen ? gearShot([screen.x, screen.y * 0.45, screen.z - 0.9], screen.w * 0.5, [-1, 0.42, 0.3]) : overview
     case 'webcam':
       return screen ? gearShot([screen.x, screen.y + screen.h / 2 + 0.2, screen.z], 0.75, [-0.35, 0.25, 1]) : overview
     case 'lampe':
@@ -476,7 +476,7 @@ export function shotFor(focus: Focus, layout: SceneLayout, exploded: boolean): S
     case 'casque':
       return gearShot([-deskW / 2 + 1.15, -1.4, layout.deskD / 2 - 0.1], 1.7, [0.12, 0.1, 1])
     case 'micro':
-      return layout.has('micro')?.shape.arm ? gearShot([layout.keyboard[0] - 2.1, 2.5, 0.7], 1.9, [0.3, 0.16, 1]) : gearShot([layout.keyboard[0] - 2.6, 1.0, 0.1], 1.5, [0.2, 0.3, 1])
+      return layout.has('micro')?.shape.arm ? gearShot([-deskW / 2 + 1.2, 2.1, 1.0], 2.4, [0.3, 0.16, 1]) : gearShot([layout.keyboard[0] - 2.6, 1.0, 0.1], 1.5, [0.2, 0.3, 1])
     case 'enceintes':
       return screen ? gearShot([screen.x, 0.9, screen.z + 0.6], screen.w / 2 + 1.5, [-0.15, 0.3, 1]) : gearShot([-1, 0.9, -1], 4)
     case 'bureau':

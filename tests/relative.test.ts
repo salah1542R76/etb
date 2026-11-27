@@ -182,7 +182,8 @@ describe('demandes relatives, à partir des réglages par défaut', () => {
     ['pour mon fils', ['pour ton fils']],
     ['pour ma fille', ['pour ta fille']],
     ['c’est pour ma sœur', ['pour ta sœur']],
-    ['ajoute un micro', ['ajouté : micro']],
+    ['ajoute une webcam', ['ajouté : webcam']],
+    ['un micro', ['déjà dans ton setup : micro']],
     ['sans casque', ['retiré : casque']],
     ['casque', ['déjà dans ton setup : casque']],
     ['alim 850w', ['alimentation : 850 W au moins']],
@@ -256,7 +257,9 @@ describe('demandes relatives selon l’état de départ', () => {
   })
 
   test('accessoires : ajoutés s’ils manquent, retirés s’ils sont refusés', () => {
-    expect(parseWishes('il me faut un micro et une webcam', bare())).toMatchObject({ add: ['micro', 'webcam'], drop: [] })
+    // Le micro est déjà dans le setup par défaut : seule la webcam s'ajoute.
+    expect(parseWishes('il me faut un micro et une webcam', bare())).toMatchObject({ add: ['webcam'], drop: [] })
+    expect(parseWishes('il me faut un micro', bare({}, ['ecran'])).add).toEqual(['micro'])
     expect(parseWishes('des enceintes', bare()).add).toEqual(['enceintes'])
     expect(parseWishes('une lampe', bare()).add).toEqual(['lampe'])
     expect(parseWishes('pas de bureau', bare()).drop).toEqual(['bureau'])
