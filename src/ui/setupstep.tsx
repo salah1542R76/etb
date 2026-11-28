@@ -10,6 +10,7 @@ import { useWorkspace } from '../state/workspace'
 import { Assistant } from './assistant'
 import { Button, Meter, Money, Price, StoreName, StorePick, Toggle } from './controls'
 import { PartSearch } from './partsearch'
+import { Rail } from './rail'
 import { ScreenFilters, ScreenFit } from './screen'
 import { OwnedGearRow } from './owned'
 import { LockedRow, Unlock } from './wallet'
@@ -69,11 +70,11 @@ export function SetupStep() {
       {gear.lines.length === 0 ? (
         <p className="empty">{t('setup.empty')}</p>
       ) : (
-        <ul className="rows">
+        <Rail className="rows rail__track--cards">
           {gear.lines.map((line) => (
             line.owned ? <OwnedGearRow key={line.category} line={line} /> : <GearRow key={line.category} line={line} locked={!sees(line.category)} />
           ))}
-        </ul>
+        </Rail>
       )}
 
       <ScreenFit />
@@ -104,7 +105,7 @@ function OpenGearRow({ line }: { line: GearLine }) {
   const t = useT()
 
   useEffect(() => {
-    if (open) row.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    if (open) row.current?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }, [open])
 
   return (
@@ -163,7 +164,7 @@ function GearDetail({ line }: { line: GearLine }) {
       <StorePick item={item} store={line.store} />
       <Money label={t('setup.capFor', { title: lesson.title.toLowerCase() })} value={budget} min={5} max={MAX_CAP[category]} step={5} onChange={(n) => setCap(category, n)} />
       <h3>{t('setup.forBudget')}</h3>
-      <ul className="swaps">
+      <Rail className="swaps rail__track--stack">
         {picks.map((p) => (
           <li key={p.item.id}>
             <button type="button" data-sound="win" aria-current={p.item.id === item.id || undefined} onClick={() => setGear(p.item.id)}>
@@ -175,9 +176,9 @@ function GearDetail({ line }: { line: GearLine }) {
             </button>
           </li>
         ))}
-      </ul>
+      </Rail>
       {all && (
-        <ul className="swaps">
+        <Rail className="swaps rail__track--stack">
           {everything.map((x) => (
             <li key={x.item.id}>
               <button type="button" data-sound="win" aria-current={x.item.id === item.id || undefined} onClick={() => setGear(x.item.id)}>
@@ -189,7 +190,7 @@ function GearDetail({ line }: { line: GearLine }) {
               </button>
             </li>
           ))}
-        </ul>
+        </Rail>
       )}
       <Button kind="quiet" onClick={() => setAll(!all)}>
         {all ? t('common.showLess') : t('common.showAll', { n: everything.length })}

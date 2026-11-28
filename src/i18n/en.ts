@@ -67,6 +67,8 @@ export const en: Dict = {
   "common.any": "Any",
   "common.yes": "Yes",
   "common.no": "No",
+  "rail.prev": "Show previous",
+  "rail.next": "Show next",
   "common.close": "Close",
   "common.cancel": "Cancel",
   "common.unavailable": "data unavailable",

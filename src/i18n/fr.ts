@@ -65,6 +65,8 @@ export const fr = {
   "common.any": "Peu importe",
   "common.yes": "Oui",
   "common.no": "Non",
+  "rail.prev": "Voir les précédents",
+  "rail.next": "Voir les suivants",
   "common.close": "Fermer",
   "common.cancel": "Annuler",
   "common.unavailable": "donnée indisponible",

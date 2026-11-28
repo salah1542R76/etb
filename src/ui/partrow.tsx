@@ -6,6 +6,7 @@ import { euros, signedEuros } from '../core/money'
 import { useWorkspace } from '../state/workspace'
 import { Button, Price, StoreName, StorePick } from './controls'
 import { TodayPrices } from './purchase'
+import { Rail } from './rail'
 import { StorageGauge } from './storage'
 import { LockedRow } from './wallet'
 import { useT } from '../i18n/react'
@@ -30,7 +31,7 @@ function OpenPartRow({ line }: { line: Line }) {
   const t = useT()
 
   useEffect(() => {
-    if (open) row.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    if (open) row.current?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }, [open])
 
   return (
@@ -80,7 +81,7 @@ function PartDetail({ line }: { line: Line }) {
       <h3>{t('partrow.replace')}</h3>
       <p className="note">{lesson.look}</p>
       {shown.length === 0 && <p className="note">{t('partrow.none')}</p>}
-      <ul className="swaps">
+      <Rail className="swaps rail__track--stack">
         {shown.map((alt) => (
           <li key={alt.part.id}>
             <button type="button" data-sound="win" onClick={() => setPart(alt.part.id)}>
@@ -95,7 +96,7 @@ function PartDetail({ line }: { line: Line }) {
             </button>
           </li>
         ))}
-      </ul>
+      </Rail>
       {list.length > near.length && (
         <Button kind="quiet" onClick={() => setAll(!all)}>
           {all ? t('common.showLess') : t('common.showAll', { n: list.length })}

@@ -9,6 +9,7 @@ import { AestheticChoice } from './aesthetic'
 import { Assistant } from './assistant'
 import { Button, Choice, Money, Toggle } from './controls'
 import { OwnedEditor } from './owned'
+import { Rail } from './rail'
 import { useLang, useT } from '../i18n/react'
 
 export function Needs() {
@@ -226,12 +227,12 @@ function ReadyConfigs({ onPick }: { onPick: (prefs: Partial<Prefs>) => void }) {
     <section className="ready" aria-labelledby="ready-title">
       <h2 id="ready-title">{t('ready.title')}</h2>
       <p className="note">{t('ready.note')}</p>
-      <ul className="presets presets--ready" aria-label={t('ready.gaming')}>
+      <Rail className="presets presets--ready" label={t('ready.gaming')}>
         {PRESETS.filter((p) => p.claim).map(card)}
-      </ul>
-      <ul className="presets" aria-label={t('ready.other')}>
+      </Rail>
+      <Rail className="presets" label={t('ready.other')}>
         {PRESETS.filter((p) => !p.claim).map(card)}
-      </ul>
+      </Rail>
     </section>
   )
 }

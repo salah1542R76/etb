@@ -2,6 +2,7 @@ import { pickFinish } from '../core/finish'
 import { euros } from '../core/money'
 import { useWorkspace } from '../state/workspace'
 import { Price } from './controls'
+import { Rail } from './rail'
 import { useT } from '../i18n/react'
 
 /** Rallonges gainées et ventilateurs lumineux, payés sur ce qui reste du budget du PC. Seulement en esthétique prioritaire. */
@@ -19,7 +20,7 @@ export function FinishList() {
         <p className="note">{t('finish.none')}</p>
       ) : (
         <>
-          <ul className="finish__list">
+          <Rail className="finish__list rail__track--cards">
             {lines.map((l) => (
               <li key={l.item.id}>
                 <span>
@@ -31,7 +32,7 @@ export function FinishList() {
                 <Price value={l.price} basis={l.basis} />
               </li>
             ))}
-          </ul>
+          </Rail>
           <p className="note">{t('finish.total', { total: euros(build.total + sum), budget: euros(prefs.budget) })}</p>
         </>
       )}

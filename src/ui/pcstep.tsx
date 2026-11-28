@@ -14,6 +14,7 @@ import { FpsPanel } from './fpspanel'
 import { GpuCompareButton } from './gpucompare'
 import { PartRow } from './partrow'
 import { PartSearch } from './partsearch'
+import { Rail } from './rail'
 import { OwnedNotes, OwnedRow } from './owned'
 import { Unlock } from './wallet'
 import { useT } from '../i18n/react'
@@ -70,11 +71,11 @@ export function PcStep() {
 
       <Unlock focus={['pc']} title={t('unlock.pcTitle')} />
 
-      <ul className="rows">
+      <Rail className="rows rail__track--cards">
         {build.lines.map((line) => (
           line.owned ? <OwnedRow key={line.part.kind} line={line} /> : <PartRow key={line.part.kind} line={line} locked={!sees(line.part.kind)} />
         ))}
-      </ul>
+      </Rail>
       {own && build.missing === 0 && (
         <Button kind="quiet" onClick={resetParts}>
           {t('pc.resetEtabli')}

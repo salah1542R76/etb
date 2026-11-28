@@ -6,6 +6,7 @@ import { usePlay } from '../state/play'
 import { useWorkspace } from '../state/workspace'
 import { SimPreview } from '../scene/simhost'
 import { Choice } from './controls'
+import { Rail } from './rail'
 import { num, t as tr, type Key } from '../i18n'
 import { useT } from '../i18n/react'
 
@@ -82,7 +83,7 @@ export function FpsPanel() {
       />
       <Choice<Quality> label={t('fpsp.quality')} value={quality} onChange={setQuality} options={(Object.keys(QUALITY_LABELS) as Quality[]).map((q) => ({ value: q, label: t(QUALITY_LABELS[q]) }))} />
 
-      <ul className="fpslist">
+      <Rail className="fpslist rail__track--stack">
         {shown.map(({ g, e }) => {
           const v = e && verdict(e.fps)
           return (
@@ -107,7 +108,7 @@ export function FpsPanel() {
             </li>
           )
         })}
-      </ul>
+      </Rail>
 
       {sel && current && (
         <div className="fpscard">

@@ -8,6 +8,7 @@ import { priceKey, useRemote, type TodayCheck } from '../state/remote'
 import { shareLink, useWorkspace } from '../state/workspace'
 import { Button, Price } from './controls'
 import { OwnedList, ownedList } from './owned'
+import { Rail } from './rail'
 import { Unlock } from './wallet'
 import { locale, t as tr } from '../i18n'
 import { useT } from '../i18n/react'
@@ -92,11 +93,11 @@ export function Purchase() {
               {STORE_INFO[store].label}, {euros(here.reduce((n, b) => n + b.price, 0))}
             </h2>
             <p className="note">{STORE_INFO[store].advice}</p>
-            <ul className="rows">
+            <Rail className="rows rail__track--cards">
               {here.map((b) => (
                 <BuyRow key={b.item.id} buy={b} />
               ))}
-            </ul>
+            </Rail>
           </section>
         )
       })}
