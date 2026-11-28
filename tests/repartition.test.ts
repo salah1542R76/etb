@@ -17,7 +17,8 @@ describe('répartition du budget du PC pour jouer', () => {
     const s = shares({ budget, resolution: budget >= 2500 ? '4k' : '1440p' })
     expect(s.ram, 'mémoire').toBeLessThanOrEqual(0.26)
     expect(s.cpu, 'processeur').toBeLessThanOrEqual(0.32)
-    expect(s.gpu, 'carte graphique').toBeGreaterThanOrEqual(0.38)
+    // À 2000 €, rien de nettement plus fort que la RX 9070 XT ne rentre (la RTX 5080 dépasse) : le reste va au processeur et à la carte mère.
+    expect(s.gpu, 'carte graphique').toBeGreaterThanOrEqual(budget === 2000 ? 0.36 : 0.38)
   })
 
   test('on ne paie pas 64 Go de mémoire pour jouer', () => {

@@ -2,7 +2,8 @@ import type { Board, Case, Cooler, Cpu, Gpu, Kind, Look, Offers, Part, PartOf, P
 
 /**
  * Prix neufs : plus bas prix relevé le 25/11/2026 sur un comparateur français, tous marchands.
- * Occasion : part du prix neuf habituellement demandée, arrondie à 5 €, ou ordre de grandeur des annonces.
+ * Occasion : ordre de grandeur des annonces quand il est écrit, sinon part du prix neuf habituellement demandée, arrondie à 5 €.
+ * Un processeur ou une carte graphique récents n'ont pas ce calcul : sans prix écrit, pas d'offre d'occasion.
  * AliExpress : ordre de grandeur des fiches vues le même jour.
  */
 const USED: Record<Kind, number> = { cpu: 0.68, cooler: 0.55, board: 0.6, ram: 0.75, gpu: 0.78, ssd: 0.68, psu: 0.55, case: 0.5 }
@@ -14,7 +15,13 @@ interface Price {
   neufEstime?: number
   ali?: number
   occasion?: number
+  /** Modèle récent : son prix d'occasion ne se déduit pas du neuf. */
+  recent?: boolean
 }
+
+/** Ryzen 9000 et 7500X3D, Core Ultra ; puces RTX 50, RX 9000 et Arc B. */
+export const RECENT_CPU = /\b9\d{3}|7500X3D|Core Ultra/
+export const RECENT_GPU = /RTX 50|RX 90|Arc B/
 
 function offers(kind: Kind, p: Price): Offers {
   const out: Offers = {}
@@ -23,7 +30,7 @@ function offers(kind: Kind, p: Price): Offers {
   if (p.ali !== undefined) out.aliexpress = { price: p.ali, basis: 'estime' }
   // Une pièce vendue seulement sur AliExpress se trouve rarement d'occasion en France.
   const base = p.neuf ?? p.neufEstime
-  const used = p.occasion ?? (base === undefined ? undefined : round5(base * USED[kind]))
+  const used = p.occasion ?? (base === undefined || p.recent ? undefined : round5(base * USED[kind]))
   if (used !== undefined) out.leboncoin = { price: used, basis: 'estime' }
   return out
 }
@@ -50,7 +57,7 @@ const cpu = (
   x: Extra & { igpu?: boolean; boxedCooler?: boolean },
 ): Cpu => ({
   kind: 'cpu',
-  ...base('cpu', id, vendor === 'amd' ? 'AMD' : 'Intel', name, price, { look: 'neutre', ...x }),
+  ...base('cpu', id, vendor === 'amd' ? 'AMD' : 'Intel', name, { ...price, recent: RECENT_CPU.test(name) }, { look: 'neutre', ...x }),
   vendor,
   socket,
   watts,
@@ -161,7 +168,7 @@ const gpu = (
   x: Extra,
 ): Gpu => ({
   kind: 'gpu',
-  ...base('gpu', id, brand, `${chip} ${model}`.trim(), price, { query: `${chip} ${vram} Go`, ...x }),
+  ...base('gpu', id, brand, `${chip} ${model}`.trim(), { ...price, recent: RECENT_GPU.test(chip) }, { query: `${chip} ${vram} Go`, ...x }),
   vendor,
   chip,
   game,
