@@ -1,5 +1,7 @@
 import { issues } from './compat'
+import { fingerprint } from './credits'
 import { compose, customise, pickable } from './composer'
+import type { SharedState } from './share'
 import type { Build, Cpu, Gpu, Prefs } from './model'
 
 /**
@@ -80,3 +82,27 @@ export function offerFor(prefs: Prefs): Offer | undefined {
   }
   return pairs.length > 1 ? { base, pairs: pairs.sort((a, b) => a.build.total - b.build.total) } : undefined
 }
+
+/** Le choix de l'IA pour une config : son processeur et sa carte graphique. `null` : on garde le choix du site. */
+export type AiChoice = { cpu: string; gpu: string } | null
+
+/**
+ * Les pièces à imposer : celles de l'IA, et par-dessus celles de la personne, qui passent toujours avant.
+ * Si l'ensemble ne tient plus (budget dépassé, pièce qui ne se pose pas), le choix de l'IA est écarté.
+ */
+export function pinsWith(prefs: Prefs, custom: SharedState['custom'], choice: SharedState['choice'], ai: AiChoice | undefined): SharedState['custom'] {
+  if (!ai) return custom
+  const under: SharedState['custom'] = {}
+  if (!custom.cpu) under.cpu = ai.cpu
+  if (!custom.gpu) under.gpu = ai.gpu
+  const pins = { ...under, ...custom }
+  const build = customise(prefs, pins, choice)
+  if (!Object.entries(pins).every(([kind, id]) => build.parts[kind as keyof typeof build.parts].id === id)) return custom
+  if (!build.missing) return pins
+  // Avec des pièces choisies à la main qui dépassent déjà, l'IA reste tant qu'elle n'aggrave rien.
+  return Object.keys(custom).length > 0 && build.missing <= customise(prefs, custom, choice).missing ? pins : custom
+}
+
+/** Reconnaît une config pour l'IA : l'empreinte payée ne voit ni les marques, ni la puce voulue, ni le refroidissement. */
+export const pickKey = (prefs: Prefs): string =>
+  `${fingerprint(prefs, 'pc')}|${JSON.stringify([prefs.cooling, prefs.brands ?? {}, prefs.avoidBrands ?? [], prefs.gpuChip ?? ''])}`

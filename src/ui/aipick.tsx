@@ -1,27 +1,35 @@
-import { configKey, useRemote } from '../state/remote'
+import { useEffect } from 'react'
+import { pickKey } from '../core/aipick'
+import { useRemote } from '../state/remote'
 import { useWorkspace } from '../state/workspace'
 import { useT } from '../i18n/react'
-import { Button } from './controls'
 
-/** Le bouton « l'IA choisit » : seulement quand l'IA est branchée et qu'il y a quelque chose à choisir. */
-export function AiPick({ onDone }: { onDone?: () => void }) {
+/** L'IA choisit par défaut, une fois l'écran Besoin passé et les réglages posés un instant (un curseur qui glisse ne compte pas). */
+export function useAiPick() {
+  const step = useWorkspace((s) => s.step)
+  const print = useWorkspace((s) => pickKey(s.prefs))
+  const pinned = useWorkspace((s) => Object.keys(s.custom).length > 0)
   const chat = useRemote((s) => s.chat)
-  const busy = useRemote((s) => s.picking)
-  const picked = useRemote((s) => s.picked)
-  const run = useRemote((s) => s.aiPick)
-  const usage = useWorkspace((s) => s.prefs.usage)
-  const owned = useWorkspace((s) => s.prefs.owned)
-  const now = useWorkspace(() => configKey())
+  const picking = useRemote((s) => s.picking)
+  useEffect(() => {
+    if (step === 'besoin') return
+    const id = setTimeout(() => void useRemote.getState().autoPick(), 1200)
+    return () => clearTimeout(id)
+  }, [step, print, pinned, chat, picking])
+}
+
+/** Dit quand l'IA travaille et quand la config affichée vient d'elle. Rien quand c'est le choix du site. */
+export function AiNote() {
+  const print = useWorkspace((s) => pickKey(s.prefs))
+  const busy = useRemote((s) => s.picking === print)
+  const applied = useWorkspace((s) => {
+    const pick = s.aiPicks[print]
+    return !!pick && s.build.parts.cpu.id === pick.cpu && s.build.parts.gpu.id === pick.gpu
+  })
   const t = useT()
-  if (!chat || usage === 'bureau' || (owned?.cpu && owned.gpu)) return null
   return (
-    <section className="group aipick">
-      <Button onClick={() => !busy && void run().then(onDone)} disabled={busy}>
-        {busy ? t('ai.busy') : t('ai.button')}
-      </Button>
-      <p className="note" role="status">
-        {picked && picked.at === now ? picked.text : t('ai.note')}
-      </p>
-    </section>
+    <p className="note aipick" role="status">
+      {busy ? t('ai.busy') : applied ? t('ai.done') : ''}
+    </p>
   )
 }

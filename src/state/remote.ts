@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-import { judge } from '../core/aipick'
-import { compose } from '../core/composer'
-import { euros } from '../core/money'
+import { judge, pickKey } from '../core/aipick'
 import { SAMPLE, SECTION_OF, fingerprint, keyOf, type Section } from '../core/credits'
 import { isCategory, type Category, type Prefs, type Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
@@ -85,18 +83,15 @@ interface Remote {
   ask(text: string): Promise<void>
   checkPrices(itemId: string, stores: Store[]): Promise<void>
   checkAll(itemIds: string[], stores: Store[]): Promise<void>
-  /** Résultat de « l'IA choisit ». `at` : la config à laquelle il se rapporte, pour ne pas l'afficher sur une autre. */
-  picked: { text: string; at: string } | undefined
-  picking: boolean
-  aiPick(): Promise<void>
+  /** Empreinte de la config pour laquelle l'IA est en train de choisir. */
+  picking: string | undefined
+  autoPick(): Promise<void>
 }
 
-/** La config sans l'étape affichée : changer d'écran ne change pas la config. */
-export const configKey = () => {
-  const q = new URLSearchParams(stateQuery())
-  q.delete('v')
-  return q.toString()
-}
+/** Configs déjà demandées pendant cette visite : une réponse en échec ne se redemande pas en boucle. */
+const asked = new Set<string>()
+/** Au plus tant de choix automatiques par visite : la limite par visiteur sert aussi au chat. */
+const MAX_AUTO = 12
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   // x-lang : le serveur répond (erreurs, IA) dans la langue de l'interface.
@@ -176,31 +171,25 @@ export const useRemote = create<Remote>()((set, get) => {
     messages: [],
     prices: undefined,
     checks: {},
-    picked: undefined,
-    picking: false,
+    picking: undefined,
 
-    aiPick: async () => {
-      if (get().picking) return
-      set({ picking: true, picked: undefined })
-      const done = (text: string) => set({ picked: { text, at: configKey() } })
+    autoPick: async () => {
+      const { prefs, custom, aiPicks } = useWorkspace.getState()
+      const print = pickKey(prefs)
+      // Rien à demander : pas d'IA, déjà demandé, pièces choisies à la main, ou rien à choisir.
+      if (!get().chat || get().picking || asked.has(print) || asked.size >= MAX_AUTO || aiPicks[print] !== undefined) return
+      if (Object.keys(custom).length || prefs.usage === 'bureau' || (prefs.owned?.cpu && prefs.owned.gpu)) return
+      asked.add(print)
+      set({ picking: print })
       try {
         const answer = await post<{ status: string; cpu?: string; gpu?: string }>('/api/compose', { state: stateQuery() })
-        if (answer.status === 'sans-choix') return done(t('ai.noChoice'))
-        // Vérifié aussi ici : les réglages ont pu changer pendant que l'IA réfléchissait.
-        const { prefs } = useWorkspace.getState()
-        const verdict = answer.cpu && answer.gpu ? judge(prefs, answer.cpu, answer.gpu) : undefined
-        if (!verdict?.ok) return done(t('ai.rejected'))
-        const base = compose(prefs)
-        const { cpu, gpu } = verdict.build.parts
-        const same = cpu.id === base.parts.cpu.id && gpu.id === base.parts.gpu.id
-        // Même quand elle confirme le site, les anciennes pièces imposées sont retirées : l'écran montre ce qui est annoncé.
-        if (same) useWorkspace.getState().resetParts()
-        else useWorkspace.getState().applyPick(cpu.id, gpu.id)
-        done(t(same ? 'ai.same' : 'ai.picked', { cpu: `${cpu.brand} ${cpu.name}`, gpu: `${gpu.brand} ${gpu.name}`, total: euros(useWorkspace.getState().build.total), before: euros(base.total) }))
-      } catch (error) {
-        done(says(error))
+        // Vérifié aussi ici, avec les réglages de la demande.
+        const good = answer.status === 'choisi' && !!answer.cpu && !!answer.gpu && judge(prefs, answer.cpu, answer.gpu).ok
+        useWorkspace.getState().setAiPick(print, good ? { cpu: answer.cpu!, gpu: answer.gpu! } : null)
+      } catch {
+        // IA muette ou quota épuisé : la config du site reste, on réessaiera à la prochaine visite.
       } finally {
-        set({ picking: false })
+        set({ picking: undefined })
       }
     },
 
