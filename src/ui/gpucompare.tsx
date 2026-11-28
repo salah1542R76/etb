@@ -45,6 +45,11 @@ function Compare({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [tab, setTab] = useState<Tab>('gpu')
+  const [seen, setSeen] = useState<Tab[]>(['gpu'])
+  const open = (next: Tab) => {
+    setTab(next)
+    setSeen((s) => (s.includes(next) ? s : [...s, next]))
+  }
   const t = useT()
 
   useEffect(() => {
@@ -61,8 +66,15 @@ function Compare({ onClose }: { onClose: () => void }) {
             {t('common.close')}
           </button>
         </header>
-        <Choice<Tab> label={t('cmp.what')} value={tab} onChange={setTab} options={[{ value: 'gpu', label: t('cmp.gpu') }, { value: 'cpu', label: t('cmp.cpu') }, { value: 'pc', label: t('cmp.pc') }]} />
-        {tab === 'gpu' ? <GpuBody /> : tab === 'cpu' ? <CpuBody /> : <PcBody />}
+        <Choice<Tab> label={t('cmp.what')} value={tab} onChange={open} options={[{ value: 'gpu', label: t('cmp.gpu') }, { value: 'cpu', label: t('cmp.cpu') }, { value: 'pc', label: t('cmp.pc') }]} />
+        {/* Un onglet visité reste monté, caché : y revenir retrouve les pièces et réglages choisis. */}
+        {(['gpu', 'cpu', 'pc'] as Tab[]).map((x) =>
+          seen.includes(x) ? (
+            <div key={x} className="gpucmp__tab" hidden={tab !== x}>
+              {x === 'gpu' ? <GpuBody /> : x === 'cpu' ? <CpuBody /> : <PcBody />}
+            </div>
+          ) : null,
+        )}
       </div>
     </dialog>
   )

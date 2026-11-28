@@ -28,7 +28,14 @@ export function Rail({ className = '', label, children }: { className?: string; 
 
   const go = (way: 1 | -1) => {
     const el = ref.current!
-    el.scrollBy({ left: way * el.clientWidth * 0.85, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    // Carte suivante ou précédente, pile sur un point d'aimantation : un pas quelconque, l'aimantation le ramenait au départ.
+    const box = el.getBoundingClientRect().left - el.scrollLeft
+    const lefts = [...el.children].map((c) => Math.round(c.getBoundingClientRect().left - box))
+    const x = el.scrollLeft
+    // Les dernières cartes ne peuvent pas venir à gauche : au-delà, c'est le bout de la liste.
+    const max = el.scrollWidth - el.clientWidth
+    const target = way > 0 ? Math.min(...lefts.filter((l) => l > x + 2 && l < max - 2), max) : Math.max(...lefts.filter((l) => l < x - 2), 0)
+    el.scrollTo({ left: target, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   const drop = () => {
     delete ref.current!.dataset.drag
@@ -44,14 +51,15 @@ export function Rail({ className = '', label, children }: { className?: string; 
         aria-label={label}
         onScroll={measure}
         onPointerDown={(e) => {
-          // Une rangée dans une rangée garde le geste pour elle. Le doigt, lui, défile tout seul.
-          e.stopPropagation()
+          // Le doigt défile tout seul. Le clic continue jusqu'au document : les menus ouverts s'y referment.
           if (e.pointerType !== 'mouse' || e.button !== 0 || (e.target as Element).closest('input, select, textarea')) return
           drag.current = { x: e.clientX, from: e.currentTarget.scrollLeft, moved: false }
         }}
         onPointerMove={(e) => {
           const d = drag.current
           if (!d || !(e.buttons & 1)) return
+          // Une rangée dans une rangée garde le glissé pour elle : celle du dessus ne bouge pas.
+          e.stopPropagation()
           if (!d.moved && Math.abs(e.clientX - d.x) < 6) return
           if (!d.moved) {
             d.moved = true
@@ -74,10 +82,11 @@ export function Rail({ className = '', label, children }: { className?: string; 
       </ul>
       {(edges.prev || edges.next) && (
         <div className="rail__nav">
-          <button type="button" aria-label={t('rail.prev')} disabled={!edges.prev} onClick={() => go(-1)}>
+          {/* aria-disabled plutôt que disabled : au bout de la liste, le clavier garde le focus sur la flèche. */}
+          <button type="button" aria-label={t('rail.prev')} aria-disabled={!edges.prev} onClick={() => edges.prev && go(-1)}>
             ‹
           </button>
-          <button type="button" aria-label={t('rail.next')} disabled={!edges.next} onClick={() => go(1)}>
+          <button type="button" aria-label={t('rail.next')} aria-disabled={!edges.next} onClick={() => edges.next && go(1)}>
             ›
           </button>
         </div>
