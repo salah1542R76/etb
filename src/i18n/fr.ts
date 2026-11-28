@@ -65,8 +65,6 @@ export const fr = {
   "common.any": "Peu importe",
   "common.yes": "Oui",
   "common.no": "Non",
-  "ai.busy": "L’IA choisit le processeur et la carte graphique…",
-  "ai.done": "Processeur et carte graphique choisis par l’IA, budget et compatibilité vérifiés.",
   "rail.prev": "Voir les précédents",
   "rail.next": "Voir les suivants",
   "common.close": "Fermer",

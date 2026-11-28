@@ -6,7 +6,6 @@ import { euros } from '../core/money'
 import { STORE_INFO } from '../core/stores'
 import { useReveal } from '../state/access'
 import { useWorkspace } from '../state/workspace'
-import { AiNote } from './aipick'
 import { AssemblyEntry } from './assembly'
 import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
@@ -42,7 +41,6 @@ export function PcStep() {
         <h1 tabIndex={-1}>{t('pc.title', { total: euros(build.total) })}</h1>
         <p>{prefs.usage === 'jeux' || prefs.usage === 'stream' || prefs.usage === 'esport' ? `${gamingTarget(build.parts)}.` : t('pc.compatible')}</p>
         <Meter total={build.total} budget={prefs.budget} missing={build.missing} />
-        <AiNote />
         <p className="note">{t('pc.power', { n: euros(yearlyPower(build.parts)) })}</p>
         {used > 0 && <p className="note">{t('pc.used', { n: euros(used) })}</p>}
         {missed.length > 0 && <p className="note">{t('pc.missed', { list: missed.join(', ') })}</p>}

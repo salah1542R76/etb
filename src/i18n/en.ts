@@ -67,8 +67,6 @@ export const en: Dict = {
   "common.any": "Any",
   "common.yes": "Yes",
   "common.no": "No",
-  "ai.busy": "The AI is choosing the processor and graphics card…",
-  "ai.done": "Processor and graphics card picked by the AI; budget and compatibility checked.",
   "rail.prev": "Show previous",
   "rail.next": "Show next",
   "common.close": "Close",

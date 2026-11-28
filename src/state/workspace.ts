@@ -1,5 +1,3 @@
-import { pickKey, pinsWith, type AiChoice } from '../core/aipick'
-
 import { create } from 'zustand'
 import { customise, pin } from '../core/composer'
 import { findGear } from '../core/gear'
@@ -50,8 +48,6 @@ interface Actions {
   setView(patch: Partial<View>): void
   restart(): void
   applyPreset(prefs: Partial<Prefs>): void
-  /** Le choix de l'IA pour la config d'empreinte `print`. Ni dans l'adresse ni dans « Annuler » : il suit les réglages. */
-  setAiPick(print: string, pick: AiChoice): void
   setInsets(insets: { left: number; bottom: number }): void
   undo(): void
   redo(): void
@@ -63,27 +59,10 @@ interface Past {
   future: SharedState[]
 }
 
-export type Workspace = SharedState & Derived & View & Past & Actions & { aiPicks: AiPicks }
+export type Workspace = SharedState & Derived & View & Past & Actions
 
-/** Les choix de l'IA déjà reçus, par empreinte de config : gardés sur l'appareil pour ne pas la redemander. */
-export type AiPicks = Record<string, AiChoice>
-const PICKS = 'etabli.ia'
-const PICKS_KEPT = 30
-
-function savedPicks(): AiPicks {
-  try {
-    const data: unknown = JSON.parse(window.localStorage.getItem(PICKS) ?? '{}')
-    return data && typeof data === 'object' ? (data as AiPicks) : {}
-  } catch {
-    return {}
-  }
-}
-
-/** Les pièces imposées, choix de l'IA de cette config compris. */
-const pinsOf = (s: SharedState, picks: AiPicks) => pinsWith(s.prefs, s.custom, s.choice, picks[pickKey(s.prefs)])
-
-const derive = (s: SharedState, picks: AiPicks): Derived => ({
-  build: customise(s.prefs, pinsOf(s, picks), s.choice),
+const derive = (s: SharedState): Derived => ({
+  build: customise(s.prefs, s.custom, s.choice),
   gear: composeGear(s.prefs, { categories: s.categories, caps: s.caps, custom: s.gearCustom, choice: s.choice }),
 })
 
@@ -162,7 +141,7 @@ export const useWorkspace = create<Workspace>()((set, get) => {
       lastAt = now
       const before = shared(s)
       const next = { ...before, ...patch }
-      return { ...next, ...derive(next, s.aiPicks), past: same ? s.past : [...s.past, before].slice(-60), future: [] }
+      return { ...next, ...derive(next), past: same ? s.past : [...s.past, before].slice(-60), future: [] }
     })
   const travel = (from: 'past' | 'future') => {
     const s = get()
@@ -173,18 +152,15 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     const next = { ...target, step: s.step }
     set({
       ...next,
-      ...derive(next, s.aiPicks),
+      ...derive(next),
       past: from === 'past' ? s.past.slice(0, -1) : [...s.past, here],
       future: from === 'past' ? [here, ...s.future] : s.future.slice(1),
     })
   }
 
-  const picks = savedPicks()
-
   return {
     ...start,
-    ...derive(start, picks),
-    aiPicks: picks,
+    ...derive(start),
     focus: start.step === 'pc' ? 'pc' : null,
     hover: null,
     exploded: false,
@@ -196,21 +172,7 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     future: [],
 
     // Les pièces déjà à toi sont des faits, pas des goûts : un préréglage ne les efface pas.
-    setAiPick: (print, pick) => {
-      const aiPicks = Object.fromEntries(Object.entries({ ...get().aiPicks, [print]: pick }).slice(-PICKS_KEPT))
-      try {
-        window.localStorage.setItem(PICKS, JSON.stringify(aiPicks))
-      } catch {
-        // Navigation privée ou hors navigateur : le choix vaut pour cette visite.
-      }
-      set({ aiPicks, ...derive(shared(get()), aiPicks) })
-    },
-    applyPreset: (patch) => {
-      const prefs = { ...get().prefs, ...patch, owned: get().prefs.owned }
-      // Une config prête annonce ses images par seconde pour la config du site : l'IA n'y touche pas.
-      get().setAiPick(pickKey(prefs), null)
-      change({ prefs, custom: {}, choice: {} })
-    },
+    applyPreset: (patch) => change({ prefs: { ...get().prefs, ...patch, owned: get().prefs.owned }, custom: {}, choice: {} }),
     setInsets: (insets) => {
       const now = get().insets
       if (Math.abs(now.left - insets.left) > 1 || Math.abs(now.bottom - insets.bottom) > 1) set({ insets })
@@ -326,9 +288,7 @@ export const useWorkspace = create<Workspace>()((set, get) => {
 })
 
 export const shareLink = (): string => {
-  const s = useWorkspace.getState()
-  // Le lien emporte le choix de l'IA : qui l'ouvre voit le même PC.
-  const query = encodeState({ ...shared(s), custom: pinsOf(shared(s), s.aiPicks) })
+  const query = encodeState(shared(useWorkspace.getState()))
   return `${window.location.origin}${window.location.pathname}${query ? `?${query}` : ''}`
 }
 

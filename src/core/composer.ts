@@ -522,22 +522,6 @@ function spendLeftover(parts: BuildParts, prefs: Prefs, pool: Pools, limit: numb
   return current
 }
 
-/** Les processeurs et cartes graphiques que le moteur envisage pour ces réglages (marques, magasins, pièces à soi). */
-export function pickable(input: Prefs): { cpus: { part: Cpu; price: number }[]; gpus: { part: Gpu; price: number }[] } {
-  const pool = pools(normalise(input))
-  return { cpus: pool.cpus.map((x) => ({ part: x.p, price: x.price })), gpus: pool.gpus.map((x) => ({ part: x.p, price: x.price })) }
-}
-
-/** La config complète autour d'un processeur et d'une carte graphique imposés, dans le budget. Rien si ça ne rentre pas. */
-export function composeAround(input: Prefs, cpu: string, gpu: string, choice: StoreChoice = {}): Build | undefined {
-  const prefs = normalise(input)
-  const pool = pools(prefs)
-  const only = { ...pool, cpus: pool.cpus.filter((x) => x.p.id === cpu), gpus: pool.gpus.filter((x) => x.p.id === gpu) }
-  if (!only.cpus.length || !only.gpus.length) return undefined
-  const best = search(prefs, only, prefs.budget).best
-  return best && toBuild(spendLeftover(best.parts, prefs, only, prefs.budget), prefs, choice)
-}
-
 export function compose(input: Prefs, choice: StoreChoice = {}): Build {
   const prefs = normalise(input)
   const pool = pools(prefs)
@@ -674,13 +658,6 @@ export function pin(build: Build, input: Prefs, id: string, choice: StoreChoice 
 
 /** Applique les choix manuels par-dessus la composition automatique. En cas de conflit, le plus récent gagne. */
 export function customise(input: Prefs, custom: Custom, choice: StoreChoice = {}): Build {
-  const build = pinned(input, custom, choice)
-  // Seuls le processeur et la carte sont imposés, et le total dépasse ou l'un d'eux n'a pas pu être posé : le reste se recompose autour d'eux.
-  if (custom.cpu && custom.gpu && Object.keys(custom).length === 2 && (build.missing > 0 || build.parts.cpu.id !== custom.cpu || build.parts.gpu.id !== custom.gpu)) return composeAround(input, custom.cpu, custom.gpu, choice) ?? build
-  return build
-}
-
-function pinned(input: Prefs, custom: Custom, choice: StoreChoice): Build {
   const prefs = normalise(input)
   let build = compose(input, choice)
   const pins = (Object.entries(custom) as [Kind, string][]).flatMap(([kind, id]) => {

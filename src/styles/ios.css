@@ -578,7 +578,6 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 /* Deux séries, bleu et orange de la palette neutre des graphiques : distinctes aussi pour les daltoniens. */
 :root { --cmp-a: #2a78d6; --cmp-b: #eb6834; }
 :root[data-theme='dark'] { --cmp-a: #3987e5; --cmp-b: #d95926; }
-.aipick:empty { display: none; }
 .gpucmp-open { display: grid; }
 .gpucmp-open .btn { min-height: 44px; }
 .gpucmp { width: min(640px, calc(100% - 2 * var(--gutter))); max-height: calc(100dvh - 2 * var(--gutter)); margin: auto; padding: 0; border: 0; border-radius: var(--radius-card); background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow); overscroll-behavior: contain; }

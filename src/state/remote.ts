@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { judge, pickKey } from '../core/aipick'
 import { SAMPLE, SECTION_OF, fingerprint, keyOf, type Section } from '../core/credits'
 import { isCategory, type Category, type Prefs, type Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
@@ -83,15 +82,7 @@ interface Remote {
   ask(text: string): Promise<void>
   checkPrices(itemId: string, stores: Store[]): Promise<void>
   checkAll(itemIds: string[], stores: Store[]): Promise<void>
-  /** Empreinte de la config pour laquelle l'IA est en train de choisir. */
-  picking: string | undefined
-  autoPick(): Promise<void>
 }
-
-/** Configs déjà demandées pendant cette visite : une réponse en échec ne se redemande pas en boucle. */
-const asked = new Set<string>()
-/** Au plus tant de choix automatiques par visite : la limite par visiteur sert aussi au chat. */
-const MAX_AUTO = 12
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   // x-lang : le serveur répond (erreurs, IA) dans la langue de l'interface.
@@ -171,27 +162,6 @@ export const useRemote = create<Remote>()((set, get) => {
     messages: [],
     prices: undefined,
     checks: {},
-    picking: undefined,
-
-    autoPick: async () => {
-      const { prefs, custom, aiPicks } = useWorkspace.getState()
-      const print = pickKey(prefs)
-      // Rien à demander : pas d'IA, déjà demandé, pièces choisies à la main, ou rien à choisir.
-      if (!get().chat || get().picking || asked.has(print) || asked.size >= MAX_AUTO || aiPicks[print] !== undefined) return
-      if (Object.keys(custom).length || prefs.usage === 'bureau' || (prefs.owned?.cpu && prefs.owned.gpu)) return
-      asked.add(print)
-      set({ picking: print })
-      try {
-        const answer = await post<{ status: string; cpu?: string; gpu?: string }>('/api/compose', { state: stateQuery() })
-        // Vérifié aussi ici, avec les réglages de la demande.
-        const good = answer.status === 'choisi' && !!answer.cpu && !!answer.gpu && judge(prefs, answer.cpu, answer.gpu).ok
-        useWorkspace.getState().setAiPick(print, good ? { cpu: answer.cpu!, gpu: answer.gpu! } : null)
-      } catch {
-        // IA muette ou quota épuisé : la config du site reste, on réessaiera à la prochaine visite.
-      } finally {
-        set({ picking: undefined })
-      }
-    },
 
     check: async () => {
       try {

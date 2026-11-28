@@ -1,4 +1,3 @@
-import { useAiPick } from './aipick'
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { euros } from '../core/money'
 import { STEPS, type Step } from '../core/share'
@@ -94,7 +93,6 @@ export function Shell() {
   const assembling = useAssembly((s) => s.active)
   const [toast, setToast] = useState('')
   const closeSettings = useCallback(() => setSettings(false), [])
-  useAiPick()
   const first = useRef(true)
   const scroll = useRef<HTMLDivElement>(null)
 
