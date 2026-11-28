@@ -1,36 +1,37 @@
-import { judge, offerFor, type Offer, type Option } from '../src/core/aipick'
-import type { Cpu, Gpu, Prefs } from '../src/core/model'
+import { offerFor, type Offer, type Pair } from '../src/core/aipick'
+import type { Prefs } from '../src/core/model'
 import { FREE_MODEL, textOf, type AiBinding } from './freeai'
 
 export type Picked =
   | { status: 'choisi'; cpu: string; gpu: string }
-  /** L'IA s'est trompée deux fois : le site garde sa config. */
-  | { status: 'refuse'; reason: keyof typeof WHY }
+  /** Deux réponses illisibles : le site garde sa config. */
+  | { status: 'refuse' }
   /** Pas de vrai choix à faire : l'IA n'est pas appelée. */
   | { status: 'sans-choix' }
 
-const WHY = { inconnu: 'un id n’est pas dans les listes', budget: 'le total dépasse le budget', montage: 'ces pièces ne se montent pas ensemble dans ce budget', illisible: 'la réponse n’est pas le JSON demandé' }
+const SYSTEM = `Tu choisis le meilleur PC parmi une liste numérotée. Tous respectent déjà le budget et sont compatibles.
+Réponds UNIQUEMENT avec un objet JSON : {"choix":<numéro>}
+En jeu, la carte graphique compte le plus, puis le processeur. Pour le calcul et la création, regarde les repères de calcul. À puissance proche, préfère le matériel neuf à l'occasion, puis le moins cher.`
 
-const SYSTEM = `Tu choisis le processeur et la carte graphique d'un PC, uniquement dans les listes données.
-Réponds UNIQUEMENT avec un objet JSON : {"cpu":"<id>","gpu":"<id>"}
-Règles : recopie les id exactement. Le prix du processeur plus le prix de la carte ne doit pas dépasser le maximum indiqué. Dans cette limite, prends l'ensemble le plus adapté à l'usage : en jeu, la carte graphique compte le plus ; pour le calcul et la création, regarde le repère de calcul.`
+const used = (pair: Pair, kind: 'cpu' | 'gpu') => (pair.build.lines.find((l) => l.part.kind === kind)!.store === 'leboncoin' ? 'occasion' : 'neuf')
 
-const line = (o: Option<Cpu | Gpu>) =>
-  `${o.part.id} | ${o.part.brand} ${o.part.name} | ${Math.round(o.price)} € | jeu ${o.part.game} | calcul ${o.part.work}${o.part.kind === 'gpu' ? ` | ${o.part.vram} Go` : ''}`
+const line = (p: Pair, i: number) =>
+  `${i + 1}. ${Math.round(p.build.total)} € | ${p.cpu.name} (${used(p, 'cpu')}, jeu ${p.cpu.game}, calcul ${p.cpu.work}) | ${p.gpu.chip} ${p.gpu.vram} Go (${used(p, 'gpu')}, jeu ${p.gpu.game}, calcul ${p.gpu.work})`
 
 export const question = (prefs: Prefs, offer: Offer) =>
-  [`Usage : ${prefs.usage}. Écran : ${prefs.resolution}. Maximum pour les deux pièces ensemble : ${offer.allowance} €.`, 'Processeurs :', ...offer.cpus.map(line), 'Cartes graphiques :', ...offer.gpus.map(line)].join('\n')
+  [`Budget : ${prefs.budget} €. Usage : ${prefs.usage}. Écran : ${prefs.resolution}.`, ...offer.pairs.map(line)].join('\n')
 
-export function readPick(text: string): { cpu: string; gpu: string } | undefined {
+/** Le numéro choisi, de 1 à `count` ; rien si la réponse n'en donne pas. */
+export function readPick(text: string, count: number): number | undefined {
   try {
-    const data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { cpu?: unknown; gpu?: unknown }
-    return typeof data.cpu === 'string' && typeof data.gpu === 'string' ? { cpu: data.cpu.trim(), gpu: data.gpu.trim() } : undefined
+    const data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { choix?: unknown }
+    const n = Number(data.choix)
+    return Number.isInteger(n) && n >= 1 && n <= count ? n : undefined
   } catch {
     return undefined
   }
 }
 
-/** Deux essais : au second, l'IA sait pourquoi le premier a été refusé. */
 export async function pick(ai: AiBinding, prefs: Prefs): Promise<Picked> {
   const offer = offerFor(prefs)
   if (!offer) return { status: 'sans-choix' }
@@ -38,14 +39,11 @@ export async function pick(ai: AiBinding, prefs: Prefs): Promise<Picked> {
     { role: 'system', content: SYSTEM },
     { role: 'user', content: question(prefs, offer) },
   ]
-  let reason: keyof typeof WHY = 'illisible'
   for (let attempt = 0; attempt < 2; attempt++) {
-    const text = textOf(await ai.run(FREE_MODEL, { messages: [...messages], max_tokens: 120, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } }))
-    const found = readPick(text)
-    const verdict = found && judge(prefs, offer, found.cpu, found.gpu)
-    if (found && verdict?.ok) return { status: 'choisi', ...found }
-    reason = verdict && !verdict.ok ? verdict.reason : 'illisible'
-    messages.push({ role: 'assistant', content: text.slice(0, 300) || '{}' }, { role: 'user', content: `Refusé : ${WHY[reason]}. Réponds avec un autre choix, en JSON.` })
+    const text = textOf(await ai.run(FREE_MODEL, { messages: [...messages], max_tokens: 60, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } }))
+    const n = readPick(text, offer.pairs.length)
+    if (n) return { status: 'choisi', cpu: offer.pairs[n - 1]!.cpu.id, gpu: offer.pairs[n - 1]!.gpu.id }
+    messages.push({ role: 'assistant', content: text.slice(0, 300) || '{}' }, { role: 'user', content: `Réponds seulement {"choix":<numéro de 1 à ${offer.pairs.length}>}.` })
   }
-  return { status: 'refuse', reason }
+  return { status: 'refuse' }
 }

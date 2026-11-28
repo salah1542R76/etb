@@ -675,8 +675,8 @@ export function pin(build: Build, input: Prefs, id: string, choice: StoreChoice 
 /** Applique les choix manuels par-dessus la composition automatique. En cas de conflit, le plus récent gagne. */
 export function customise(input: Prefs, custom: Custom, choice: StoreChoice = {}): Build {
   const build = pinned(input, custom, choice)
-  // Seuls le processeur et la carte sont imposés et le total dépasse : le reste se recompose autour d'eux.
-  if (build.missing > 0 && custom.cpu && custom.gpu && Object.keys(custom).length === 2) return composeAround(input, custom.cpu, custom.gpu, choice) ?? build
+  // Seuls le processeur et la carte sont imposés, et le total dépasse ou l'un d'eux n'a pas pu être posé : le reste se recompose autour d'eux.
+  if (custom.cpu && custom.gpu && Object.keys(custom).length === 2 && (build.missing > 0 || build.parts.cpu.id !== custom.cpu || build.parts.gpu.id !== custom.gpu)) return composeAround(input, custom.cpu, custom.gpu, choice) ?? build
   return build
 }
 

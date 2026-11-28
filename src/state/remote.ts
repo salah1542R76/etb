@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { judge, offerFor } from '../core/aipick'
+import { judge } from '../core/aipick'
+import { compose } from '../core/composer'
 import { euros } from '../core/money'
 import { SAMPLE, SECTION_OF, fingerprint, keyOf, type Section } from '../core/credits'
 import { isCategory, type Category, type Prefs, type Store } from '../core/model'
@@ -183,15 +184,15 @@ export const useRemote = create<Remote>()((set, get) => {
         if (answer.status === 'sans-choix') return done(t('ai.noChoice'))
         // Vérifié aussi ici : les réglages ont pu changer pendant que l'IA réfléchissait.
         const { prefs } = useWorkspace.getState()
-        const offer = answer.cpu && answer.gpu ? offerFor(prefs) : undefined
-        const verdict = offer && judge(prefs, offer, answer.cpu!, answer.gpu!)
-        if (!offer || !verdict?.ok) return done(t('ai.rejected'))
+        const verdict = answer.cpu && answer.gpu ? judge(prefs, answer.cpu, answer.gpu) : undefined
+        if (!verdict?.ok) return done(t('ai.rejected'))
+        const base = compose(prefs)
         const { cpu, gpu } = verdict.build.parts
-        const same = cpu.id === offer.base.parts.cpu.id && gpu.id === offer.base.parts.gpu.id
+        const same = cpu.id === base.parts.cpu.id && gpu.id === base.parts.gpu.id
         // Même quand elle confirme le site, les anciennes pièces imposées sont retirées : l'écran montre ce qui est annoncé.
         if (same) useWorkspace.getState().resetParts()
         else useWorkspace.getState().applyPick(cpu.id, gpu.id)
-        done(t(same ? 'ai.same' : 'ai.picked', { cpu: `${cpu.brand} ${cpu.name}`, gpu: `${gpu.brand} ${gpu.name}`, total: euros(useWorkspace.getState().build.total), before: euros(offer.base.total) }))
+        done(t(same ? 'ai.same' : 'ai.picked', { cpu: `${cpu.brand} ${cpu.name}`, gpu: `${gpu.brand} ${gpu.name}`, total: euros(useWorkspace.getState().build.total), before: euros(base.total) }))
       } catch (error) {
         done(says(error))
       } finally {
