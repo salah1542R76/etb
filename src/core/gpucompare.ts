@@ -1,7 +1,8 @@
-import { bestOffer } from './composer'
+import { bestOffer, customise } from './composer'
 import { estimate, type Estimate } from './fps'
 import { GAMES, type Game, type Quality } from './games'
-import { STORES, type BuildParts, type Cpu, type Gpu, type Resolution, type Store } from './model'
+import { DEFAULT_PREFS, STORES, type BuildParts, type Cpu, type Gpu, type Part, type Prefs, type Resolution, type Store } from './model'
+import type { Preset } from './presets'
 import { part, partsOf } from './parts'
 import { search } from './search'
 
@@ -41,7 +42,7 @@ export interface CardPrice {
 }
 
 /** Meilleure offre dans les magasins cochés, comme pour le PC ; sinon la meilleure ailleurs, signalée. */
-export function cardPrice(gpu: Gpu, stores: Store[]): CardPrice | undefined {
+export function cardPrice(gpu: Part, stores: Store[]): CardPrice | undefined {
   const here = bestOffer(gpu, stores)
   const offer = here ?? bestOffer(gpu, [...STORES])
   if (!offer || offer.price <= 0) return undefined
@@ -98,3 +99,42 @@ export function preselect(gpu: Gpu): [Gpu, Gpu] {
 /** Processeur des estimations : celui du PC s'il est montré, sinon le processeur de test. */
 export const compareCpu = (parts: BuildParts, cpuShown: boolean): { cpu: Cpu; own: boolean } =>
   cpuShown ? { cpu: parts.cpu, own: true } : { cpu: part(BENCH_CPU, 'cpu'), own: false }
+
+// --- Processeurs.
+
+/** Les processeurs du catalogue, du moins au plus rapide en jeu. */
+export const cpus = (): Cpu[] => partsOf('cpu').sort((a, b) => a.game - b.game || a.cores - b.cores)
+
+export function findCpus(query: string): Cpu[] {
+  if (!query.trim()) return cpus()
+  const ids = new Set(search(query, 'pc', 80).items.map((i) => i.id))
+  return cpus().filter((p) => ids.has(p.id))
+}
+
+/** À l'ouverture : celui du PC et un cran au-dessus (ou en dessous pour le plus rapide). */
+export function preselectCpu(cpu: Cpu): [Cpu, Cpu] {
+  const list = cpus()
+  const other = list.find((p) => p.game > cpu.game) ?? [...list].reverse().find((p) => p.game < cpu.game)!
+  return [cpu, other]
+}
+
+/** La carte des estimations : celle du PC, ou une carte puissante quand le PC n'en a pas. */
+export const cpuTestGpu = (gpu: Gpu): Gpu => (gpu.vendor === 'integre' ? part('gpu-5080-palit', 'gpu') : gpu)
+
+/** Même carte, deux processeurs : seuls les jeux où l'estimation change. Ailleurs, c'est la carte qui limite. */
+export function compareCpuFps(parts: BuildParts, gpu: Gpu, a: Cpu, b: Cpu, res: Resolution, quality: Quality, games = compareGames()): { rows: FpsRow[]; counted: number } {
+  const rig = (cpu: Cpu) => ({ ...parts, cpu, gpu })
+  const all = games.map((game) => ({ game, a: estimate(game, rig(a), res, quality), b: estimate(game, rig(b), res, quality) })).filter((r) => r.a && r.b)
+  return { rows: all.filter((r) => r.a!.fps !== r.b!.fps), counted: all.length }
+}
+
+// --- PC entiers.
+
+/** Le PC qu'une config prête composerait, avec les pièces déjà à toi. */
+export const presetPc = (preset: Preset, owned: Prefs['owned']) => customise({ ...DEFAULT_PREFS, ...preset.prefs, owned }, {})
+
+/** Les images par seconde de deux PC complets, jeu par jeu. */
+export function comparePcFps(a: BuildParts, b: BuildParts, res: Resolution, quality: Quality, games = compareGames()): FpsRow[] {
+  return games.map((game) => ({ game, a: estimate(game, a, res, quality), b: estimate(game, b, res, quality) }))
+}
+

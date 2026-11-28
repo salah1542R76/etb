@@ -590,6 +590,7 @@ select option { background: var(--color-paper); color: var(--color-ink); }
 .gpucmp__label { display: flex; align-items: center; gap: var(--space-xs); font-weight: 600; }
 .gpucmp__swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--cmp-a); }
 .gpucmp__card[data-side='b'] .gpucmp__swatch { background: var(--cmp-b); }
+.gpucmp__label:has(select) { flex-wrap: wrap; }
 .gpucmp__search, .gpucmp__card select { width: 100%; min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-input); background: var(--card); font: inherit; font-size: max(16px, var(--text-md)); }
 .gpucmp__specs { width: 100%; border-collapse: collapse; font-size: var(--text-sm); table-layout: fixed; }
 .gpucmp__specs th, .gpucmp__specs td { padding: var(--space-2xs) var(--space-2xs); border-bottom: 1px solid var(--color-rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; }

@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Estimate } from '../core/fps'
 import type { Quality } from '../core/games'
-import { cardPrice, compareCpu, compareFps, findCards, preselect, value, type CardPrice, type FpsRow } from '../core/gpucompare'
-import { PRICE_DATE, type Gpu, type Resolution } from '../core/model'
+import { cardPrice, compareCpu, compareCpuFps, compareFps, comparePcFps, cpus, cpuTestGpu, findCards, findCpus, preselect, preselectCpu, presetPc, value, type CardPrice, type FpsRow } from '../core/gpucompare'
+import { PRICE_DATE, type Cpu, type Gpu, type Resolution } from '../core/model'
+import { PRESETS } from '../core/presets'
 import { euros } from '../core/money'
 import { findPart } from '../core/parts'
 import { STORE_INFO } from '../core/stores'
@@ -28,8 +29,8 @@ export function GpuCompareButton() {
   const t = useT()
   return (
     <div className="gpucmp-open">
-      <Button onClick={() => setOpen(true)}>{t('gpu.title')}</Button>
-      {open && <GpuCompare onClose={() => setOpen(false)} />}
+      <Button onClick={() => setOpen(true)}>{t('cmp.open')}</Button>
+      {open && <Compare onClose={() => setOpen(false)} />}
     </div>
   )
 }
@@ -37,8 +38,37 @@ export function GpuCompareButton() {
 /** Nom court pour les graphiques : la puce et sa mémoire ; la marque s'ajoute si les deux cartes ont la même puce. */
 const short = (g: Gpu, other: Gpu) => (g.chip === other.chip && g.vram === other.vram && g.id !== other.id ? `${g.brand} ${g.chip}` : `${g.chip} ${tr('unit.gb', { n: g.vram })}`)
 
-function GpuCompare({ onClose }: { onClose: () => void }) {
+type Tab = 'gpu' | 'cpu' | 'pc'
+
+/** La fenêtre et ses trois onglets. */
+function Compare({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const [tab, setTab] = useState<Tab>('gpu')
+  const t = useT()
+
+  useEffect(() => {
+    const d = box.current
+    if (d && !d.open) d.showModal()
+  }, [])
+
+  return (
+    <dialog ref={box} className="gpucmp" aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === e.currentTarget && box.current?.close()}>
+      <div className="gpucmp__in">
+        <header className="gpucmp__head">
+          <h2 id={titleId}>{t('cmp.title')}</h2>
+          <button type="button" className="gpucmp__close" onClick={() => box.current?.close()}>
+            {t('common.close')}
+          </button>
+        </header>
+        <Choice<Tab> label={t('cmp.what')} value={tab} onChange={setTab} options={[{ value: 'gpu', label: t('cmp.gpu') }, { value: 'cpu', label: t('cmp.cpu') }, { value: 'pc', label: t('cmp.pc') }]} />
+        {tab === 'gpu' ? <GpuBody /> : tab === 'cpu' ? <CpuBody /> : <PcBody />}
+      </div>
+    </dialog>
+  )
+}
+
+function GpuBody() {
   const titleId = useId()
   const parts = useWorkspace((s) => s.build.parts)
   const stores = useWorkspace((s) => s.prefs.stores)
@@ -55,30 +85,18 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
   const { cpu, own } = compareCpu(parts, sees('cpu'))
   const t = useT()
 
-  useEffect(() => {
-    const d = box.current
-    if (d && !d.open) d.showModal()
-  }, [])
-
   const rows = useMemo(() => compareFps(parts, cpu, a, b, res, quality), [parts, cpu, a, b, res, quality])
   const price = { a: cardPrice(a, stores), b: cardPrice(b, stores) }
   const worth = { a: value(rows, 'a', price.a?.price), b: value(rows, 'b', price.b?.price) }
   const names = { a: short(a, b), b: short(b, a) }
 
   return (
-    <dialog ref={box} className="gpucmp" aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === e.currentTarget && box.current?.close()}>
-      <div className="gpucmp__in">
-        <header className="gpucmp__head">
-          <h2 id={titleId}>{t('gpu.title')}</h2>
-          <button type="button" className="gpucmp__close" onClick={() => box.current?.close()}>
-            {t('common.close')}
-          </button>
-        </header>
+    <>
         <p className="note">{t('gpu.lead')}</p>
 
         <div className="gpucmp__pick">
-          <CardPicker side="a" label={t('gpu.first')} value={a} onChange={setA} />
-          <CardPicker side="b" label={t('gpu.second')} value={b} onChange={setB} />
+          <PartPicker side="a" label={t('gpu.first')} placeholder={t('gpu.search')} value={a} find={findCards} onChange={setA} />
+          <PartPicker side="b" label={t('gpu.second')} placeholder={t('gpu.search')} value={b} find={findCards} onChange={setB} />
         </div>
 
         <table className="gpucmp__specs">
@@ -167,8 +185,190 @@ function GpuCompare({ onClose }: { onClose: () => void }) {
               ))}
           </ul>
         </details>
+    </>
+  )
+}
+
+/** Résolution et réglages. */
+function ResQuality({ res, setRes, quality, setQuality }: { res: Resolution; setRes: (r: Resolution) => void; quality: Quality; setQuality: (q: Quality) => void }) {
+  const t = useT()
+  return (
+    <>
+      <Choice<Resolution> label={t('fpsp.res')} value={res} onChange={setRes} options={(['1080p', '1440p', '4k'] as Resolution[]).map((r) => ({ value: r, label: RES_LABELS[r] }))} />
+      <Choice<Quality> label={t('fpsp.quality')} value={quality} onChange={setQuality} options={(Object.keys(QUALITY_LABELS) as Quality[]).map((q) => ({ value: q, label: t(QUALITY_LABELS[q]) }))} />
+    </>
+  )
+}
+
+/** Les deux barres d'un graphique, une par côté. */
+const pair = (names: Record<Side, string>, values: Record<Side, number>, text: (s: Side) => string): Bar[] =>
+  (['a', 'b'] as Side[]).map((s) => ({ side: s, label: names[s], value: values[s], text: text(s) }))
+
+function SpecHead({ names }: { names: Record<Side, string> }) {
+  const t = useT()
+  return (
+    <>
+      <caption className="visually-hidden">{t('gpu.specs')}</caption>
+      <thead>
+        <tr>
+          <td />
+          <th scope="col" data-side="a">{names.a}</th>
+          <th scope="col" data-side="b">{names.b}</th>
+        </tr>
+      </thead>
+    </>
+  )
+}
+
+function CpuBody() {
+  const parts = useWorkspace((s) => s.build.parts)
+  const stores = useWorkspace((s) => s.prefs.stores)
+  const wanted = useWorkspace((s) => s.prefs.resolution)
+  const playQuality = usePlay((s) => s.quality)
+  const { sees } = useReveal()
+  // Le processeur du PC n'est proposé que s'il est visible.
+  const [first] = useState(() => preselectCpu(sees('cpu') ? parts.cpu : cpus()[0]!))
+  const [a, setA] = useState<Cpu>(first[0])
+  const [b, setB] = useState<Cpu>(first[1])
+  const [res, setRes] = useState<Resolution>(wanted)
+  const [quality, setQuality] = useState<Quality>(playQuality)
+  const gpu = cpuTestGpu(parts.gpu)
+  const { rows, counted } = useMemo(() => compareCpuFps(parts, gpu, a, b, res, quality), [parts, gpu, a, b, res, quality])
+  const price = { a: cardPrice(a, stores), b: cardPrice(b, stores) }
+  const names = { a: a.name, b: b.name }
+  const t = useT()
+  const yes = (on: boolean) => (on ? t('common.yes') : t('common.no'))
+
+  return (
+    <>
+      <p className="note">{t('cpu.lead')}</p>
+      <div className="gpucmp__pick">
+        <PartPicker side="a" label={t('cpu.first')} placeholder={t('cpu.search')} value={a} find={findCpus} onChange={setA} />
+        <PartPicker side="b" label={t('cpu.second')} placeholder={t('cpu.search')} value={b} find={findCpus} onChange={setB} />
       </div>
-    </dialog>
+      <table className="gpucmp__specs">
+        <SpecHead names={names} />
+        <tbody>
+          <Spec label={t('cpu.cores')} a={String(a.cores)} b={String(b.cores)} />
+          <Spec label={t('cpu.socket')} a={a.socket} b={b.socket} />
+          <Spec label={t('gpu.power')} a={`${a.watts} W`} b={`${b.watts} W`} />
+          <Spec label={t('cpu.igpu')} a={yes(a.igpu)} b={yes(b.igpu)} />
+          <Spec label={t('cpu.cooler')} a={yes(a.boxedCooler)} b={yes(b.boxedCooler)} />
+          <Spec label={t('gpu.price')} a={priceText(price.a)} b={priceText(price.b)} />
+        </tbody>
+      </table>
+      <p className="note">{t('gpu.specNote', { date: PRICE_DATE })}</p>
+
+      <section className="gpucmp__block">
+        <Bars title={t('cpu.gameIndex')} items={pair(names, { a: a.game, b: b.game }, (s) => String(s === 'a' ? a.game : b.game))} />
+        <Bars title={t('cpu.workIndex')} items={pair(names, { a: a.work, b: b.work }, (s) => String(s === 'a' ? a.work : b.work))} />
+        <p className="note">{t('cpu.indexNote')}</p>
+        <Bars title={t('gpu.price')} items={pair(names, { a: price.a?.price ?? 0, b: price.b?.price ?? 0 }, (s) => (price[s] ? euros(price[s]!.price) : t('common.unavailable')))} />
+        <Bars title={t('gpu.powerLess')} items={pair(names, { a: a.watts, b: b.watts }, (s) => `${(s === 'a' ? a : b).watts} W`)} />
+      </section>
+
+      <ResQuality res={res} setRes={setRes} quality={quality} setQuality={setQuality} />
+      <section className="gpucmp__block">
+        <h3>{t('cpu.fpsTitle', { gpu: gpu.chip })}</h3>
+        {rows.length ? (
+          <>
+            <p className="note">{t('cpu.changed', { n: rows.length, total: counted })}</p>
+            <ul className="gpucmp__games">
+              {rows.map((r) => (
+                <GameRow key={r.game.id} row={r} names={names} />
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="note">{t('cpu.same', { total: counted })}</p>
+        )}
+      </section>
+    </>
+  )
+}
+
+/**
+ * Deux PC entiers. On ne montre que ce que l'aperçu montre gratuitement : processeur, carte graphique, total et images
+ * par seconde. Le reste des pièces se débloque : il n'apparaît pas ici.
+ */
+function PcBody() {
+  const build = useWorkspace((s) => s.build)
+  const owned = useWorkspace((s) => s.prefs.owned)
+  const wanted = useWorkspace((s) => s.prefs.resolution)
+  const playQuality = usePlay((s) => s.quality)
+  const { sees } = useReveal()
+  const [chosen, setChosen] = useState<Record<Side, string>>({ a: 'mine', b: 'qhd' })
+  const [res, setRes] = useState<Resolution>(wanted)
+  const [quality, setQuality] = useState<Quality>(playQuality)
+  const t = useT()
+  const choices = [{ id: 'mine', label: t('pcc.mine') }, ...PRESETS.map((p) => ({ id: p.id, label: p.label }))]
+  const pcs = useMemo(() => {
+    const pick = (id: string) => {
+      const preset = PRESETS.find((p) => p.id === id)
+      return preset ? presetPc(preset, owned) : build
+    }
+    return { a: pick(chosen.a), b: pick(chosen.b) }
+  }, [chosen, build, owned])
+  const nameOf = (id: string) => choices.find((x) => x.id === id)!.label
+  const names = { a: nameOf(chosen.a), b: nameOf(chosen.b) }
+  const rows = useMemo(() => comparePcFps(pcs.a.parts, pcs.b.parts, res, quality), [pcs, res, quality])
+  const worth = { a: value(rows, 'a', pcs.a.total), b: value(rows, 'b', pcs.b.total) }
+  const shown = (side: Side, kind: 'cpu' | 'gpu') => {
+    const p = pcs[side].parts[kind]
+    return chosen[side] !== 'mine' || sees(kind) ? `${p.brand} ${p.name}` : t('pcc.hidden')
+  }
+
+  return (
+    <>
+      <p className="note">{t('pcc.lead')}</p>
+      <div className="gpucmp__pick">
+        {(['a', 'b'] as Side[]).map((side) => (
+          <div key={side} className="gpucmp__card" data-side={side}>
+            <label className="gpucmp__label">
+              <span className="gpucmp__swatch" aria-hidden="true" />
+              {t(side === 'a' ? 'pcc.first' : 'pcc.second')}
+              <select value={chosen[side]} onChange={(e) => setChosen({ ...chosen, [side]: e.target.value })}>
+                {choices.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ))}
+      </div>
+      <table className="gpucmp__specs">
+        <SpecHead names={names} />
+        <tbody>
+          <Spec label={t('pcc.total')} a={euros(pcs.a.total)} b={euros(pcs.b.total)} />
+          <Spec label={t('pcc.cpu')} a={shown('a', 'cpu')} b={shown('b', 'cpu')} />
+          <Spec label={t('pcc.gpu')} a={shown('a', 'gpu')} b={shown('b', 'gpu')} />
+        </tbody>
+      </table>
+
+      <ResQuality res={res} setRes={setRes} quality={quality} setQuality={setQuality} />
+      <section className="gpucmp__block">
+        <Bars title={t('pcc.total')} items={pair(names, { a: pcs.a.total, b: pcs.b.total }, (s) => euros(pcs[s].total))} />
+        {worth.a && worth.b ? (
+          <>
+            <p className="note">{t('gpu.avg', { n: worth.a.games, res: RES_LABELS[res], quality: t(QUALITY_LABELS[quality]) })}</p>
+            <Bars title={t('gpu.avgFps')} items={pair(names, { a: worth.a.fps, b: worth.b.fps }, (s) => t('unit.fps', { n: Math.round(worth[s]!.fps) }))} />
+            <Bars title={t('gpu.perFps')} items={pair(names, { a: worth.a.perFps ?? 0, b: worth.b.perFps ?? 0 }, (s) => (worth[s]!.perFps ? euro1.format(worth[s]!.perFps!) : t('gpu.noPrice')))} />
+          </>
+        ) : (
+          <p className="note">{t('gpu.notEnough')}</p>
+        )}
+      </section>
+      <section className="gpucmp__block">
+        <h3>{t('gpu.fpsTitle', { res: RES_LABELS[res], quality: t(QUALITY_LABELS[quality]) })}</h3>
+        <ul className="gpucmp__games">
+          {rows.map((r) => (
+            <GameRow key={r.game.id} row={r} names={names} />
+          ))}
+        </ul>
+      </section>
+    </>
   )
 }
 
@@ -188,11 +388,11 @@ function Spec({ label, a, b }: { label: string; a: string; b: string }) {
   )
 }
 
-/** Choisir une carte : on tape pour réduire la liste, puis on choisit dans la liste du téléphone. */
-function CardPicker({ side, label, value, onChange }: { side: Side; label: string; value: Gpu; onChange: (g: Gpu) => void }) {
+/** Choisir une pièce : on tape pour réduire la liste, puis on choisit dans la liste du téléphone. */
+function PartPicker<T extends Gpu | Cpu>({ side, label, placeholder, value, find, onChange }: { side: Side; label: string; placeholder: string; value: T; find: (query: string) => T[]; onChange: (p: T) => void }) {
   const id = useId()
   const [query, setQuery] = useState('')
-  const found = useMemo(() => findCards(query), [query])
+  const found = useMemo(() => find(query), [find, query])
   // La carte choisie reste dans la liste, même quand la recherche l'écarte.
   const list = found.some((g) => g.id === value.id) ? found : [value, ...found]
   const t = useT()
@@ -202,10 +402,10 @@ function CardPicker({ side, label, value, onChange }: { side: Side; label: strin
         <span className="gpucmp__swatch" aria-hidden="true" />
         {label}
       </label>
-      <input id={`${id}-q`} type="search" className="gpucmp__search" placeholder={t('gpu.search')} value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby={`${id}-n`} />
+      <input id={`${id}-q`} type="search" className="gpucmp__search" placeholder={placeholder} value={query} onChange={(e) => setQuery(e.target.value)} aria-describedby={`${id}-n`} />
       <select aria-label={t('gpu.chosen', { label })} value={value.id} onChange={(e) => {
         const p = findPart(e.target.value)
-        if (p?.kind === 'gpu') onChange(p)
+        if (p?.kind === value.kind) onChange(p as T)
       }}>
         {list.map((g) => (
           <option key={g.id} value={g.id}>
