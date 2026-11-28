@@ -92,7 +92,11 @@ interface Remote {
 }
 
 /** La config sans l'étape affichée : changer d'écran ne change pas la config. */
-export const configKey = () => stateQuery().replace(/(^|&)v=[^&]*/, '')
+export const configKey = () => {
+  const q = new URLSearchParams(stateQuery())
+  q.delete('v')
+  return q.toString()
+}
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   // x-lang : le serveur répond (erreurs, IA) dans la langue de l'interface.
