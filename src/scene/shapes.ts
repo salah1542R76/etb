@@ -109,9 +109,17 @@ export const keycap = (w: number, d: number, h: number) =>
     return g
   })
 
+/** Hauteur du dessus d'une coque de souris, au milieu, à la profondeur z. */
+export const mouseTop = ({ size, hump }: { size: [number, number, number]; hump: number }, z: number) => {
+  const u = Math.max(-1, Math.min(1, z / (0.62 * size[2])))
+  const ring = Math.sqrt(Math.max(0, 1 - u * u))
+  const front = u < -0.2 ? (-0.2 - u) * 0.17 : 0
+  return ring ** 0.8 * (0.4 + 0.07 * Math.cos((u - hump) * 1.7) - front) * size[1] + 0.07
+}
+
 /** Coque de souris : un galet, plus haut vers la paume, pincé sur les côtés. */
-export const mouseShell = () =>
-  memo('mouse', () => {
+export const mouseShell = (size: [number, number, number] = [1, 1, 1], humpAt = 0.28, pinch = 0.13) =>
+  memo(`mouse:${k(...size, humpAt, pinch)}`, () => {
     const g = new THREE.SphereGeometry(1, 72, 48)
     const pos = g.attributes.position as THREE.BufferAttribute
     for (let i = 0; i < pos.count; i++) {
@@ -121,11 +129,11 @@ export const mouseShell = () =>
       const e = 0.62
       const sx = Math.sign(x) * Math.abs(x) ** e
       const sz = Math.sign(z) * Math.abs(z) ** 0.86
-      const waist = 1 - 0.13 * Math.exp(-((z + 0.02) ** 2) / 0.16)
+      const waist = 1 - pinch * Math.exp(-((z + 0.02) ** 2) / 0.16)
       x = sx * 0.315 * waist * (z > 0 ? 1.02 : 0.97)
-      const hump = 0.4 - 0.12 * z * 0 + 0.07 * Math.cos((z - 0.28) * 1.7)
+      const hump = 0.4 + 0.07 * Math.cos((z - humpAt) * 1.7)
       y = y > 0 ? Math.abs(y) ** 0.8 * (hump - (z < -0.2 ? (-0.2 - z) * 0.17 : 0)) : -Math.min(0.07, Math.abs(y) * 0.2)
-      pos.setXYZ(i, x, y + 0.07, sz * 0.62)
+      pos.setXYZ(i, x * size[0], y * size[1] + 0.07, sz * 0.62 * size[2])
     }
     g.computeVertexNormals()
     return g

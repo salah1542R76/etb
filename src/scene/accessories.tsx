@@ -1,25 +1,51 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { Gear } from '../core/model'
+import { mouseLook } from './gearlook'
 import { aluminium, brushed, decal, diffuserMaterial, fabric, perforated, rubber, shell, shellDeep, shellSoft, solid, steel } from './materials'
-import { cylinder, mouseShell, plane, roundedBox, slab, sphere, torus, tube } from './shapes'
+import { cylinder, mouseShell, mouseTop, plane, roundedBox, slab, sphere, torus, tube } from './shapes'
 import { meshTexture, textTexture, weaveTexture } from './textures'
 
-/** Souris. Origine : le centre de sa base, pointée vers -z. */
+/** Souris. Origine : le centre de sa base, pointée vers -z. Chaque modèle a sa silhouette, ses boutons et sa lumière. */
 export function MouseModel({ gear }: { gear: Gear }) {
   const white = gear.look === 'blanc'
+  const look = mouseLook(gear)
+  const [sx, sy, sz] = look.size
+  // Dessus de la coque à une profondeur donnée : les détails s'y posent quelle que soit la forme.
+  const top = (z: number) => mouseTop(look, z)
+  const wheelZ = -0.37 * sz
+  const side = -0.29 * sx
   return (
     <group>
-      <mesh geometry={mouseShell()} material={shell(white)} castShadow receiveShadow />
-      {/* Séparation des boutons, molette, bouton latéral */}
-      <mesh geometry={roundedBox(0.012, 0.02, 0.46, 0.005)} position={[0, 0.4, -0.31]} rotation={[-0.32, 0, 0]} material={shellDeep(white)} />
-      <mesh geometry={cylinder(0.075, 0.075, 0.055, 32)} rotation={[0, 0, Math.PI / 2]} position={[0, 0.315, -0.37]} material={rubber} castShadow />
-      <mesh geometry={torus(0.074, 0.008, 40)} rotation={[0, Math.PI / 2, 0]} position={[0, 0.315, -0.37]} material={gear.rgb ? diffuserMaterial : brushed} />
-      {[-0.07, 0.13].map((z) => (
-        <mesh key={z} geometry={roundedBox(0.03, 0.055, 0.17, 0.014)} position={[-0.29, 0.3, z]} rotation={[0, 0, 0.18]} material={shellDeep(white)} />
-      ))}
-      {gear.rgb && <mesh geometry={roundedBox(0.12, 0.012, 0.12, 0.005)} position={[0, 0.478, 0.2]} material={diffuserMaterial} />}
-      {!gear.shape.wireless && <mesh geometry={tube([[0, 0.12, -0.6], [0.02, 0.06, -1.0], [-0.14, 0.03, -1.9], [0.1, 0.03, -3.1]], 0.024, 40)} material={rubber} castShadow />}
+      {/* La souris verticale penche toute la coque : la main la tient comme une poignée. */}
+      <group rotation={[0, 0, look.vertical ? -0.62 : 0]} position={[look.vertical ? -0.08 : 0, look.vertical ? 0.1 : 0, 0]}>
+        <mesh geometry={mouseShell(look.size, look.hump, look.waist)} material={shell(white)} castShadow receiveShadow />
+        {/* Séparation des boutons et molette */}
+        <mesh geometry={roundedBox(0.012, 0.02, 0.42 * sz, 0.005)} position={[0, top(-0.3 * sz) - 0.008, -0.31 * sz]} rotation={[-0.3, 0, 0]} material={shellDeep(white)} />
+        <mesh geometry={cylinder(0.075, 0.075, 0.055, 32)} rotation={[0, 0, Math.PI / 2]} position={[0, top(wheelZ) - 0.035, wheelZ]} material={look.thumbWheel ? brushed : rubber} castShadow />
+        <mesh geometry={torus(0.074, 0.008, 40)} rotation={[0, Math.PI / 2, 0]} position={[0, top(wheelZ) - 0.035, wheelZ]} material={look.light === 'aucune' ? brushed : diffuserMaterial} />
+        {Array.from({ length: Math.min(look.sideButtons, 2) }, (_, i) => (
+          <mesh key={i} geometry={roundedBox(0.03, 0.055, 0.17, 0.014)} position={[side, 0.3 * sy, -0.07 + i * 0.2]} rotation={[0, 0, 0.18]} material={shellDeep(white)} />
+        ))}
+        {/* Au-delà de deux : des boutons près du clic gauche. */}
+        {Array.from({ length: Math.max(0, look.sideButtons - 2) }, (_, i) => (
+          <mesh key={i} geometry={roundedBox(0.045, 0.04, 0.075, 0.012)} position={[side * 0.72, top(-0.22) - 0.07, -0.3 + i * 0.11]} rotation={[0, 0, 0.55]} material={brushed} />
+        ))}
+        {look.thumbWheel && <mesh geometry={cylinder(0.06, 0.06, 0.05, 28)} position={[side - 0.03, 0.27 * sy, -0.2]} material={brushed} castShadow />}
+        {look.holes &&
+          [0, 1, 2, 3].flatMap((r) =>
+            [-1, 0, 1].map((col) => {
+              const z = 0.02 + r * 0.13
+              return <mesh key={`${r}:${col}`} geometry={cylinder(0.042, 0.042, 0.02, 6)} position={[col * 0.1 + (r % 2) * 0.03, top(z) - 0.008 - Math.abs(col) * 0.03, z]} rotation={[(z - look.hump) * 0.5, 0, -col * 0.35]} material={rubber} />
+            }),
+          )}
+        {/* Filet de couleur de la marque, et logo lumineux sur le dos. */}
+        <mesh geometry={roundedBox(0.1, 0.012, 0.025, 0.005)} position={[0, top(-0.08) + 0.002, -0.08]} material={solid(`mouseaccent:${look.accent}`, { color: look.accent, roughness: 0.4 })} />
+        {look.light !== 'aucune' && !look.holes && <mesh geometry={roundedBox(0.13, 0.014, 0.13, 0.006)} position={[0, top(0.22) - 0.002, 0.22]} rotation={[(0.22 - look.hump) * 0.45, 0, 0]} material={diffuserMaterial} />}
+      </group>
+      {look.thumb && <mesh geometry={slab(0.24, 0.5 * sz, 0.07, 0.11, 0.025)} position={[side - 0.07, 0.05, 0.02]} material={shellSoft(white)} castShadow />}
+      {look.light === 'contour' && <mesh geometry={slab(0.6 * sx, 1.2 * sz, 0.022, 0.28 * sx, 0.006)} position={[0, 0.012, 0]} material={diffuserMaterial} />}
+      {!gear.shape.wireless && <mesh geometry={tube([[0, 0.12, -0.6 * sz], [0.02, 0.06, -1.0], [-0.14, 0.03, -1.9], [0.1, 0.03, -3.1]], 0.024, 40)} material={rubber} castShadow />}
     </group>
   )
 }

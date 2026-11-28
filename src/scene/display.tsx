@@ -6,7 +6,9 @@ import { usePlay } from '../state/play'
 import { useWorkspace } from '../state/workspace'
 import { ease } from './hotspot'
 import type { ScreenPlan } from './layout'
-import { aluminium, diffuserMaterial, rubber, shell, shellDeep, shellSoft, solid, steel } from './materials'
+import { screenLook, type ScreenLook } from './gearlook'
+import { aluminium, brushed, decal, diffuserMaterial, rubber, shell, shellDeep, shellSoft, solid, steel } from './materials'
+import { textTexture } from './textures'
 import { bentPanel, cylinder, plane, roundedBox, slab, torus, tube } from './shapes'
 import { getSim } from './simhost'
 import { Tag } from './labels'
@@ -14,12 +16,17 @@ import { TIKWAVE_URL, tikwaveAd } from './tikwave'
 import { t } from '../i18n'
 import { useLang } from '../i18n/react'
 
-const RADIUS = 15
-
 /** Dalle d'écran, avec son pied ou sans quand un bras la porte. */
 export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; stand: boolean }) {
   const { w, h, curved } = plan
   const white = gear.look === 'blanc'
+  const look = screenLook(gear)
+  const RADIUS = look.radius
+  // La dalle : le boîtier moins les bords, avec un bandeau en bas.
+  const gw = w - look.bezel * 2
+  const gh = h - look.bezel - look.chin
+  const lift = (look.chin - look.bezel) / 2
+  const depth = look.slim ? 0.07 : 0.14
   const night = useWorkspace((s) => s.night)
   const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: 0.9, roughness: 0.25 }), [])
   // Hors partie, l'écran montre l'encart TikWave ; ses textures sont gardées en cache, pas à libérer ici.
@@ -52,8 +59,8 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
   })
 
   const glassGeometry = useMemo(() => {
-    if (!curved) return plane(w - 0.1, h - 0.14)
-    const g = new THREE.PlaneGeometry(w - 0.1, h - 0.14, 64, 1)
+    if (!curved) return plane(gw, gh)
+    const g = new THREE.PlaneGeometry(gw, gh, 64, 1)
     const pos = g.attributes.position as THREE.BufferAttribute
     for (let i = 0; i < pos.count; i++) {
       const a = pos.getX(i) / RADIUS
@@ -61,7 +68,7 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
     }
     g.computeVertexNormals()
     return g
-  }, [w, h, curved])
+  }, [gw, gh, curved, RADIUS])
 
   // Seul l'écran courbe fabrique sa vitre sur mesure : on la libère quand elle change.
   useEffect(() => () => (curved ? glassGeometry.dispose() : undefined), [glassGeometry, curved])
@@ -69,10 +76,15 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
 
   return (
     <group>
-      <mesh geometry={curved ? bentPanel(w, h, 0.14, RADIUS) : roundedBox(w, h, 0.14, 0.06)} material={shell(white)} castShadow receiveShadow />
-      <mesh geometry={glassGeometry} position={[0, 0.015, curved ? 0.08 : 0.073]} material={material} />
+      <mesh geometry={curved ? bentPanel(w, h, depth, RADIUS) : roundedBox(w, h, depth, look.slim ? 0.02 : 0.06)} material={look.slim ? steel(white) : shell(white)} castShadow receiveShadow />
+      <mesh geometry={glassGeometry} position={[0, lift, depth / 2 + (curved ? 0.01 : 0.003)]} material={material} />
+      {/* La marque sur le bandeau du bas */}
+      <mesh geometry={plane(0.7, Math.min(0.085, look.chin * 0.8))} position={[0, -h / 2 + look.chin / 2, depth / 2 + 0.008]} material={decal(textTexture(gear.brand.toUpperCase(), white ? '#4d5154' : '#b9bec1', 640, 80, 54, 'center'), `screen:${gear.brand}:${white}`)} />
       {/* Bloc arrière */}
-      <mesh geometry={roundedBox(Math.min(w * 0.46, 3), h * 0.5, 0.28, 0.1)} position={[0, 0, -0.16 + (curved ? 0.02 : 0)]} material={shellSoft(white)} castShadow />
+      <mesh geometry={roundedBox(Math.min(w * (look.slim ? 0.34 : 0.46), 3), h * (look.slim ? 0.38 : 0.5), 0.28, 0.1)} position={[0, 0, -0.14 - depth / 7 + (curved ? 0.02 : 0)]} material={shellSoft(white)} castShadow />
+      {look.rearLight && <mesh geometry={torus(Math.min(0.62, h * 0.2), 0.035, 48)} position={[0, 0, -0.32]} material={diffuserMaterial} />}
+      {/* Œillères d'esport : elles coupent les reflets et le regard des voisins. */}
+      {look.foot === 'pro' && [-1, 1].map((s) => <mesh key={s} geometry={roundedBox(0.07, h * 0.86, 0.75, 0.025)} position={[s * (w / 2 + 0.03), 0.06, 0.3]} material={shellDeep(false)} castShadow />)}
       {/* Écran regardé de près, sans partie : le lien de l'encart, à toucher exprès plutôt que tout l'écran. */}
       {onScreen && !chosen && (
         <Tag at={[0, -h / 2 - 0.3, 0.2]} href={TIKWAVE_URL} strong>
@@ -81,10 +93,34 @@ export function Monitor({ gear, plan, stand }: { gear: Gear; plan: ScreenPlan; s
       )}
       {stand && (
         <group position={[0, -plan.y, 0]}>
-          <mesh geometry={roundedBox(0.34, plan.y + 0.1, 0.16, 0.07)} position={[0, plan.y / 2 + 0.05, -0.42]} material={shell(white)} castShadow />
-          <mesh geometry={slab(Math.min(2.9, w * 0.42), 1.75, 0.09, 0.2, 0.02)} position={[0, 0, -0.1]} material={shell(white)} castShadow receiveShadow />
+          <Foot look={look} white={white} y={plan.y} w={w} />
         </group>
       )}
+    </group>
+  )
+}
+
+/** Pied d'écran. Origine : sur le bureau, sous le centre de l'écran. */
+function Foot({ look, white, y, w }: { look: ScreenLook; white: boolean; y: number; w: number }) {
+  const body = look.foot === 'lame' || look.foot === 'trepied' ? steel(white) : shell(white)
+  const accent = solid(`screenaccent:${look.accent}`, { color: look.accent, roughness: 0.4 })
+  const span = Math.min(2.9, w * 0.42)
+  return (
+    <group>
+      <mesh geometry={roundedBox(look.foot === 'lame' ? 0.5 : look.foot === 'plat' ? 0.26 : 0.38, y + 0.1, look.foot === 'lame' ? 0.08 : 0.16, 0.04)} position={[0, y / 2 + 0.05, -0.42]} material={body} castShadow />
+      {look.foot === 'plat' && <mesh geometry={cylinder(0.78, 0.84, 0.07, 48)} position={[0, 0.035, -0.2]} material={body} castShadow receiveShadow />}
+      {look.foot === 'carre' && <mesh geometry={slab(1.7, 1.25, 0.07, 0.06, 0.015)} position={[0, 0, -0.2]} material={brushed} castShadow receiveShadow />}
+      {look.foot === 'lame' && <mesh geometry={slab(span, 0.95, 0.045, 0.04, 0.012)} position={[0, 0, -0.22]} material={body} castShadow receiveShadow />}
+      {look.foot === 'pro' && <mesh geometry={slab(1.55, 1.5, 0.1, 0.3, 0.025)} position={[0, 0, -0.15]} material={body} castShadow receiveShadow />}
+      {(look.foot === 'v' || look.foot === 'trepied') &&
+        [-1, 1].map((s) => (
+          <group key={s} position={[0, 0.045, -0.42]} rotation={[0, s * 0.9, 0]}>
+            <mesh geometry={roundedBox(0.2, 0.08, span * 0.55, 0.035)} position={[0, 0, span * 0.27]} material={body} castShadow receiveShadow />
+            <mesh geometry={roundedBox(0.205, 0.025, 0.22, 0.01)} position={[0, 0.034, span * 0.46]} material={accent} />
+          </group>
+        ))}
+      {look.foot === 'trepied' && <mesh geometry={roundedBox(0.2, 0.08, 0.85, 0.035)} position={[0, 0.045, -0.78]} material={body} castShadow />}
+      {look.foot === 'pro' && <mesh geometry={torus(0.17, 0.035, 40)} position={[0, y * 0.55, -0.42]} material={accent} />}
     </group>
   )
 }
