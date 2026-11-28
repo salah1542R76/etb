@@ -135,11 +135,14 @@ export const useRemote = create<Remote>()((set, get) => {
       for (const [category, cap] of Object.entries(caps) as [Category, number][]) useWorkspace.getState().askFor(category, cap)
       if (game) usePlay.getState().pick(game)
     }
+    // Un budget impossible se dit, avec le vrai total de la config la moins chère trouvée.
+    const made = useWorkspace.getState().build
+    const short = prefs.budget !== undefined && made.missing > 0 ? ` ${t('asst.tooLow', { n: prefs.budget, total: Math.ceil(made.total) })}` : ''
     if (answer) {
       const unmet = missed.length ? ` ${t('asst.missed', { list: missed.join(', ') })}` : ''
       // L'IA ne doit jamais annoncer un changement que le site n'a pas fait.
       const reply = answer.command && !understood.length ? t('asst.nothingChanged') : answer.reply
-      say('assistant', `${reply}${unmet}`, { understood, missed, lead: reply })
+      say('assistant', `${reply}${unmet}${short}`, { understood, missed, lead: `${reply}${short}` })
       return
     }
     const lead = why ? `${why} ` : ''
@@ -149,7 +152,7 @@ export const useRemote = create<Remote>()((set, get) => {
     const n = get().messages.length
     const examples = EXAMPLES()
     const tip = understood.length ? '' : ` ${t('asst.tip', { a: examples[n % examples.length]!, b: examples[(n + 3) % examples.length]! })}`
-    say('assistant', `${lead}${heard}${left}${tip}`, { understood, missed, lead: why })
+    say('assistant', `${lead}${heard}${left}${short}${tip}`, { understood, missed, lead: short ? `${lead}${short.trim()}` : why })
   }
 
   return {

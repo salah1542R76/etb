@@ -442,6 +442,7 @@ export const en: Dict = {
   "asst.claude": "Claude adjusts the build for you.",
   "asst.privacy": "Do not write personal information in your messages.",
   "asst.hint": "Brand, model, game, budget, color, stores, or a change like “more RAM”. For example “{example}”.",
+  "asst.tooLow": "Note: €{n} is not enough. The cheapest build I can put together with your stores costs about €{total}.",
   "asst.nothingChanged": "I could not change anything in your build with this request. Try other words, for example “watercooling” or “more RAM”.",
   "asst.heard": "I understood: {list}.",
   "asst.nothingApplicable": "Nothing I can apply.",

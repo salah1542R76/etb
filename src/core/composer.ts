@@ -540,7 +540,16 @@ export function compose(input: Prefs, choice: StoreChoice = {}): Build {
     const next = search(relaxed, pools(relaxed), prefs.budget)
     found = { best: next.best, cheapest: patch.cpuBrand ? (found.cheapest ?? next.cheapest) : (next.cheapest ?? found.cheapest) }
   }
-  if (found.best) return toBuild(spendLeftover(found.best.parts, prefs, pool, room), prefs, choice)
+  if (found.best) {
+    // Couleur demandée : la carte graphique la suit tant qu'elle garde au moins les trois quarts de la puissance de la carte libre.
+    const wanted = colorOf(prefs)
+    if (wanted !== 'indifferent') {
+      const same = { ...pool, gpus: pool.gpus.filter((x) => x.p.look === wanted || x.p.look === 'neutre') }
+      const next = same.gpus.length ? search(prefs, same, room).best : undefined
+      if (next && next.parts.gpu.game >= found.best.parts.gpu.game * 0.75) return toBuild(spendLeftover(next.parts, prefs, same, room), prefs, choice)
+    }
+    return toBuild(spendLeftover(found.best.parts, prefs, pool, room), prefs, choice)
+  }
   const parts = found.cheapest?.parts ?? aroundConflict(prefs, choice) ?? withOwned(lastResort(prefs), prefs, choice)
   return toBuild(parts, prefs, choice)
 }

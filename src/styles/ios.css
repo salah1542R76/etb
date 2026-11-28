@@ -192,7 +192,10 @@ a { color: var(--color-accent-deep); text-decoration: none; }
 .presets button:active { transform: scale(0.95); }
 .presets small { font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
 .ready { display: grid; gap: var(--space-xs); }
-.presets--ready button { width: 15.5rem; height: 100%; align-content: start; }
+/* Toutes les configs visibles : une rangée à faire glisser ne se parcourait pas à la souris. */
+.ready .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); margin: 0; padding: var(--space-2xs) 0; overflow: visible; }
+.ready .presets button { width: 100%; min-width: 0; height: 100%; align-content: start; }
+.ready .presets small { white-space: normal; }
 .presets__claim { font-weight: 400; font-size: var(--text-sm); color: var(--color-ink-2); }
 
 /* Demander */

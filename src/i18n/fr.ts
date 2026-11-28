@@ -440,6 +440,7 @@ export const fr = {
   "asst.claude": "Claude ajuste la config pour toi.",
   "asst.privacy": "N’écris pas d’informations personnelles dans tes messages.",
   "asst.hint": "Marque, modèle, jeu, budget, couleur, magasins, ou un changement comme « plus de mémoire ». Par exemple « {example} ».",
+  "asst.tooLow": "Attention : {n} € ne suffisent pas. La config la moins chère que je sais composer avec tes magasins coûte environ {total} €.",
   "asst.nothingChanged": "Je n’ai rien pu changer dans ta config avec cette demande. Essaie avec d’autres mots, par exemple « watercooling » ou « plus de mémoire ».",
   "asst.heard": "J’ai compris : {list}.",
   "asst.nothingApplicable": "Rien que je puisse appliquer.",

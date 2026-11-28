@@ -245,7 +245,8 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     },
     applyAdvice: ({ prefs, parts, gear }) => {
       const s = get()
-      const custom = { ...s.custom }
+      // Un budget revu à la baisse repart sans les pièces choisies avant : un ancien gros processeur ne reste pas dans un petit PC.
+      const custom: typeof s.custom = prefs.budget !== undefined && prefs.budget < s.prefs.budget ? {} : { ...s.custom }
       for (const id of parts) {
         const part = findPart(id)
         if (part) custom[part.kind] = id

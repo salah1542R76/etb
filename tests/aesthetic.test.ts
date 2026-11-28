@@ -83,7 +83,9 @@ describe('priorité à l’esthétique dans le PC', () => {
   test('elle change le classement, pas seulement un filtre : plus de pièces visibles assorties, vitres et lumières', () => {
     const visible = ['case', 'gpu', 'cooler', 'board', 'ram'] as const
     const white = (p: Prefs) => visible.filter((k) => compose(p).parts[k].look === 'blanc').length
-    expect(white(styled('blanc', { budget: 2500 }))).toBeGreaterThan(white(prefs({ budget: 2500, color: 'blanc' })))
+    // La couleur seule suit déjà la carte graphique : l'esthétique ne doit jamais faire moins bien, et habiller les cinq pièces visibles.
+    expect(white(styled('blanc', { budget: 2500 }))).toBeGreaterThanOrEqual(white(prefs({ budget: 2500, color: 'blanc' })))
+    expect(white(styled('blanc', { budget: 2500 }))).toBe(visible.length)
     const lit = (p: Prefs) => visible.filter((k) => compose(p).parts[k].rgb).length
     expect(lit(styled('gaming', { budget: 1600 }))).toBeGreaterThan(lit(prefs({ budget: 1600, color: 'noir', rgb: 'oui' })))
   })
