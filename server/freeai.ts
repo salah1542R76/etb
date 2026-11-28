@@ -31,7 +31,7 @@ Exemples de command : "MSI, blanc" ; "PC 1200 €, pour jouer à CS2, pas de RGB
 Si le message ne parle ni de PC, ni de setup, ni de matériel, dis-le en une phrase et laisse command vide.`
 
 /** Le texte rendu par le modèle, quel que soit le format de réponse du modèle choisi. */
-function textOf(raw: unknown): string {
+export function textOf(raw: unknown): string {
   const r = raw as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null
   const text = r?.choices?.[0]?.message?.content ?? r?.response
   return typeof text === 'string' ? text : ''

@@ -6,6 +6,7 @@ import { euros } from '../core/money'
 import { STORE_INFO } from '../core/stores'
 import { useReveal } from '../state/access'
 import { useWorkspace } from '../state/workspace'
+import { AiPick } from './aipick'
 import { AssemblyEntry } from './assembly'
 import { Assistant } from './assistant'
 import { Button, Meter } from './controls'
@@ -48,6 +49,8 @@ export function PcStep() {
           <p className="note">{t('pc.gaps', { color: prefs.color === 'indifferent' ? '' : t(`color.${prefs.color}`).toLowerCase(), list: gaps.map((k) => LESSONS[k].title.toLowerCase()).join(', ') })}</p>
         )}
       </header>
+
+      <AiPick />
 
       <OwnedNotes />
 

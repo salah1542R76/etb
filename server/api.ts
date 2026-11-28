@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { bestOffer } from '../src/core/composer'
 import { findGear } from '../src/core/gear'
 import { STORES } from '../src/core/model'
+import { decodeState } from '../src/core/share'
+import { pick } from './aipick'
 import { findPart } from '../src/core/parts'
 import { advise as askClaude, type Advice, type Question } from './advisor'
 import { findOffers, type Ask, type FoundOffer } from './finder'
@@ -79,6 +81,22 @@ export function createApi({ client, ai, guard,payments, advise = askClaude, find
       return c.json(await chat(ai, body.data, langOf(c)))
     } catch (error) {
       // Quota gratuit du jour épuisé ou modèle en panne : le site retombe sur son analyseur.
+      console.error('[ia]', error instanceof Error ? `${error.name}: ${error.message}` : error)
+      return c.json({ error: say(c, 'aiDown') }, 502)
+    }
+  })
+
+  // « L'IA choisit » : le serveur construit lui-même les listes depuis le catalogue ; du navigateur il ne prend que les réglages.
+  const ComposeSchema = QuestionSchema.pick({ state: true })
+  app.post('/api/compose', async (c) => {
+    if (!ai) return c.json({ error: say(c, 'noChat') }, 503)
+    const body = ComposeSchema.safeParse(await c.req.json().catch(() => null))
+    if (!body.success) return c.json({ error: say(c, 'tooBig') }, 400)
+    const refused = refuse(c)
+    if (refused) return refused
+    try {
+      return c.json(await pick(ai, decodeState(body.data.state).prefs))
+    } catch (error) {
       console.error('[ia]', error instanceof Error ? `${error.name}: ${error.message}` : error)
       return c.json({ error: say(c, 'aiDown') }, 502)
     }

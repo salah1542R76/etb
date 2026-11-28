@@ -6,6 +6,7 @@ import { PRESETS, claimText, type Preset } from '../core/presets'
 import { STORE_INFO } from '../core/stores'
 import { useWorkspace } from '../state/workspace'
 import { AestheticChoice } from './aesthetic'
+import { AiPick } from './aipick'
 import { Assistant } from './assistant'
 import { Button, Choice, Money, Toggle } from './controls'
 import { OwnedEditor } from './owned'
@@ -44,6 +45,8 @@ export function Needs() {
         <Money label={t('needs.total')} value={prefs.budget + prefs.gearBudget} min={400} max={8000} step={100} onChange={(total) => setPrefs(splitTotal(total, prefs.usage, prefs.resolution))} />
         <p className="note">{t('needs.split')}</p>
       </section>
+
+      <AiPick onDone={() => setStep('pc')} />
 
       <Assistant label={t('needs.ask')} example={t('needs.askExample')} />
 

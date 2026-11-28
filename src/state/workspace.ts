@@ -48,6 +48,8 @@ interface Actions {
   setView(patch: Partial<View>): void
   restart(): void
   applyPreset(prefs: Partial<Prefs>): void
+  /** Le choix de l'IA : remplace les pièces imposées avant par ces deux-là. « Annuler » les rend. */
+  applyPick(cpu: string, gpu: string): void
   setInsets(insets: { left: number; bottom: number }): void
   undo(): void
   redo(): void
@@ -172,6 +174,7 @@ export const useWorkspace = create<Workspace>()((set, get) => {
     future: [],
 
     // Les pièces déjà à toi sont des faits, pas des goûts : un préréglage ne les efface pas.
+    applyPick: (cpu, gpu) => change({ custom: { cpu, gpu } }),
     applyPreset: (patch) => change({ prefs: { ...get().prefs, ...patch, owned: get().prefs.owned }, custom: {}, choice: {} }),
     setInsets: (insets) => {
       const now = get().insets

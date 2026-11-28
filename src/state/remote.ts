@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { judge, offerFor } from '../core/aipick'
+import { euros } from '../core/money'
 import { SAMPLE, SECTION_OF, fingerprint, keyOf, type Section } from '../core/credits'
 import { isCategory, type Category, type Prefs, type Store } from '../core/model'
 import { isStoreUrl } from '../core/stores'
@@ -82,7 +84,14 @@ interface Remote {
   ask(text: string): Promise<void>
   checkPrices(itemId: string, stores: Store[]): Promise<void>
   checkAll(itemIds: string[], stores: Store[]): Promise<void>
+  /** Résultat de « l'IA choisit ». `at` : la config à laquelle il se rapporte, pour ne pas l'afficher sur une autre. */
+  picked: { text: string; at: string } | undefined
+  picking: boolean
+  aiPick(): Promise<void>
 }
+
+/** La config sans l'étape affichée : changer d'écran ne change pas la config. */
+export const configKey = () => stateQuery().replace(/(^|&)v=[^&]*/, '')
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   // x-lang : le serveur répond (erreurs, IA) dans la langue de l'interface.
@@ -162,6 +171,33 @@ export const useRemote = create<Remote>()((set, get) => {
     messages: [],
     prices: undefined,
     checks: {},
+    picked: undefined,
+    picking: false,
+
+    aiPick: async () => {
+      if (get().picking) return
+      set({ picking: true, picked: undefined })
+      const done = (text: string) => set({ picked: { text, at: configKey() } })
+      try {
+        const answer = await post<{ status: string; cpu?: string; gpu?: string }>('/api/compose', { state: stateQuery() })
+        if (answer.status === 'sans-choix') return done(t('ai.noChoice'))
+        // Vérifié aussi ici : les réglages ont pu changer pendant que l'IA réfléchissait.
+        const { prefs } = useWorkspace.getState()
+        const offer = answer.cpu && answer.gpu ? offerFor(prefs) : undefined
+        const verdict = offer && judge(prefs, offer, answer.cpu!, answer.gpu!)
+        if (!offer || !verdict?.ok) return done(t('ai.rejected'))
+        const { cpu, gpu } = verdict.build.parts
+        const same = cpu.id === offer.base.parts.cpu.id && gpu.id === offer.base.parts.gpu.id
+        // Même quand elle confirme le site, les anciennes pièces imposées sont retirées : l'écran montre ce qui est annoncé.
+        if (same) useWorkspace.getState().resetParts()
+        else useWorkspace.getState().applyPick(cpu.id, gpu.id)
+        done(t(same ? 'ai.same' : 'ai.picked', { cpu: `${cpu.brand} ${cpu.name}`, gpu: `${gpu.brand} ${gpu.name}`, total: euros(useWorkspace.getState().build.total), before: euros(offer.base.total) }))
+      } catch (error) {
+        done(says(error))
+      } finally {
+        set({ picking: false })
+      }
+    },
 
     check: async () => {
       try {
